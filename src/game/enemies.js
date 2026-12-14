@@ -308,7 +308,7 @@ export function updateEnemies(game, dt) {
       if (tgtIsPlayer && canSee && dist < 12.0) {
         e.alerted = true;
         e.state = 'chase';
-        audio.playEnemyAlert(e.type);
+        audio.withSpatial(e.x, e.y, player, () => audio.playEnemyAlert(e.type));
         if (e.isBoss) {
           audio.setMusicMode('boss');
           game.addMessage('"MY, WHAT BIG TEETH I HAVE..." — THE BIG BAD WOLF AWAKENS!', 4.2, '#ffbf47');
@@ -389,7 +389,7 @@ export function updateEnemies(game, dt) {
     if (e.cooldown <= 0 && canSee && dist <= e.attackRange) {
       e.state = 'windup';
       e.stateTimer = e.windupTime;
-      if (e.mode === 'pounce') audio.playEnemyAlert('wolf');
+      if (e.mode === 'pounce') audio.withSpatial(e.x, e.y, player, () => audio.playEnemyAlert('wolf'));
       continue;
     }
 
@@ -490,7 +490,7 @@ function performEnemyAttack(game, e, tgt, tgtIsPlayer, dx, dy, dist, canSee) {
   }
 
   if (e.mode === 'tracer_spread') {
-    audio.playWeapon('flintlock');
+    audio.withSpatial(e.x, e.y, game.player, () => audio.playWeapon('flintlock'));
     if (canSee) {
       for (let i = -1; i <= 1; i++) {
         const a = angle + i * 0.085 + (Math.random() - 0.5) * 0.03;
@@ -503,10 +503,10 @@ function performEnemyAttack(game, e, tgt, tgtIsPlayer, dx, dy, dist, canSee) {
   if (e.mode === 'reaper') {
     if (dist <= e.meleeRange + 0.25 && Math.abs((tgt.z || 0) - e.z) < 0.75) {
       hitTarget(e.damage + 6);
-      audio.playMeleeHit();
+      audio.withSpatial(e.x, e.y, game.player, () => audio.playMeleeHit());
       return false;
     }
-    audio.playWeapon('lantern');
+    audio.withSpatial(e.x, e.y, game.player, () => audio.playWeapon('lantern'));
     for (const off of [-0.26, 0.26]) {
       spawnEnemyProj(game, e, tgt, angle + off, e.projSpeed, 'wisp', { homing: true, speed: e.projSpeed, life: 3.8 });
     }
@@ -516,12 +516,12 @@ function performEnemyAttack(game, e, tgt, tgtIsPlayer, dx, dy, dist, canSee) {
   if (e.mode === 'werewolf') {
     if (dist <= e.meleeRange + 0.35 && Math.abs((tgt.z || 0) - e.z) < 0.8) {
       hitTarget(e.damage);
-      audio.playMeleeHit();
+      audio.withSpatial(e.x, e.y, game.player, () => audio.playMeleeHit());
       return false;
     }
     const count = e.frenzied ? 3 : 1;
     const half = (count - 1) / 2;
-    audio.playWeapon('crossbow');
+    audio.withSpatial(e.x, e.y, game.player, () => audio.playWeapon('crossbow'));
     for (let i = 0; i < count; i++) {
       spawnEnemyProj(game, e, tgt, angle + (i - half) * 0.16, e.projSpeed, 'bone');
     }
@@ -583,7 +583,7 @@ function performEnemyAttack(game, e, tgt, tgtIsPlayer, dx, dy, dist, canSee) {
     return false;
   }
 
-  audio.playWeapon('crossbow');
+  audio.withSpatial(e.x, e.y, game.player, () => audio.playWeapon('crossbow'));
   spawnEnemyProj(game, e, tgt, angle, e.projSpeed, e.projType || 'fireball');
   return false;
 }

@@ -5,11 +5,11 @@ A 1990s-inspired **2.5D Gothic Fairy-Tale First-Person Shooter** built in pure H
 **Play Live:** https://szabadkai.github.io/red-riding-doom/
 
 ## Features
-- **True 2.5D Multi-Elevation Raycaster (`640×400`)**: Per-tile variable floor heights (stairs, raised overlooks, sunken pits), variable ceiling heights (cozy cabins to soaring vaulted cathedrals), 3D mouse pitch look, jumping, crouching behind low stone parapets, and pixel-accurate `pixelOccZ` depth sorting.
-- **Old-School 32×32 Retro VGA Aesthetic**: Chunky `32×32` Bayer-quantized textures, `320×64` dithered Blood Moon storm skybox with forked pixel lightning, real-time 4×4 Bayer VGA lighting dithering, animated portals & flickering windows, wet puddle reflections, 3D wall bullet holes & arterial blood splatters, and 3D volumetric god-rays.
-- **3 Full Stages & 2-Phase Boss**: *E1M1: The Whispering Woods*, *E1M2: Ruins of the Blood Moon*, and *E1M3: Grandma's Manor* culminating in the 2-phase Big Bad Wolf boss fight—with smashable glowing jack-o'-lanterns, crypt ceiling water drips, and persistent `S/A/B/C` stage ranks.
+- **True 2.5D Multi-Elevation Raycaster (`640×400`)**: Per-tile variable floor heights (stairs, raised overlooks, sunken pits), **real-time moving stone lifts**, variable ceiling heights (cozy cabins to soaring vaulted cathedrals), 3D mouse pitch look, jumping, crouching behind low stone parapets, classic **1993 DOOM column screen-melt wipes**, and pixel-accurate `pixelOccZ` depth sorting.
+- **Old-School 32×32 Retro VGA Aesthetic**: Chunky `32×32` Bayer-quantized textures, `320×64` dithered Blood Moon storm skybox with forked pixel lightning, real-time 4×4 Bayer VGA lighting dithering, animated portals & flickering windows, wet puddle reflections, pixel-snapped 3D wall bullet holes & arterial blood splatters, bouncing 3D gore gibs, and 3D volumetric god-rays.
+- **3 Campaign Stages + Endless Blood Moon Horde Arena**: *E1M1: The Whispering Woods*, *E1M2: Ruins of the Blood Moon*, *E1M3: Grandma's Manor* (2-phase Big Bad Wolf boss), plus a multi-tiered **Horde Arena** with a live rising central altar lift, escalating waves, weapon drops, and persistent best-wave & `S/A/B/C` stage ranks.
 - **5 Weapons + Combat Systems**: Woodsman's Hatchet (with Quick-Melee & **2.5× Projectile Parry**), Silver Flintlock (`2.0×` Headshot marksman bonus), Huntsman's Double-Barrel Shotgun, Piercing Crimson Crossbow (`IMPALED!`), and Sunfire Lantern (lingering fire pools)—plus **Blood Moon Overdrive (`Q`)**, Cloak Dash, killstreak combos with HP siphon, and classic DOOM monster infighting.
-- **Stage-Adaptive Web Audio Soundtrack & SFX**: Synthesized retro gothic-metal / harpsichord tracks per chapter plus dynamic boss metal.
+- **Stage-Adaptive Web Audio Soundtrack & 3D Stereo Spatial SFX**: Synthesized retro gothic-metal / harpsichord tracks per chapter plus dynamic boss metal and 3D stereo-panned enemy/world sound effects.
 
 ## Controls
 | Input | Action |

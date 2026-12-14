@@ -3,7 +3,7 @@ import { loadSprites } from './assets/sprites.js';
 import { packABGR } from './assets/pixelArt.js';
 import { Raycaster, isDoorTile, isSeeThroughWall } from './engine/raycaster.js';
 import { SoundEngine } from './engine/audio.js';
-import { parseLevel, LEVEL_COUNT, getFloorHeight, getCeilHeight } from './game/levels.js';
+import { parseLevel, LEVEL_COUNT, CAMPAIGN_COUNT, getFloorHeight, getCeilHeight } from './game/levels.js';
 import { WEAPON_LIST, fireCurrentWeapon, triggerQuickMelee, renderWeaponViewmodel, getCrosshairTargetKind } from './game/weapons.js';
 import {
   createEnemyInstance,
@@ -90,6 +90,15 @@ class RedRidingDoom {
     this.decals = [];
     this.wallDecals = [];
     this.firePools = [];
+    this.arenaWave = 0;
+    this.arenaInterTimer = 0;
+
+    // Classic 1993 DOOM Vertical Column Screen-Melt Wipe Buffer!
+    this._meltCanvas = document.createElement('canvas');
+    this._meltCanvas.width = this.canvas.width;
+    this._meltCanvas.height = this.canvas.height;
+    this._meltCtx = this._meltCanvas.getContext('2d');
+    this.meltWipe = null;
     this.explosions = [];
     this.projectiles = [];
     this.enemies = [];
@@ -198,6 +207,12 @@ class RedRidingDoom {
         this.player.ammo.shells = 30;
         this.player.ammo.bolts = 28;
         this.player.armor = 50;
+      } else if (index === 3) {
+        // Blood Moon Horde Arena starting loadout!
+        this.player.weapons.add('shotgun');
+        this.player.weapon = 'shotgun';
+        this.player.ammo.shells = 28;
+        this.player.armor = 25;
       }
     } else {
       this.player.hp = Math.max(65, this.player.hp);
@@ -226,7 +241,7 @@ class RedRidingDoom {
     if (this.player.ammo.shells < 12) this.player.ammo.shells = 12;
     this.levelStartSnapshot = this._snapshotPlayer();
 
-    this.audio.setMusicMode(index === 0 ? 'e1m1' : index === 1 ? 'e1m2' : 'e1m3');
+    this.audio.setMusicMode(index === 0 ? 'e1m1' : index === 1 ? 'e1m2' : index === 2 ? 'e1m3' : 'boss');
 
     this.enemies = this.level.enemies.map((raw) => createEnemyInstance(raw, diff, this.level));
     this.pickups = this.level.pickups.map((p) => ({ ...p }));
@@ -240,6 +255,8 @@ class RedRidingDoom {
     this.explosions = [];
     this.messages = [];
     this.levelTime = 0;
+    this.arenaWave = 0;
+    this.arenaInterTimer = this.level.isArena ? 1.6 : 0;
     this.secretsFound = 0;
     this.kills = 0;
     this.headshotCount = 0;
@@ -311,6 +328,8 @@ class RedRidingDoom {
       this.addMessage('Unseen horrors wait behind locked stone doors. Find the Silver & Ruby Keys.', 4.5, '#ece0cf');
     } else if (index === 2) {
       this.addMessage('Grandma\'s Manor is eerily silent... find the Ruby Key and check the Parlor.', 4.5, '#ff8a96');
+    } else if (index === 3) {
+      this.addMessage('HOLD THE COLOSSEUM! Claim the rising central altar & survive the Blood Moon Horde!', 4.8, '#ffbf47');
     }
   }
 
@@ -346,6 +365,7 @@ class RedRidingDoom {
     document.getElementById('btn-start').addEventListener('click', () => {
       this.audio.unlock();
       this.audio.startMusic();
+      this._startMeltWipe(true);
       this.totalKills = 0;
       this.totalSecrets = 0;
       this.totalHeadshots = 0;
@@ -363,6 +383,7 @@ class RedRidingDoom {
     });
 
     document.getElementById('btn-restart-level').addEventListener('click', () => {
+      this._startMeltWipe(false);
       this._restorePlayerSnapshot(this.levelStartSnapshot);
       this._loadLevel(this.levelIndex, false);
       this._setMode('playing');
@@ -385,21 +406,26 @@ class RedRidingDoom {
     document.getElementById('btn-gameover-title').addEventListener('click', toTitle);
 
     document.getElementById('btn-retry').addEventListener('click', () => {
+      this._startMeltWipe(true);
       this._restorePlayerSnapshot(this.levelStartSnapshot);
-      this._loadLevel(this.levelIndex, false);
+      this._loadLevel(this.levelIndex, this.level.isArena);
       this._setMode('playing');
       this._requestPointerLock();
     });
 
     document.getElementById('btn-next-level').addEventListener('click', () => {
+      this._startMeltWipe(false);
       this._loadLevel(this.levelIndex + 1, false);
       this._setMode('playing');
       this._requestPointerLock();
     });
 
     document.getElementById('btn-play-again').addEventListener('click', () => {
+      this._startMeltWipe(true);
       this.totalKills = 0;
       this.totalSecrets = 0;
+      this.totalHeadshots = 0;
+      this.totalParries = 0;
       this.totalTime = 0;
       this._loadLevel(0, true);
       this._setMode('playing');
@@ -597,15 +623,73 @@ class RedRidingDoom {
     } catch (_) {}
   }
 
+  _startMeltWipe(crimsonCurtain = false) {
+    const w = this.canvas.width;
+    const h = this.canvas.height;
+    this._meltCtx.clearRect(0, 0, w, h);
+    this._meltCtx.drawImage(this.canvas, 0, 0);
+    if (crimsonCurtain) {
+      // Classic 1993 DOOM crimson blood-curtain tint when launching into combat!
+      this._meltCtx.fillStyle = 'rgba(135, 10, 24, 0.52)';
+      this._meltCtx.fillRect(0, 0, w, h);
+    }
+    const colW = 8;
+    const cols = Math.ceil(w / colW);
+    const offsets = new Float32Array(cols);
+    let cur = -(Math.random() * 28);
+    for (let i = 0; i < cols; i++) {
+      cur = Math.max(-96, Math.min(0, cur + (Math.random() * 28 - 14)));
+      offsets[i] = cur;
+    }
+    this.meltWipe = { colW, cols, offsets };
+  }
+
+  _renderMeltWipe(dt) {
+    const mw = this.meltWipe;
+    if (!mw) return;
+    const w = this.canvas.width;
+    const h = this.canvas.height;
+    let active = false;
+    for (let i = 0; i < mw.cols; i++) {
+      const prev = mw.offsets[i];
+      const spd = prev < 0 ? 280 : (360 + prev * 1.65);
+      mw.offsets[i] = prev + spd * dt;
+      const dy = Math.max(0, Math.floor(mw.offsets[i]));
+      if (dy < h) {
+        active = true;
+        const sx = i * mw.colW;
+        this.ctx.drawImage(this._meltCanvas, sx, 0, mw.colW, h - dy, sx, dy, mw.colW, h - dy);
+      }
+    }
+    if (!active) this.meltWipe = null;
+  }
+
   _renderStageBadges() {
     const ranks = this._loadBestRanks();
-    const ids = ['E1M1', 'E1M2', 'E1M3'];
-    const labels = ['E1M1 • WHISPERING WOODS', 'E1M2 • BLOOD MOON RUINS', 'E1M3 • GRANDMA\'S MANOR'];
+    const ids = ['E1M1', 'E1M2', 'E1M3', 'ARENA'];
+    const labels = ['E1M1 • WOODS', 'E1M2 • RUINS', 'E1M3 • MANOR', 'HORDE ARENA'];
     document.querySelectorAll('.stage-btn').forEach((btn) => {
       const idx = Number(btn.dataset.stage) || 0;
-      const rec = ranks[ids[idx]];
-      btn.textContent = rec ? `${labels[idx]} [${rec.rank}]` : labels[idx];
+      const id = ids[idx];
+      const rec = ranks[id];
+      if (id === 'ARENA') {
+        btn.textContent = rec && rec.wave ? `${labels[idx]} [W${rec.wave}]` : labels[idx];
+      } else {
+        btn.textContent = rec && rec.rank ? `${labels[idx]} [${rec.rank}]` : labels[idx];
+      }
     });
+  }
+
+  _saveArenaWave(wave) {
+    try {
+      const all = this._loadBestRanks();
+      const prev = all.ARENA;
+      if (!prev || wave > (prev.wave || 0)) {
+        all.ARENA = { wave };
+        localStorage.setItem('rrd_best_ranks', JSON.stringify(all));
+        this._renderStageBadges();
+      }
+    } catch (_) {}
   }
 
   _computeStageRank(killPct, secPct) {
@@ -735,6 +819,10 @@ class RedRidingDoom {
       shafts.push(
         { x: 7.5, y: 7.5, zTop: 3.0, zBot: -0.22, wTop: 0.9, wBot: 2.1, slant: 0.42, r: 220, g: 120, b: 145, alpha: 0.13, flicker: false }
       );
+    } else if (level.isArena) {
+      shafts.push(
+        { x: 9.5, y: 9.5, zTop: 3.2, zBot: 0.0, wTop: 1.0, wBot: 2.35, slant: 0.35, r: 235, g: 115, b: 145, alpha: 0.15, flicker: false }
+      );
     }
     return shafts;
   }
@@ -797,6 +885,9 @@ class RedRidingDoom {
   }
 
   getCurrentObjective() {
+    if (this.level.isArena) {
+      return `Survive Blood Moon Horde — Wave ${Math.max(1, this.arenaWave)}`;
+    }
     const p = this.player;
     if (this.levelIndex === 0) {
       return p.keys.has('brass') ? 'Unlock the Brass Bridge Gate & reach Exit' : 'Find the Brass Key in the Shrine';
@@ -895,7 +986,7 @@ class RedRidingDoom {
       e.stateTimer = 0.38;
       this.kills++;
       this.totalKills++;
-      this.audio.playEnemyDeath(e.isBoss);
+      this.audio.withSpatial(e.x, e.y, this.player, () => this.audio.playEnemyDeath(e.isBoss));
       this.addShake(e.isBoss ? 11 : overkill ? 6.0 : 3.5);
 
       // Killstreak Combo & Crimson Bloodlust Siphon on player kills!
@@ -922,8 +1013,28 @@ class RedRidingDoom {
         }
       }
 
-      // Violent DOOM gore splatter (massive gib spray on shotgun overkill / headshots!)
+      // Violent DOOM gore splatter + physically bouncing 3D crimson gore gib chunks on Overkill / Headshots!
       this.spawnParticles(e.x, e.y, hitZ, e.isBoss ? 36 : overkill ? 28 : 16, packABGR(210, 18, 34));
+      if (overkill || opts.headshot || e.isBoss) {
+        const gibCount = e.isBoss ? 12 : 6;
+        for (let g = 0; g < gibCount; g++) {
+          const a = Math.random() * Math.PI * 2;
+          const spd = 1.6 + Math.random() * 3.1;
+          this.particles.push({
+            x: e.x,
+            y: e.y,
+            z: hitZ,
+            vx: Math.cos(a) * spd,
+            vy: Math.sin(a) * spd,
+            vz: 2.2 + Math.random() * 2.1,
+            life: 0.85 + Math.random() * 0.45,
+            size: 3.6,
+            bounce: true,
+            bouncesLeft: 2,
+            abgr: g % 2 === 0 ? packABGR(165, 14, 28) : packABGR(220, 26, 40),
+          });
+        }
+      }
       this.addDecal(e.x, e.y, e.isBoss ? 0.54 : overkill ? 0.44 : 0.34, packABGR(96, 8, 18));
       this.player.faceExpr = 'grin';
       this.player.faceTimer = 0.65;
@@ -945,7 +1056,7 @@ class RedRidingDoom {
         if (sanctumDoor) this._openDoorPair(sanctumDoor, false);
       }
     } else {
-      this.audio.playEnemyHurt();
+      this.audio.withSpatial(e.x, e.y, this.player, () => this.audio.playEnemyHurt());
       if (Math.random() < e.painChance && e.state !== 'windup') {
         e.state = 'hurt';
         e.stateTimer = 0.16;
@@ -1028,7 +1139,10 @@ class RedRidingDoom {
 
     if (this.player.hp <= 0) {
       this.player.hp = 0;
-      document.getElementById('gameover-reason').textContent = `Red was slain by ${sourceName} in ${this.level.name}.`;
+      if (this.level.isArena && this.arenaWave > 0) this._saveArenaWave(this.arenaWave);
+      document.getElementById('gameover-reason').textContent = this.level.isArena
+        ? `Red fell on WAVE ${Math.max(1, this.arenaWave)} (${this.kills} kills) in the Blood Moon Arena.`
+        : `Red was slain by ${sourceName} in ${this.level.name}.`;
       this._setMode('gameover');
       this._exitPointerLock();
     }
@@ -1136,7 +1250,7 @@ class RedRidingDoom {
     const rank = this._computeStageRank(killPct, secPct);
     this._saveBestRank(this.level.id, rank, this.levelTime);
 
-    if (this.levelIndex + 1 >= LEVEL_COUNT) {
+    if (this.levelIndex + 1 >= CAMPAIGN_COUNT) {
       document.getElementById('vic-kills').textContent = String(this.totalKills);
       document.getElementById('vic-secrets').textContent = String(this.totalSecrets);
       const vh = document.getElementById('vic-headshots');
@@ -1213,10 +1327,167 @@ class RedRidingDoom {
       }
     }
     if (anyJustRevealed) {
-      // Build 3D Volumetric God-Ray Light Shafts (Stained Glass, Cottage Windows, Torches, Exit Portal & Moonbeams!)
-    this.lightShafts = this._buildLightShafts();
+      this.lightShafts = this._buildLightShafts();
+      this._markExplored();
+    }
+  }
 
-    this._markExplored();
+  /**
+   * Real-time DOOM/Build-Engine Moving Stone Lifts & Rising Platforms!
+   * Smoothly animates level.floorHGrid live every frame while carrying Red & enemies!
+   */
+  _updateLifts(dt) {
+    const lifts = this.level.lifts;
+    if (!lifts || lifts.length === 0) return;
+    const p = this.player;
+    const pmx = Math.floor(p.x);
+    const pmy = Math.floor(p.y);
+
+    for (const lf of lifts) {
+      const cx = (lf.x0 + lf.x1 + 1) * 0.5;
+      const cy = (lf.y0 + lf.y1 + 1) * 0.5;
+      const playerOn = pmx >= lf.x0 && pmx <= lf.x1 && pmy >= lf.y0 && pmy <= lf.y1;
+
+      if (!lf.autoCycle && lf.state === 'low' && playerOn) {
+        lf.state = 'rising';
+        this.audio.withSpatial(cx, cy, p, () => this.audio.playLift(true));
+      }
+
+      if (lf.state === 'rising') {
+        lf.curH += lf.speed * dt;
+        if (lf.curH >= lf.highH) {
+          lf.curH = lf.highH;
+          lf.state = 'high';
+          lf.waitTimer = lf.dwell;
+        }
+      } else if (lf.state === 'high') {
+        lf.waitTimer -= dt;
+        if (lf.waitTimer <= 0) {
+          lf.state = 'lowering';
+          this.audio.withSpatial(cx, cy, p, () => this.audio.playLift(false));
+        }
+      } else if (lf.state === 'lowering') {
+        lf.curH -= lf.speed * dt;
+        if (lf.curH <= lf.lowH) {
+          lf.curH = lf.lowH;
+          lf.state = 'low';
+          lf.waitTimer = lf.autoCycle ? lf.dwell : 0;
+        }
+      } else if (lf.state === 'low' && lf.autoCycle) {
+        lf.waitTimer -= dt;
+        if (lf.waitTimer <= 0) {
+          lf.state = 'rising';
+          this.audio.withSpatial(cx, cy, p, () => this.audio.playLift(true));
+        }
+      }
+
+      for (let y = lf.y0; y <= lf.y1; y++) {
+        for (let x = lf.x0; x <= lf.x1; x++) {
+          this.level.floorHGrid[y][x] = lf.curH;
+        }
+      }
+      // Lock grounded player smoothly to rising lift floor so elevator rides feel rock-solid!
+      if (playerOn && p.onGround) {
+        p.z = lf.curH;
+      }
+    }
+  }
+
+  /**
+   * Endless Blood Moon Horde Arena Wave Director!
+   */
+  _updateArena(dt) {
+    if (!this.level.isArena) return;
+    const aliveCnt = this.enemies.reduce((acc, e) => acc + (e.alive ? 1 : 0), 0);
+    if (aliveCnt > 0) return;
+
+    if (this.arenaInterTimer <= 0) {
+      if (this.arenaWave > 0) {
+        this._saveArenaWave(this.arenaWave);
+        this.audio.playPickup('secret');
+        this.showCallout(`WAVE ${this.arenaWave} CLEARED!`, '#ffe275', 1.5);
+        this.addMessage(`WAVE ${this.arenaWave} CLEARED! RESTOCKING ARENA...`, 3.2, '#ffe078');
+        this._restockArena();
+      }
+      this.arenaInterTimer = 3.8;
+      return;
+    }
+
+    this.arenaInterTimer -= dt;
+    if (this.arenaInterTimer <= 0) {
+      this.arenaWave++;
+      this._spawnArenaWave(this.arenaWave);
+    }
+  }
+
+  _restockArena() {
+    for (const bc of this.level.arenaBarrels) {
+      const exists = this.barrels.some((b) => b.alive && Math.hypot(b.x - bc.x, b.y - bc.y) < 0.8);
+      if (!exists) this.barrels.push({ id: Date.now() + Math.random(), x: bc.x, y: bc.y, hp: 25, alive: true });
+    }
+    for (const pr of this.level.props) {
+      if (pr.type === 'pumpkin' && pr.broken) pr.broken = false;
+    }
+    const drops = [
+      { type: 'medkit_basket', x: 2.5, y: 2.5 },
+      { type: 'ammo_shells', x: 16.5, y: 2.5 },
+      { type: 'ammo_bolts', x: 2.5, y: 16.5 },
+      { type: 'ammo_embers', x: 16.5, y: 16.5 },
+    ];
+    for (const d of drops) {
+      const has = this.pickups.some((p) => !p.collected && Math.hypot(p.x - d.x, p.y - d.y) < 0.9);
+      if (!has) this.pickups.push({ id: Date.now() + Math.random(), ...d, collected: false });
+    }
+  }
+
+  _spawnArenaWave(wave) {
+    const diff = DIFFICULTIES[this.difficulty];
+    this.audio.playWaveHorn();
+    this.showCallout(`WAVE ${wave} — BLOOD MOON RISES!`, '#ff5266', 1.65);
+    this.addMessage(`WAVE ${wave} BEGINS!`, 2.6, '#ff8a96');
+
+    if (wave === 2 && !this.player.weapons.has('crossbow')) {
+      this.pickups.push({ id: Date.now() + 1, type: 'weapon_crossbow', x: 9.5, y: 9.5, collected: false });
+      this.addMessage('CRIMSON CROSSBOW SPAWNED ON THE CENTRAL ALTAR!', 3.2, '#ffe078');
+    } else if (wave === 3 && !this.player.weapons.has('lantern')) {
+      this.pickups.push({ id: Date.now() + 2, type: 'weapon_lantern', x: 9.5, y: 9.5, collected: false });
+      this.addMessage('SUNFIRE LANTERN SPAWNED ON THE CENTRAL ALTAR!', 3.2, '#ffe078');
+    }
+
+    const roster = [];
+    const total = Math.min(14, 4 + wave * 2);
+    for (let i = 0; i < total; i++) {
+      const r = Math.random();
+      if (wave === 1) roster.push(r < 0.65 ? 'wolf' : 'huntsman');
+      else if (wave === 2) roster.push(r < 0.4 ? 'wolf' : r < 0.75 ? 'huntsman' : 'imp');
+      else if (wave === 3) roster.push(r < 0.28 ? 'wolf' : r < 0.55 ? 'huntsman' : r < 0.8 ? 'imp' : 'reaper');
+      else roster.push(r < 0.2 ? 'wolf' : r < 0.42 ? 'huntsman' : r < 0.62 ? 'imp' : r < 0.82 ? 'reaper' : 'werewolf');
+    }
+    if (wave % 4 === 0) roster.push('werewolf');
+
+    if (this.enemies.length > 26) {
+      this.enemies = this.enemies.filter((e) => e.alive);
+    }
+
+    const spawns = this.level.arenaSpawns
+      .slice()
+      .sort((a, b) => Math.hypot(b.x - this.player.x, b.y - this.player.y) - Math.hypot(a.x - this.player.x, a.y - this.player.y));
+
+    const waveScale = {
+      enemyHp: diff.enemyHp * (1 + (wave - 1) * 0.08),
+      enemyDamage: diff.enemyDamage * (1 + (wave - 1) * 0.05),
+      enemySpeed: diff.enemySpeed * Math.min(1.32, 1 + (wave - 1) * 0.04),
+    };
+
+    for (let i = 0; i < roster.length; i++) {
+      const sp = spawns[i % Math.min(6, spawns.length)];
+      const jx = sp.x + (Math.random() - 0.5) * 0.8;
+      const jy = sp.y + (Math.random() - 0.5) * 0.8;
+      const inst = createEnemyInstance({ id: Date.now() + i * 17 + Math.random(), type: roster[i], x: jx, y: jy }, waveScale, this.level);
+      inst.alerted = true;
+      inst.state = 'chase';
+      this.enemies.push(inst);
+      this.spawnParticles(jx, jy, getFloorHeight(this.level, jx, jy) + 0.5, 10, packABGR(255, 52, 72));
     }
   }
 
@@ -1705,8 +1976,18 @@ class RedRidingDoom {
         pt.z += pt.vz * dt;
       } else {
         const gnd = getFloorHeight(this.level, pt.x, pt.y) + 0.04;
-        pt.z = Math.max(gnd, pt.z + pt.vz * dt);
-        pt.vz -= 5.2 * dt;
+        const nextZ = pt.z + pt.vz * dt;
+        if (pt.bounce && nextZ <= gnd && pt.bouncesLeft > 0) {
+          pt.z = gnd;
+          pt.vz = Math.abs(pt.vz) * 0.45;
+          pt.vx *= 0.65;
+          pt.vy *= 0.65;
+          pt.bouncesLeft--;
+          this.addDecal(pt.x, pt.y, 0.11, packABGR(110, 10, 20));
+        } else {
+          pt.z = Math.max(gnd, nextZ);
+          pt.vz -= 5.8 * dt;
+        }
       }
     }
   }
@@ -1933,10 +2214,12 @@ class RedRidingDoom {
         this.hitStopTimer = Math.max(0, this.hitStopTimer - dt);
       } else {
         this.levelTime += dt;
+        this._updateLifts(dt);
         this._updatePlayer(dt);
         this._updateDoors(dt);
         this._updatePickups();
         this._updateInteractPrompt();
+        this._updateArena(dt);
         updateEnemies(this, dt);
         updateProjectiles(this, dt);
         this._updateEffects(dt);
@@ -1970,6 +2253,9 @@ class RedRidingDoom {
       renderWeaponViewmodel(this.ctx, this);
     }
     renderHudAndOverlays(this.ctx, this);
+    if (this.meltWipe) {
+      this._renderMeltWipe(dt);
+    }
 
     requestAnimationFrame((nextTs) => this._loop(nextTs));
   }

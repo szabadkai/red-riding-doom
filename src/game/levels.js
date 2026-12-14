@@ -117,6 +117,10 @@ const RAW_LEVELS = [
       { x0: 16, y0: 3, x1: 18, y1: 5, floor: 3, ceil: 0, floorH: 0.02, ceilH: 0 },
       { x0: 17, y0: 4, x1: 18, y1: 4, floor: 3, ceil: 0, floorH: 0.26, ceilH: 0 },
     ],
+    lifts: [
+      // Watchtower mechanical stone lift (step on or press E to ride up to +0.52m!)
+      { x0: 7, y0: 5, x1: 7, y1: 5, lowH: 0.22, highH: 0.52, speed: 0.42, autoCycle: false },
+    ],
     rows: [
       '####################',
       '#....#SSSSSS###...##',
@@ -172,6 +176,10 @@ const RAW_LEVELS = [
       // South-East Manor Approach Courtyard (terraced steps down to Exit!)
       { x0: 14, y0: 9, x1: 20, y1: 15, floor: 1, ceil: 0, floorH: 0.0, ceilH: 0 },
       { x0: 18, y0: 9, x1: 20, y1: 11, floor: 3, ceil: 0, floorH: 0.26, ceilH: 0 },
+    ],
+    lifts: [
+      // Sunken Crypt sacrificial lift (oscillates smoothly from the -0.28m bone pit up to +0.16m!)
+      { x0: 9, y0: 12, x1: 10, y1: 12, lowH: -0.28, highH: 0.16, speed: 0.34, autoCycle: true, dwell: 3.2 },
     ],
     rows: [
       '######################',
@@ -241,6 +249,84 @@ const RAW_LEVELS = [
       '#M....M...Z...M....gM#',
       '#M.q..M.t...t.D..t.XM#',
       '#MMWMMMMMMMMMMMMMMWMM#',
+    ],
+  },
+  {
+    id: 'ARENA',
+    name: 'BLOOD MOON HORDE ARENA',
+    story: 'How long can Red hold the Blood Moon Colosseum?',
+    outdoor: true,
+    hasLightning: true,
+    isArena: true,
+    floorTex: 'cobble',
+    ceilTex: 'stone',
+    ambient: [0.52, 0.46, 0.68],
+    fog: [16, 8, 22],
+    fogDist: 16.0,
+    startAngle: -Math.PI / 2,
+    bossRequired: false,
+    zones: [
+      // Main Blood-Moon Colosseum Courtyard (0.0m, open storm sky!)
+      { x0: 1, y0: 1, x1: 17, y1: 17, floor: 1, ceil: 0, floorH: 0.0, ceilH: 0 },
+      // 4 Raised Corner Sniper Bastions (+0.44m) with wide stepped stone ramps (+0.22m)!
+      { x0: 1, y0: 1, x1: 5, y1: 5, floor: 3, ceil: 0, floorH: 0.22, ceilH: 0 },
+      { x0: 1, y0: 1, x1: 4, y1: 4, floor: 3, ceil: 0, floorH: 0.44, ceilH: 0 },
+      { x0: 13, y0: 1, x1: 17, y1: 5, floor: 3, ceil: 0, floorH: 0.22, ceilH: 0 },
+      { x0: 14, y0: 1, x1: 17, y1: 4, floor: 3, ceil: 0, floorH: 0.44, ceilH: 0 },
+      { x0: 1, y0: 13, x1: 5, y1: 17, floor: 3, ceil: 0, floorH: 0.22, ceilH: 0 },
+      { x0: 1, y0: 14, x1: 4, y1: 17, floor: 3, ceil: 0, floorH: 0.44, ceilH: 0 },
+      { x0: 13, y0: 13, x1: 17, y1: 17, floor: 3, ceil: 0, floorH: 0.22, ceilH: 0 },
+      { x0: 14, y0: 14, x1: 17, y1: 17, floor: 3, ceil: 0, floorH: 0.44, ceilH: 0 },
+      // Sunken Blood Moat Ring around Central Altar (-0.20m)
+      { x0: 6, y0: 6, x1: 12, y1: 12, floor: 3, ceil: 0, floorH: -0.20, ceilH: 0 },
+      // Central Moving Sacrificial Altar Lift (starts at 0.0m, rises to +0.46m!)
+      { x0: 8, y0: 8, x1: 10, y1: 10, floor: 3, ceil: 0, floorH: 0.0, ceilH: 0 },
+      // Stepped approach bridges into the center ring (always smooth walking!)
+      { x0: 9, y0: 6, x1: 9, y1: 7, floor: 3, ceil: 0, floorH: 0.0, ceilH: 0 },
+      { x0: 9, y0: 11, x1: 9, y1: 12, floor: 3, ceil: 0, floorH: 0.0, ceilH: 0 },
+      { x0: 6, y0: 9, x1: 7, y1: 9, floor: 3, ceil: 0, floorH: 0.0, ceilH: 0 },
+      { x0: 11, y0: 9, x1: 12, y1: 9, floor: 3, ceil: 0, floorH: 0.0, ceilH: 0 },
+    ],
+    lifts: [
+      // Rising & lowering central Sacrificial Altar Platform!
+      { x0: 8, y0: 8, x1: 10, y1: 10, lowH: 0.0, highH: 0.44, speed: 0.3, autoCycle: true, dwell: 3.6 },
+    ],
+    arenaSpawns: [
+      { x: 9.5, y: 2.5 },
+      { x: 2.5, y: 9.5 },
+      { x: 16.5, y: 9.5 },
+      { x: 9.5, y: 16.5 },
+      { x: 2.5, y: 2.5 },
+      { x: 16.5, y: 2.5 },
+      { x: 2.5, y: 16.5 },
+      { x: 16.5, y: 16.5 },
+    ],
+    arenaBarrels: [
+      { x: 6.5, y: 6.5 },
+      { x: 12.5, y: 6.5 },
+      { x: 6.5, y: 12.5 },
+      { x: 12.5, y: 12.5 },
+    ],
+    rows: [
+      '####SSGGSSSGGSS####',
+      '#....t.......t....#',
+      '#.m.............p.#',
+      '#...j.........j...#',
+      'S..^^.........^^..S',
+      'S.................S',
+      'G.....o.....o.....G',
+      'G..t...........t..G',
+      'S.......t.t.......S',
+      'S..p.....k.....q..S',
+      'S.......t.t.......S',
+      'G..t...........t..G',
+      'G.....o.....o.....G',
+      'S.................S',
+      'S..^^.........^^..S',
+      '#...j.........j...#',
+      '#.p......@......m.#',
+      '#....t.......t....#',
+      '####SSGGSSSGGSS####',
     ],
   },
 ];
@@ -379,6 +465,22 @@ export function parseLevel(index) {
   const defaultCeilH = raw.outdoor ? 0 : 2.1;
   const { floorGrid, ceilGrid, floorHGrid, ceilHGrid } = buildSectorGrids(w, h, defaultCeilCode, defaultCeilH, raw.zones);
 
+  const lifts = (raw.lifts || []).map((lf, idx) => ({
+    id: idx + 1,
+    x0: lf.x0,
+    y0: lf.y0,
+    x1: lf.x1,
+    y1: lf.y1,
+    lowH: lf.lowH,
+    highH: lf.highH,
+    curH: lf.lowH,
+    speed: lf.speed || 0.35,
+    autoCycle: !!lf.autoCycle,
+    dwell: lf.dwell || 3.0,
+    state: lf.autoCycle ? 'rising' : 'low',
+    waitTimer: lf.autoCycle ? 1.5 : 0,
+  }));
+
   return {
     index,
     id: raw.id,
@@ -386,6 +488,9 @@ export function parseLevel(index) {
     story: raw.story,
     outdoor: raw.outdoor,
     hasLightning: !!raw.hasLightning,
+    isArena: !!raw.isArena,
+    arenaSpawns: raw.arenaSpawns || [],
+    arenaBarrels: raw.arenaBarrels || [],
     floorTex: raw.floorTex,
     ceilTex: raw.ceilTex,
     ambient: raw.ambient,
@@ -399,6 +504,7 @@ export function parseLevel(index) {
     ceilGrid,
     floorHGrid,
     ceilHGrid,
+    lifts,
     doors,
     secrets,
     totalSecrets: secrets.size,
@@ -414,4 +520,5 @@ export function parseLevel(index) {
   };
 }
 
+export const CAMPAIGN_COUNT = 3;
 export const LEVEL_COUNT = RAW_LEVELS.length;

@@ -12,6 +12,28 @@ export class SoundEngine {
     this.musicMode = 'e1m1';
     this.step = 0;
     this.noiseBuffer = null;
+    this._spatialPan = 0;
+    this._spatialGain = 1.0;
+  }
+
+  /**
+   * Play any SFX positioned in 3D stereo space relative to Red's position & facing angle!
+   */
+  withSpatial(srcX, srcY, player, fn) {
+    if (!player) { fn(); return; }
+    const dx = srcX - player.x;
+    const dy = srcY - player.y;
+    const dist = Math.hypot(dx, dy);
+    const rightX = -Math.sin(player.angle);
+    const rightY = Math.cos(player.angle);
+    this._spatialPan = Math.max(-0.92, Math.min(0.92, (dx * rightX + dy * rightY) / Math.max(1.1, dist)));
+    this._spatialGain = Math.max(0.18, Math.min(1.0, 1.08 - dist / 15.5));
+    try {
+      fn();
+    } finally {
+      this._spatialPan = 0;
+      this._spatialGain = 1.0;
+    }
   }
 
   unlock() {
@@ -235,6 +257,16 @@ export class SoundEngine {
     src.stop(now + 0.035);
   }
 
+  _destNode() {
+    if (this._spatialPan !== 0 && this.ctx && typeof this.ctx.createStereoPanner === 'function') {
+      const p = this.ctx.createStereoPanner();
+      p.pan.value = this._spatialPan;
+      p.connect(this.sfxGain);
+      return p;
+    }
+    return this.sfxGain;
+  }
+
   _noise(dur, freq, type, vol, startDelay = 0) {
     if (!this.ctx || !this.noiseBuffer) return;
     const now = this.ctx.currentTime + startDelay;
@@ -244,9 +276,9 @@ export class SoundEngine {
     filt.type = type;
     filt.frequency.setValueAtTime(freq, now);
     const g = this.ctx.createGain();
-    g.gain.setValueAtTime(vol, now);
+    g.gain.setValueAtTime(Math.max(0.002, vol * this._spatialGain), now);
     g.gain.exponentialRampToValueAtTime(0.001, now + dur);
-    src.connect(filt).connect(g).connect(this.sfxGain);
+    src.connect(filt).connect(g).connect(this._destNode());
     src.start(now);
     src.stop(now + dur + 0.01);
   }
@@ -259,9 +291,9 @@ export class SoundEngine {
     osc.type = type;
     osc.frequency.setValueAtTime(f0, now);
     if (f1 !== f0) osc.frequency.exponentialRampToValueAtTime(Math.max(20, f1), now + dur);
-    g.gain.setValueAtTime(vol, now);
+    g.gain.setValueAtTime(Math.max(0.002, vol * this._spatialGain), now);
     g.gain.exponentialRampToValueAtTime(0.001, now + dur);
-    osc.connect(g).connect(this.sfxGain);
+    osc.connect(g).connect(this._destNode());
     osc.start(now);
     osc.stop(now + dur + 0.01);
   }
@@ -343,6 +375,24 @@ export class SoundEngine {
     if (!this.ctx || this.ctx.state !== 'running') return;
     this._noise(0.14, 980, 'bandpass', 0.44);
     this._tone(185, 58, 0.13, 'triangle', 0.32);
+  }
+
+  playLift(rising = true) {
+    this.unlock();
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    // Heavy stone-and-chain mechanical platform grind!
+    this._noise(0.48, 280, 'lowpass', 0.32);
+    this._tone(rising ? 64 : 92, rising ? 98 : 54, 0.46, 'sawtooth', 0.14);
+    this._tone(rising ? 180 : 210, rising ? 240 : 140, 0.22, 'square', 0.07, 0.12);
+  }
+
+  playWaveHorn() {
+    this.unlock();
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    // Deep ominous gothic hunting horn heralding a new Blood Moon Wave!
+    this._tone(146.83, 146.83, 0.36, 'sawtooth', 0.26, 0);
+    this._tone(220.0, 220.0, 0.52, 'sawtooth', 0.28, 0.28);
+    this._tone(174.61, 146.83, 0.65, 'triangle', 0.32, 0.56);
   }
 
   playThunder() {

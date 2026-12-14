@@ -217,6 +217,25 @@ export function renderHudAndOverlays(ctx, game) {
     ctx.fillRect(bx, by + 11, Math.round(bw * ratio), 8);
     ctx.fillStyle = '#ff949e';
     ctx.fillRect(bx, by + 11, Math.round(bw * ratio), 2);
+  } else if (game.mode === 'playing' && level.isArena) {
+    // Blood Moon Horde Arena Wave Counter Plaque!
+    const aliveCnt = game.enemies.reduce((acc, e) => acc + (e.alive ? 1 : 0), 0);
+    const label = game.arenaWave === 0
+      ? `HORDE PREPARING...`
+      : aliveCnt > 0
+        ? `WAVE ${game.arenaWave}  •  FOES LEFT: ${aliveCnt}`
+        : `WAVE ${game.arenaWave} CLEARED! NEXT IN ${Math.ceil(game.arenaInterTimer)}s`;
+    ctx.font = 'bold 10px "Courier New", monospace';
+    ctx.textAlign = 'center';
+    const w = Math.max(195, ctx.measureText(label).width + 22);
+    const bx = Math.floor((VIEW_W - w) / 2);
+    ctx.fillStyle = 'rgba(16, 5, 14, 0.86)';
+    ctx.fillRect(bx, 8, w, 19);
+    ctx.strokeStyle = aliveCnt === 0 ? '#f2be52' : '#d6283e';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(bx + 0.5, 8.5, w - 1, 18);
+    ctx.fillStyle = aliveCnt === 0 ? '#ffe588' : '#ff9ca8';
+    ctx.fillText(label, VIEW_W / 2, 21);
   }
 
   // ------------------------------------------------------------------
@@ -225,7 +244,7 @@ export function renderHudAndOverlays(ctx, game) {
   if (game.mode === 'playing' && !game.showAutomap && game.messages.length > 0) {
     ctx.font = 'bold 11px "Courier New", monospace';
     ctx.textAlign = 'left';
-    let my = activeBoss ? 48 : 18;
+    let my = (activeBoss || level.isArena) ? 42 : 18;
     for (const m of game.messages.slice(-2)) {
       const tw = ctx.measureText(m.text).width + 12;
       ctx.fillStyle = 'rgba(10, 5, 12, 0.72)';

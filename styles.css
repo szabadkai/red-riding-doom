@@ -213,9 +213,20 @@ html, body {
 
 .stage-row {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
   margin-bottom: 7px;
+}
+
+.stage-btn.arena-btn {
+  border-color: #7c2438;
+  color: #ffb8c2;
+}
+
+.stage-btn.arena-btn.selected {
+  border-color: #ff475a;
+  background: rgba(232, 38, 61, 0.28);
+  color: #ffe48a;
 }
 
 .stage-btn {
