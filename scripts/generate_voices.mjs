@@ -16,7 +16,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const OUT_DIR = path.resolve(__dirname, '../assets/voices');
 const API_KEY = process.env.ELEVENLABS_API_KEY;
 // Default: "Rachel" / "Bella" or override with your favorite feisty action voice ID!
-const VOICE_ID = process.env.ELEVENLABS_VOICE_ID || 'EXAVITQu4vr4xnSDxMaL';
+const VOICE_ID = process.env.ELEVENLABS_VOICE_ID || 'ek08NM58tA8Pf4nIPBdo';
 const MODEL_ID = process.env.ELEVENLABS_MODEL_ID || 'eleven_turbo_v2_5';
 const OVERWRITE = process.env.OVERWRITE === '1';
 
