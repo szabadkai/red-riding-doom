@@ -319,6 +319,32 @@ export class SoundEngine {
     this._tone(base * 1.5, base * 1.5, 0.16, 'sine', 0.2, 0.07);
   }
 
+  playParry() {
+    this.unlock();
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    // Metallic steel axe deflection ring + arcane bounce!
+    this._tone(940, 1880, 0.12, 'triangle', 0.42);
+    this._tone(1410, 2820, 0.16, 'sine', 0.28, 0.03);
+    this._noise(0.08, 3200, 'highpass', 0.28);
+  }
+
+  playOverdrive() {
+    this.unlock();
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    // Rising Blood Moon power-chord ignition!
+    this._tone(110, 220, 0.35, 'sawtooth', 0.36);
+    this._tone(165, 330, 0.35, 'square', 0.26, 0.04);
+    this._tone(220, 440, 0.42, 'sawtooth', 0.3, 0.1);
+    this._noise(0.32, 1200, 'bandpass', 0.32);
+  }
+
+  playPumpkinSmash() {
+    this.unlock();
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    this._noise(0.14, 980, 'bandpass', 0.44);
+    this._tone(185, 58, 0.13, 'triangle', 0.32);
+  }
+
   playThunder() {
     if (!this.ctx || this.ctx.state !== 'running') return;
     this._noise(1.15, 220, 'lowpass', 0.35);

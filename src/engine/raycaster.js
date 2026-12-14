@@ -257,9 +257,11 @@ export class Raycaster {
       tracers,
       lightShafts,
       decals,
+      wallDecals,
       lights,
       time,
       lightning,
+      lightningSeed,
       vgaDither,
       shakeX,
       shakeY,
@@ -352,8 +354,20 @@ export class Raycaster {
       }
     }
 
+    // Group 3D wall decals (bullet holes, blast scorches & arterial blood splatters) by wall tile!
+    const wallDecalBuckets = new Map();
+    if (wallDecals && wallDecals.length) {
+      for (let i = 0; i < wallDecals.length; i++) {
+        const wd = wallDecals[i];
+        const key = (wd.my << 8) | wd.mx;
+        let arr = wallDecalBuckets.get(key);
+        if (!arr) { arr = []; wallDecalBuckets.set(key, arr); }
+        arr.push(wd);
+      }
+    }
+
     // Helper: draw vertical textured strip clipped to [yTop, yBot] using real world Z coordinates!
-    const drawVerticalWallStrip = (x, yTop, yBot, worldTop, worldBot, dist, texU32, texX, lr, lg, lb, fogFactor, applyFloorAO, applyCeilAO, topEdgeHi = false) => {
+    const drawVerticalWallStrip = (x, yTop, yBot, worldTop, worldBot, dist, texU32, texX, lr, lg, lb, fogFactor, applyFloorAO, applyCeilAO, topEdgeHi = false, wallBucket = null, wallU = 0) => {
       const syTop = Math.floor(horizon - ((worldTop - eyeZ) * VIEW_H) / dist);
       const syBot = Math.floor(horizon - ((worldBot - eyeZ) * VIEW_H) / dist);
       const rawH = syBot - syTop;
@@ -368,6 +382,20 @@ export class Raycaster {
       const texStep = (texSize * vRepeat) / rawH;
       let texPos = (drawStart - syTop) * texStep;
       const xB = x & 3;
+
+      // Fast-path filter: only test decals whose horizontal span hits this column's texel-snapped qU!
+      const qU = wallBucket ? (Math.floor(wallU * texSize) + 0.5) / texSize : 0;
+      let colDecals = null;
+      if (wallBucket) {
+        for (let di = 0; di < wallBucket.length; di++) {
+          const wd = wallBucket[di];
+          const du = qU - wd.u;
+          if (du * du < wd.rSq) {
+            if (!colDecals) colDecals = [];
+            colDecals.push(wd);
+          }
+        }
+      }
 
       for (let y = drawStart; y <= drawEnd; y++) {
         const texY = Math.floor(texPos) & texMask;
@@ -390,10 +418,25 @@ export class Raycaster {
         const vShade = worldZ > 1.15 ? Math.max(0.68, 1.0 - (worldZ - 1.15) * 0.24) : 1.04;
         const m = ao * vShade;
 
+        let abgr = texU32[(texY << texShift) + texX];
+        if (colDecals) {
+          const qZ = (Math.floor(worldZ * texSize) + 0.5) / texSize;
+          for (let di = 0; di < colDecals.length; di++) {
+            const wd = colDecals[di];
+            const du = qU - wd.u;
+            const dz = qZ - wd.z;
+            const d2 = du * du + dz * dz;
+            if (d2 < wd.rSq) {
+              abgr = (wd.coreAbgr && d2 < wd.rSq * 0.42) ? wd.coreAbgr : wd.abgr;
+              break;
+            }
+          }
+        }
+
         const idx = y * VIEW_W + x;
         const dith = BAYER_LUT[((y & 3) << 2) | xB];
         buf[idx] = Raycaster.shadeRGB(
-          texU32[(texY << texShift) + texX], lr * m, lg * m, lb * m, fogFactor, fogR, fogG, fogB, dith, useVga
+          abgr, lr * m, lg * m, lb * m, fogFactor, fogR, fogG, fogB, dith, useVga
         );
         pixelOccZ[idx] = dist;
       }
@@ -496,9 +539,30 @@ export class Raycaster {
           sAbgr = skyU32[sy * sky.w + sx];
         }
         if (lightning > 0.05) {
-          const sr = Math.min(255, (sAbgr & 255) + lightning * 145);
-          const sg = Math.min(255, ((sAbgr >> 8) & 255) + lightning * 155);
-          const sb = Math.min(255, ((sAbgr >> 16) & 255) + lightning * 195);
+          let boostR = lightning * 145;
+          let boostG = lightning * 155;
+          let boostB = lightning * 195;
+          // Crisp forked retro pixel lightning bolt splitting the storm sky!
+          if (lightning > 0.35 && rawSy >= -10 && rawSy < sky.h - 4) {
+            const bSeed = lightningSeed || 17;
+            const syRow = Math.floor(rawSy);
+            const boltBase = (bSeed * 37) % sky.w;
+            const zig = Math.floor(Math.sin(syRow * 0.42 + bSeed) * 3.5 + Math.cos(syRow * 0.95) * 2.2);
+            const distMain = Math.abs(((sx - (boltBase + zig) + sky.w * 2) % sky.w) - 0);
+            const dWrap = Math.min(distMain, sky.w - distMain);
+            // Forked branch splitting right midway down
+            const forkOff = syRow > 18 ? Math.floor((syRow - 18) * 0.48 + Math.sin(syRow * 0.7) * 1.5) : 999;
+            const dForkRaw = Math.abs(sx - ((boltBase + zig + forkOff) % sky.w));
+            const dFork = Math.min(dForkRaw, sky.w - dForkRaw);
+            if (dWrap === 0 || (syRow > 18 && syRow < 46 && dFork === 0)) {
+              boostR = 255; boostG = 248; boostB = 255;
+            } else if (dWrap === 1 || (syRow > 18 && syRow < 46 && dFork === 1)) {
+              boostR += 110; boostG += 125; boostB += 185;
+            }
+          }
+          const sr = Math.min(255, (sAbgr & 255) + boostR);
+          const sg = Math.min(255, ((sAbgr >> 8) & 255) + boostG);
+          const sb = Math.min(255, ((sAbgr >> 16) & 255) + boostB);
           sAbgr = 0xff000000 | ((sb | 0) << 16) | ((sg | 0) << 8) | (sr | 0);
         }
         buf[y * VIEW_W + x] = sAbgr;
@@ -669,7 +733,8 @@ export class Raycaster {
             lr = Math.max(lr, pulse); lg = Math.max(lg, pulse * 0.92); lb = Math.max(lb, pulse * 0.88);
           }
           const fogF = Math.min(0.95, Math.max(0, (edgeDist - 1.6) / fogDist));
-          drawVerticalWallStrip(x, yTop, yBot, wallTop, curFloorH, edgeDist, texU32, texX, lr, lg, lb, fogF, true, curCeilH > 0);
+          const wBucket = wallDecalBuckets.size > 0 ? wallDecalBuckets.get((mapY << 8) | mapX) : null;
+          drawVerticalWallStrip(x, yTop, yBot, wallTop, curFloorH, edgeDist, texU32, texX, lr, lg, lb, fogF, true, curCeilH > 0, false, wBucket, wallX);
           finalZ = edgeDist;
           yTop = yBot + 1;
           break;

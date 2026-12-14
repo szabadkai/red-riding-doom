@@ -43,6 +43,8 @@ class RedRidingDoom {
     this.totalTime = 0;
     this.totalKills = 0;
     this.totalSecrets = 0;
+    this.totalHeadshots = 0;
+    this.totalParries = 0;
 
     this.keysDown = new Set();
     this.mouseDown = false;
@@ -64,12 +66,17 @@ class RedRidingDoom {
     this.killStreak = 0;
     this.killStreakTimer = 0;
     this.bestStreak = 0;
+    this.fury = 0;
+    this.overdriveTimer = 0;
+    this.headshotCount = 0;
+    this.parryCount = 0;
     this.hitStopTimer = 0;
     this.callout = null;
     this.weaponToast = null;
     this.lastDamageAngle = null;
     this.shakeAmt = 0;
     this.lightning = 0;
+    this.lightningSeed = 17;
     this.nextLightningTimer = 9 + Math.random() * 8;
     this.stepAccum = 0;
 
@@ -81,6 +88,8 @@ class RedRidingDoom {
     this.weatherDrops = [];
     this.ambientMotes = [];
     this.decals = [];
+    this.wallDecals = [];
+    this.firePools = [];
     this.explosions = [];
     this.projectiles = [];
     this.enemies = [];
@@ -97,6 +106,7 @@ class RedRidingDoom {
 
     this._bindUI();
     this._bindInput();
+    this._renderStageBadges();
 
     this.player = this._createFreshPlayer();
     this._loadLevel(0, false);
@@ -225,11 +235,15 @@ class RedRidingDoom {
     this.particles = [];
     this.tracers = [];
     this.decals = [];
+    this.wallDecals = [];
+    this.firePools = [];
     this.explosions = [];
     this.messages = [];
     this.levelTime = 0;
     this.secretsFound = 0;
     this.kills = 0;
+    this.headshotCount = 0;
+    this.parryCount = 0;
     this.itemsCollected = 0;
     this.totalItems = this.pickups.length;
     this.bossDefeated = !this.level.bossRequired;
@@ -241,6 +255,8 @@ class RedRidingDoom {
     this.headshotHitmarker = 0;
     this.killStreak = 0;
     this.killStreakTimer = 0;
+    this.fury = resetCarry ? 0 : Math.min(100, this.fury);
+    this.overdriveTimer = 0;
     this.muzzleLight = 0;
     this.shakeAmt = 0;
     this.lightning = 0;
@@ -332,6 +348,8 @@ class RedRidingDoom {
       this.audio.startMusic();
       this.totalKills = 0;
       this.totalSecrets = 0;
+      this.totalHeadshots = 0;
+      this.totalParries = 0;
       this.totalTime = 0;
       this.bestStreak = 0;
       this._loadLevel(this.startStage, true);
@@ -355,6 +373,8 @@ class RedRidingDoom {
     document.getElementById('btn-toggle-crt').addEventListener('click', () => this._toggleCRT());
     const vgaBtn = document.getElementById('btn-toggle-vga');
     if (vgaBtn) vgaBtn.addEventListener('click', () => this._toggleVGA());
+    const fsBtn = document.getElementById('btn-toggle-fullscreen');
+    if (fsBtn) fsBtn.addEventListener('click', () => this._toggleFullscreen());
 
     const toTitle = () => {
       this._exitPointerLock();
@@ -404,6 +424,7 @@ class RedRidingDoom {
         if (code === 'Tab') { this.showAutomap = !this.showAutomap; return; }
         if (code === 'KeyR') { this.showRadar = !this.showRadar; this.addMessage(`RADAR ${this.showRadar ? 'ON' : 'OFF'}`, 1.5, '#f2be52'); return; }
         if (code === 'KeyV') { this.audio.unlock(); triggerQuickMelee(this); return; }
+        if (code === 'KeyQ') { this.audio.unlock(); this._triggerOverdrive(); return; }
         if (code === 'KeyE') { this._interact(); return; }
         if (code === 'KeyM') { this._toggleMusic(); return; }
         if (code === 'KeyG') { this._toggleCRT(); return; }
@@ -447,6 +468,9 @@ class RedRidingDoom {
       if (e.button === 0) {
         this.mouseDown = true;
         fireCurrentWeapon(this);
+      } else if (e.button === 1) {
+        e.preventDefault();
+        this._triggerOverdrive();
       } else if (e.button === 2) {
         triggerQuickMelee(this);
       }
@@ -540,6 +564,110 @@ class RedRidingDoom {
     this.vgaDither = !this.vgaDither;
     const btn = document.getElementById('btn-toggle-vga');
     if (btn) btn.textContent = `VGA DITHERING: ${this.vgaDither ? 'ON' : 'OFF'}`;
+  }
+
+  _toggleFullscreen() {
+    const shell = document.getElementById('viewport-frame');
+    if (!document.fullscreenElement) {
+      if (shell && shell.requestFullscreen) shell.requestFullscreen().catch(() => {});
+    } else if (document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
+    }
+  }
+
+  _loadBestRanks() {
+    try {
+      return JSON.parse(localStorage.getItem('rrd_best_ranks') || '{}');
+    } catch (_) {
+      return {};
+    }
+  }
+
+  _saveBestRank(stageId, rank, timeSec) {
+    try {
+      const order = { S: 4, A: 3, B: 2, C: 1 };
+      const all = this._loadBestRanks();
+      const prev = all[stageId];
+      if (!prev || (order[rank] || 0) > (order[prev.rank] || 0) ||
+          (rank === prev.rank && timeSec < prev.time)) {
+        all[stageId] = { rank, time: Math.round(timeSec) };
+        localStorage.setItem('rrd_best_ranks', JSON.stringify(all));
+      }
+      this._renderStageBadges();
+    } catch (_) {}
+  }
+
+  _renderStageBadges() {
+    const ranks = this._loadBestRanks();
+    const ids = ['E1M1', 'E1M2', 'E1M3'];
+    const labels = ['E1M1 • WHISPERING WOODS', 'E1M2 • BLOOD MOON RUINS', 'E1M3 • GRANDMA\'S MANOR'];
+    document.querySelectorAll('.stage-btn').forEach((btn) => {
+      const idx = Number(btn.dataset.stage) || 0;
+      const rec = ranks[ids[idx]];
+      btn.textContent = rec ? `${labels[idx]} [${rec.rank}]` : labels[idx];
+    });
+  }
+
+  _computeStageRank(killPct, secPct) {
+    let score = killPct * 0.55 + secPct * 0.2 + Math.min(25, this.headshotCount * 4 + this.parryCount * 8);
+    if (this.levelTime < 150) score += 10;
+    if (score >= 92) return 'S';
+    if (score >= 76) return 'A';
+    if (score >= 58) return 'B';
+    return 'C';
+  }
+
+  addWallDecal(mx, my, u, z, radius, abgr, coreAbgr = null) {
+    this.wallDecals.push({ mx, my, u, z, rSq: radius * radius, abgr, coreAbgr });
+    if (this.wallDecals.length > 140) this.wallDecals.shift();
+  }
+
+  addFury(amount) {
+    if (this.overdriveTimer > 0) return;
+    const wasFull = this.fury >= 100;
+    this.fury = Math.min(100, this.fury + amount);
+    if (!wasFull && this.fury >= 100) {
+      this.audio.playPickup('secret');
+      this.addMessage('BLOOD MOON FURY FULL! PRESS [Q] FOR OVERDRIVE!', 3.2, '#ffe078');
+    }
+  }
+
+  _triggerOverdrive() {
+    if (this.overdriveTimer > 0 || this.fury < 100) return;
+    this.fury = 0;
+    this.overdriveTimer = 6.2;
+    this.audio.playOverdrive();
+    this.addShake(6.5);
+    this.pickupFlash = 0.7;
+    this.player.faceExpr = 'grin';
+    this.player.faceTimer = 1.4;
+    this.showCallout('BLOOD MOON OVERDRIVE!', '#ff596c', 1.55);
+    this.addMessage('OVERDRIVE ACTIVE: RAPID FIRE + INFINITE AMMO + SPEED!', 3.2, '#ffe078');
+  }
+
+  smashPumpkin(pr) {
+    if (!pr || pr.broken) return;
+    pr.broken = true;
+    const pz = getFloorHeight(this.level, pr.x, pr.y);
+    // Extinguish the pumpkin's candle light!
+    this.level.staticLights = this.level.staticLights.filter(
+      (sl) => !(Math.abs(sl.x - pr.x) < 0.1 && Math.abs(sl.y - pr.y) < 0.1)
+    );
+    this.audio.playPumpkinSmash();
+    this.addDecal(pr.x, pr.y, 0.26, packABGR(145, 62, 16));
+    this.spawnParticles(pr.x, pr.y, pz + 0.28, 12, packABGR(235, 118, 28));
+    this.spawnParticles(pr.x, pr.y, pz + 0.34, 8, packABGR(255, 215, 78));
+    // 45% lucky treat inside smashed Halloween pumpkins!
+    if (Math.random() < 0.48) {
+      const treat = this.player.hp < 80 ? 'apple_potion' : 'ammo_shells';
+      this.pickups.push({
+        id: Date.now() + Math.random(),
+        type: treat,
+        x: pr.x,
+        y: pr.y,
+        collected: false,
+      });
+    }
   }
 
   _buildLightShafts() {
@@ -717,11 +845,16 @@ class RedRidingDoom {
       e.state = 'hurt';
       e.stateTimer = 0.24;
       this.hitStopTimer = 0.032;
+      this.addFury(18);
       this.showCallout('COUNTER-SHOT! 1.5x', '#ffe066', 1.1);
     } else if (!isInfight && opts.headshot) {
-      finalDmg = Math.round(amount * 1.6);
+      const hm = opts.headshotMult || 1.6;
+      finalDmg = Math.round(amount * hm);
+      this.headshotCount++;
+      this.totalHeadshots++;
+      this.addFury(14);
       if (!this.callout || this.callout.timer < 0.75) {
-        this.showCallout('HEADSHOT! 1.6x', '#ffdf6b', 0.95);
+        this.showCallout(`HEADSHOT! ${hm.toFixed(1)}x`, '#ffdf6b', 0.95);
       }
     }
     e.hp -= finalDmg;
@@ -767,6 +900,7 @@ class RedRidingDoom {
 
       // Killstreak Combo & Crimson Bloodlust Siphon on player kills!
       if (!isInfight) {
+        this.addFury(e.isBoss ? 100 : e.elite ? 34 : 20);
         this.killStreak++;
         this.killStreakTimer = 4.6;
         if (this.killStreak > this.bestStreak) this.bestStreak = this.killStreak;
@@ -826,11 +960,11 @@ class RedRidingDoom {
     this.spawnParticles(b.x, b.y, bz + 0.44, 5, packABGR(255, 165, 50));
     if (b.hp <= 0) {
       b.alive = false;
-      this.triggerExplosion(b.x, b.y, 2.8, 100, bz);
+      this.triggerExplosion(b.x, b.y, 2.8, 100, bz, true);
     }
   }
 
-  triggerExplosion(x, y, radius, damage, z = null) {
+  triggerExplosion(x, y, radius, damage, z = null, leaveFire = false) {
     const ez = z !== null ? z : getFloorHeight(this.level, x, y);
     this.audio.playExplosion();
     this.addShake(10.5);
@@ -839,6 +973,9 @@ class RedRidingDoom {
     this.addDecal(x, y, 0.55, packABGR(22, 16, 18)); // permanent blast scorch mark!
     this.spawnParticles(x, y, ez + 0.45, 22, packABGR(255, 130, 30));
     this.spawnParticles(x, y, ez + 0.55, 14, packABGR(255, 238, 125));
+    if (leaveFire) {
+      this.firePools.push({ x, y, z: ez, timer: 2.8, radius: 1.35, tick: 0 });
+    }
 
     for (const e of this.enemies) {
       if (!e.alive) continue;
@@ -990,26 +1127,36 @@ class RedRidingDoom {
     this.totalTime += this.levelTime;
     this._exitPointerLock();
 
-    if (this.levelIndex + 1 >= LEVEL_COUNT) {
-      document.getElementById('vic-kills').textContent = String(this.totalKills);
-      document.getElementById('vic-secrets').textContent = String(this.totalSecrets);
-      document.getElementById('vic-time').textContent = this._formatTime(this.totalTime);
-      this._setMode('victory');
-      return;
-    }
-
     const totalEnemies = Math.max(1, this.enemies.length);
     const killPct = Math.round((this.kills / totalEnemies) * 100);
     const itemPct = this.totalItems > 0 ? Math.round((this.itemsCollected / this.totalItems) * 100) : 100;
     const secPct = this.level.totalSecrets > 0
       ? Math.round((this.secretsFound / this.level.totalSecrets) * 100)
       : 100;
+    const rank = this._computeStageRank(killPct, secPct);
+    this._saveBestRank(this.level.id, rank, this.levelTime);
+
+    if (this.levelIndex + 1 >= LEVEL_COUNT) {
+      document.getElementById('vic-kills').textContent = String(this.totalKills);
+      document.getElementById('vic-secrets').textContent = String(this.totalSecrets);
+      const vh = document.getElementById('vic-headshots');
+      if (vh) vh.textContent = `${this.totalHeadshots} / ${this.totalParries}`;
+      const vr = document.getElementById('vic-rank');
+      if (vr) vr.textContent = `RANK ${rank}`;
+      document.getElementById('vic-time').textContent = this._formatTime(this.totalTime);
+      this._setMode('victory');
+      return;
+    }
 
     document.getElementById('inter-title').textContent = `${this.level.id} COMPLETE`;
     document.getElementById('inter-story').textContent = this.level.story;
     document.getElementById('stat-kills').textContent = `${killPct}% (${this.kills}/${totalEnemies})`;
     document.getElementById('stat-items').textContent = `${itemPct}%`;
     document.getElementById('stat-secrets').textContent = `${secPct}% (${this.secretsFound}/${this.level.totalSecrets})`;
+    const sh = document.getElementById('stat-headshots');
+    if (sh) sh.textContent = `${this.headshotCount} / ${this.parryCount}`;
+    const sr = document.getElementById('stat-rank');
+    if (sr) sr.textContent = `RANK ${rank}`;
     document.getElementById('stat-time').textContent = this._formatTime(this.levelTime);
     this._setMode('intermission');
   }
@@ -1273,7 +1420,7 @@ class RedRidingDoom {
   _updatePlayer(dt) {
     const p = this.player;
     const turnSpeed = 2.45;
-    if (this.keysDown.has('ArrowLeft') || this.keysDown.has('KeyQ')) p.angle -= turnSpeed * dt;
+    if (this.keysDown.has('ArrowLeft')) p.angle -= turnSpeed * dt;
     if (this.keysDown.has('ArrowRight')) p.angle += turnSpeed * dt;
 
     // Keyboard vertical pitch look (PageUp/U look up, PageDown/J look down)
@@ -1302,7 +1449,8 @@ class RedRidingDoom {
     let my = sin * forward + cos * strafe;
     const mag = Math.hypot(mx, my);
     const sprinting = !wantCrouch && (this.keysDown.has('ShiftLeft') || this.keysDown.has('ShiftRight'));
-    const moveSpeed = wantCrouch ? 2.15 : (sprinting ? 4.9 : 3.5);
+    const odSpeed = this.overdriveTimer > 0 ? 1.28 : 1.0;
+    const moveSpeed = (wantCrouch ? 2.15 : (sprinting ? 4.9 : 3.5)) * odSpeed;
 
     // Crimson Cloak Dash burst!
     if (p.dashCooldown > 0) p.dashCooldown = Math.max(0, p.dashCooldown - dt);
@@ -1415,6 +1563,7 @@ class RedRidingDoom {
     if (this.dashFlash > 0) this.dashFlash = Math.max(0, this.dashFlash - dt * 3.8);
     if (this.hitmarkerTimer > 0) this.hitmarkerTimer = Math.max(0, this.hitmarkerTimer - dt);
     if (this.headshotHitmarker > 0) this.headshotHitmarker = Math.max(0, this.headshotHitmarker - dt);
+    if (this.overdriveTimer > 0) this.overdriveTimer = Math.max(0, this.overdriveTimer - dt);
     if (this.crosshairBloom > 0) this.crosshairBloom = Math.max(0, this.crosshairBloom - dt * 32);
     if (this.killStreakTimer > 0) {
       this.killStreakTimer = Math.max(0, this.killStreakTimer - dt);
@@ -1469,6 +1618,58 @@ class RedRidingDoom {
       }
     }
 
+    // Lingering Sunfire / Barrel Fire Pools — scorches enemies & illuminates dark rooms!
+    for (let i = this.firePools.length - 1; i >= 0; i--) {
+      const fp = this.firePools[i];
+      fp.timer -= dt;
+      fp.tick -= dt;
+      if (fp.timer <= 0) { this.firePools.splice(i, 1); continue; }
+      if (Math.random() < dt * 24) {
+        const a = Math.random() * Math.PI * 2;
+        const r = Math.random() * fp.radius * 0.7;
+        this.particles.push({
+          x: fp.x + Math.cos(a) * r,
+          y: fp.y + Math.sin(a) * r,
+          z: fp.z + 0.08,
+          vx: (Math.random() - 0.5) * 0.35,
+          vy: (Math.random() - 0.5) * 0.35,
+          vz: 1.0 + Math.random() * 1.1,
+          life: 0.25 + Math.random() * 0.2,
+          size: 2.8,
+          abgr: Math.random() > 0.4 ? packABGR(255, 138, 32) : packABGR(255, 228, 108),
+          float: true,
+        });
+      }
+      if (fp.tick <= 0) {
+        fp.tick = 0.28;
+        for (const e of this.enemies) {
+          if (!e.alive) continue;
+          if (Math.hypot(e.x - fp.x, e.y - fp.y) < fp.radius + e.radius * 0.5 && Math.abs((e.z || 0) - fp.z) < 0.75) {
+            this.damageEnemy(e, 9, e.x - fp.x, e.y - fp.y);
+          }
+        }
+      }
+    }
+
+    // Occasional Vaulted Crypt / Cellar Ceiling Water Drips!
+    if (this.level.index >= 1 && Math.random() < dt * 5.5) {
+      const rx = this.player.x + (Math.random() - 0.5) * 9;
+      const ry = this.player.y + (Math.random() - 0.5) * 9;
+      const mx = Math.floor(rx), my = Math.floor(ry);
+      if (my > 0 && mx > 0 && my < this.level.h && mx < this.level.w &&
+          this.level.grid[my][mx] === 0 && this.level.ceilGrid[my][mx] === 2) {
+        const cz = this.level.ceilHGrid[my][mx];
+        if (cz > 0.9) {
+          this.particles.push({
+            x: rx, y: ry, z: cz - 0.06,
+            vx: 0, vy: 0, vz: -0.6,
+            life: 0.65, size: 1.8,
+            abgr: packABGR(155, 210, 245),
+          });
+        }
+      }
+    }
+
     // Distant storm lightning in outdoor woodland/ruins stages!
     if (this.level.hasLightning) {
       if (this.lightning > 0) {
@@ -1476,8 +1677,9 @@ class RedRidingDoom {
       } else {
         this.nextLightningTimer -= dt;
         if (this.nextLightningTimer <= 0) {
-          this.lightning = 0.9;
-          this.nextLightningTimer = 11 + Math.random() * 14;
+          this.lightning = 0.92;
+          this.lightningSeed = 3 + Math.floor(Math.random() * 90);
+          this.nextLightningTimer = 10 + Math.random() * 12;
           if (this.mode === 'playing') this.audio.playThunder();
         }
       }
@@ -1558,11 +1760,18 @@ class RedRidingDoom {
       lights.push({ x: p.x, y: p.y, r: col[0], g: col[1], b: col[2], radius: 3.8, intensity: 0.95 });
     }
 
-    // Dynamic Explosion Point Lights!
+    // Dynamic Explosion & Lingering Fire Pool Point Lights!
     for (const ex of this.explosions) {
       lights.push({
         x: ex.x, y: ex.y, r: 1.6, g: 0.85, b: 0.28,
         radius: 6.8, intensity: (ex.timer / ex.total) * 1.8,
+      });
+    }
+    for (const fp of this.firePools) {
+      const f = Math.min(1, fp.timer / 0.8) * (0.85 + Math.sin(this.time * 18 + fp.x) * 0.15);
+      lights.push({
+        x: fp.x, y: fp.y, r: 1.45, g: 0.72, b: 0.22,
+        radius: 4.5, intensity: f * 1.15,
       });
     }
 
@@ -1576,6 +1785,7 @@ class RedRidingDoom {
     const projFrame = Math.floor(this.time * 11) % 2;
 
     for (const pr of level.props) {
+      if (pr.broken) continue;
       const surf = pr.type === 'torch'
         ? (torchFrame === 0 ? this.sprites.props.torch0 : this.sprites.props.torch1)
         : this.sprites.props[pr.type];
@@ -1746,9 +1956,11 @@ class RedRidingDoom {
       tracers: this.tracers,
       lightShafts: this.lightShafts,
       decals: this.decals,
+      wallDecals: this.wallDecals,
       lights: this._buildDynamicLights(),
       time: this.time,
       lightning: this.lightning,
+      lightningSeed: this.lightningSeed,
       vgaDither: this.vgaDither,
       shakeX,
       shakeY,

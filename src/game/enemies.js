@@ -659,10 +659,17 @@ export function updateProjectiles(game, dt) {
 
     if (hitWall) {
       if (p.splashRadius > 0) {
-        game.triggerExplosion(p.x, p.y, p.splashRadius, p.damage);
+        game.triggerExplosion(p.x, p.y, p.splashRadius, p.damage, nz, p.type === 'sunfire');
       } else {
         const sparkCol = p.type === 'wisp' ? packABGR(115, 255, 110) : packABGR(255, 185, 95);
         game.spawnParticles(p.x, p.y, nz, 5, sparkCol);
+      }
+      // Stamp fiery scorch crater / bolt hole onto the wall it struck!
+      if (my >= 0 && mx >= 0 && my < level.h && mx < level.w && level.grid[my][mx] > 0 && !isDoorTile(level.grid[my][mx]) && !isSeeThroughWall(level.grid[my][mx])) {
+        const hitSide = Math.floor(p.x) !== mx ? 0 : 1;
+        const wallU = hitSide === 0 ? (ny - Math.floor(ny)) : (nx - Math.floor(nx));
+        const rad = p.splashRadius > 0 ? 0.24 : 0.08;
+        game.addWallDecal(mx, my, wallU, nz, rad, packABGR(28, 18, 22), packABGR(10, 6, 8));
       }
       projectiles.splice(i, 1);
       continue;
@@ -676,16 +683,28 @@ export function updateProjectiles(game, dt) {
       let hit = false;
       for (const e of enemies) {
         if (!e.alive) continue;
+        if (p.hitIds && p.hitIds.has(e.id)) continue;
         if (Math.hypot(e.x - p.x, e.y - p.y) < e.radius + 0.28 &&
             p.z >= (e.z || 0) - 0.15 && p.z <= (e.z || 0) + e.scale + 0.25) {
           if (p.splashRadius > 0) {
-            game.triggerExplosion(p.x, p.y, p.splashRadius, p.damage);
+            game.triggerExplosion(p.x, p.y, p.splashRadius, p.damage, p.z, p.type === 'sunfire');
+            hit = true;
           } else {
             game.damageEnemy(e, p.damage, p.vx, p.vy);
+            // Piercing Crimson Crossbow Bolts skewer straight through lethal kills!
+            if (p.type === 'bolt' && !e.alive) {
+              if (!p.hitIds) p.hitIds = new Set();
+              p.hitIds.add(e.id);
+              p.damage = Math.round(p.damage * 0.9);
+              if (p.pierced) game.showCallout('IMPALED!', '#9ce8ff', 1.15);
+              p.pierced = true;
+              hit = false;
+            } else {
+              hit = true;
+            }
           }
           game.hitmarkerTimer = 0.16;
-          hit = true;
-          break;
+          if (hit) break;
         }
       }
       if (!hit) {
@@ -694,11 +713,22 @@ export function updateProjectiles(game, dt) {
           const bz = getFloorHeight(level, b.x, b.y);
           if (Math.hypot(b.x - p.x, b.y - p.y) < 0.45 && p.z >= bz - 0.1 && p.z <= bz + 0.9) {
             if (p.splashRadius > 0) {
-              game.triggerExplosion(p.x, p.y, p.splashRadius, p.damage);
+              game.triggerExplosion(p.x, p.y, p.splashRadius, p.damage, p.z, p.type === 'sunfire');
             } else {
               game.damageBarrel(b, p.damage);
             }
             game.hitmarkerTimer = 0.16;
+            hit = true;
+            break;
+          }
+        }
+      }
+      if (!hit) {
+        for (const pr of level.props) {
+          if (pr.type !== 'pumpkin' || pr.broken) continue;
+          const pz = getFloorHeight(level, pr.x, pr.y);
+          if (Math.hypot(pr.x - p.x, pr.y - p.y) < 0.4 && p.z >= pz - 0.1 && p.z <= pz + 0.7) {
+            game.smashPumpkin(pr);
             hit = true;
             break;
           }

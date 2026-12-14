@@ -56,7 +56,8 @@
               <span><kbd>Shift</kbd>/<kbd>X</kbd> Dash</span>
               <span><kbd>C</kbd> Crouch</span>
               <span><kbd>L-Click</kbd>/<kbd>F</kbd> Fire</span>
-              <span><kbd>R-Click</kbd>/<kbd>V</kbd> Quick Axe</span>
+              <span><kbd>R-Click</kbd>/<kbd>V</kbd> Quick Axe / Parry</span>
+              <span><kbd>Q</kbd> Overdrive</span>
               <span><kbd>E</kbd> Doors/Secrets</span>
               <span><kbd>1–5</kbd> Weapons</span>
               <span><kbd>Tab</kbd> Map</span>
@@ -82,6 +83,7 @@
             <button id="btn-toggle-music" class="secondary-btn">MUSIC: ON</button>
             <button id="btn-toggle-vga" class="secondary-btn">VGA DITHERING: ON</button>
             <button id="btn-toggle-crt" class="secondary-btn">CRT SCANLINES: ON</button>
+            <button id="btn-toggle-fullscreen" class="secondary-btn">TOGGLE FULLSCREEN</button>
             <button id="btn-quit-title" class="secondary-btn">TITLE SCREEN</button>
           </div>
         </div>
@@ -97,7 +99,9 @@
             <div class="stat-row"><span>KILLS</span><span id="stat-kills" class="stat-val">0%</span></div>
             <div class="stat-row"><span>ITEMS</span><span id="stat-items" class="stat-val">0%</span></div>
             <div class="stat-row"><span>SECRETS</span><span id="stat-secrets" class="stat-val">0%</span></div>
+            <div class="stat-row"><span>HEADSHOTS / PARRIES</span><span id="stat-headshots" class="stat-val">0 / 0</span></div>
             <div class="stat-row"><span>TIME</span><span id="stat-time" class="stat-val">00:00</span></div>
+            <div class="stat-row"><span>GRADE</span><span id="stat-rank" class="stat-val rank-val">RANK A</span></div>
           </div>
           <button id="btn-next-level" class="primary-btn">ONWARD TO NEXT STAGE</button>
         </div>
@@ -127,7 +131,9 @@
           <div class="stats-table">
             <div class="stat-row"><span>TOTAL KILLS</span><span id="vic-kills" class="stat-val">0</span></div>
             <div class="stat-row"><span>SECRETS FOUND</span><span id="vic-secrets" class="stat-val">0</span></div>
+            <div class="stat-row"><span>HEADSHOTS / PARRIES</span><span id="vic-headshots" class="stat-val">0 / 0</span></div>
             <div class="stat-row"><span>TOTAL TIME</span><span id="vic-time" class="stat-val">00:00</span></div>
+            <div class="stat-row"><span>FINAL GRADE</span><span id="vic-rank" class="stat-val rank-val">RANK S</span></div>
           </div>
           <div class="modal-actions">
             <button id="btn-play-again" class="primary-btn">PLAY AGAIN</button>

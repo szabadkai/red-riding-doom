@@ -125,8 +125,13 @@ export function castWorldRay(level, doors, ox, oy, angle, maxDist = 22, oz = 0.5
     if (isDoorTile(cell)) {
       const door = doors.get(`${mx},${my}`);
       if (door && door.open > 0.72) continue;
+      return { dist: d, x: x - dx * step, y: y - dy * step, z, hitWall: true };
     }
-    return { dist: d, x: x - dx * step, y: y - dy * step, z, hitWall: true };
+    const prevX = x - dx * step;
+    const prevY = y - dy * step;
+    const hitSide = Math.floor(prevX) !== mx ? 0 : 1;
+    const rawU = hitSide === 0 ? (y - Math.floor(y)) : (x - Math.floor(x));
+    return { dist: d, x: prevX, y: prevY, z, hitWall: true, solidWall: true, mx, my, wallU: rawU };
   }
   return { dist: maxDist, x: ox + dx * maxDist, y: oy + dy * maxDist, z: oz + maxDist * tanPitch, hitWall: false };
 }
@@ -136,8 +141,9 @@ export function fireCurrentWeapon(game) {
   const wDef = getWeaponDef(player.weapon);
 
   if (player.weaponCooldown > 0) return false;
+  const inOverdrive = (game.overdriveTimer || 0) > 0;
 
-  if (wDef.ammoType) {
+  if (wDef.ammoType && !inOverdrive) {
     if ((player.ammo[wDef.ammoType] || 0) < wDef.ammoCost) {
       if (!(wDef.id === 'shotgun' && player.ammo.shells === 1)) {
         game.autoSwitchWeapon();
@@ -147,13 +153,14 @@ export function fireCurrentWeapon(game) {
     player.ammo[wDef.ammoType] = Math.max(0, player.ammo[wDef.ammoType] - wDef.ammoCost);
   }
 
-  player.weaponCooldown = wDef.cooldown;
-  player.weaponAnimTimer = wDef.cooldown;
-  player.weaponAnimTotal = wDef.cooldown;
+  const cd = inOverdrive ? wDef.cooldown * 0.64 : wDef.cooldown;
+  player.weaponCooldown = cd;
+  player.weaponAnimTimer = cd;
+  player.weaponAnimTotal = cd;
   player.pitchKick = Math.min(0.48, player.pitchKick + wDef.kick);
   game.crosshairBloom = Math.min(13, (game.crosshairBloom || 0) + (wDef.id === 'shotgun' ? 10.5 : wDef.kind === 'melee' ? 4 : 5.5));
   game.addShake(wDef.shake);
-  game.muzzleLight = Math.max(game.muzzleLight, wDef.muzzle);
+  game.muzzleLight = Math.max(game.muzzleLight, inOverdrive ? Math.max(0.9, wDef.muzzle * 1.25) : wDef.muzzle);
   player.faceExpr = 'angry';
   player.faceTimer = 0.28;
 
@@ -269,9 +276,51 @@ export function fireCurrentWeapon(game) {
 }
 
 function handleMeleeStrike(game, wDef) {
-  const { player, level, enemies, barrels, audio } = game;
+  const { player, level, enemies, barrels, projectiles, audio } = game;
   let hitAnything = false;
+  let parriedAny = false;
   const pz = player.z || 0;
+  const dirX = Math.cos(player.angle);
+  const dirY = Math.sin(player.angle);
+  const tanPitch = (player.pitch || 0) * 0.62;
+
+  // HATCHET PROJECTILE PARRY! Chop an incoming enemy fireball/bone/wisp to bat it straight back at 2.5x damage!
+  for (const p of projectiles) {
+    if (p.fromPlayer) continue;
+    const dx = p.x - player.x;
+    const dy = p.y - player.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 2.25) continue;
+    let diff = Math.atan2(dy, dx) - player.angle;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    if (Math.abs(diff) <= 0.85) {
+      const spd = Math.max(12.5, Math.hypot(p.vx, p.vy) * 1.85);
+      p.fromPlayer = true;
+      p.homing = false;
+      p.parried = true;
+      p.vx = dirX * spd;
+      p.vy = dirY * spd;
+      p.vz = spd * tanPitch;
+      p.damage = Math.max(60, Math.round(p.damage * 2.6));
+      p.splashRadius = Math.max(p.splashRadius || 0, 1.85);
+      p.life = 2.6;
+      parriedAny = true;
+      game.spawnParticles(p.x, p.y, p.z ?? (pz + 0.5), 14, packABGR(145, 240, 255));
+    }
+  }
+
+  if (parriedAny) {
+    game.parryCount = (game.parryCount || 0) + 1;
+    game.addFury(28);
+    game.hitStopTimer = 0.048;
+    game.hitmarkerTimer = 0.25;
+    game.headshotHitmarker = 0.25;
+    game.pickupFlash = Math.max(game.pickupFlash, 0.45);
+    game.addShake(5.5);
+    audio.playParry();
+    game.showCallout('PARRY! 2.5x', '#8cf0ff', 1.25);
+  }
 
   for (const e of enemies) {
     if (!e.alive) continue;
@@ -301,6 +350,22 @@ function handleMeleeStrike(game, wDef) {
     while (diff < -Math.PI) diff += Math.PI * 2;
     if (Math.abs(diff) <= 0.58) {
       game.damageBarrel(b, wDef.damage);
+      hitAnything = true;
+    }
+  }
+
+  // Smashable Glowing Jack-o'-Lanterns!
+  for (const pr of level.props) {
+    if (pr.type !== 'pumpkin' || pr.broken) continue;
+    const dx = pr.x - player.x;
+    const dy = pr.y - player.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > wDef.range + 0.3) continue;
+    let diff = Math.atan2(dy, dx) - player.angle;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    if (Math.abs(diff) <= 0.62) {
+      game.smashPumpkin(pr);
       hitAnything = true;
     }
   }
@@ -394,6 +459,25 @@ function handleHitscan(game, wDef) {
       }
     }
 
+    for (const pr of level.props) {
+      if (pr.type !== 'pumpkin' || pr.broken) continue;
+      const dx = pr.x - player.x;
+      const dy = pr.y - player.y;
+      const proj = dx * dirX + dy * dirY;
+      if (proj <= 0.05 || proj >= bestDist) continue;
+      const perpSq = dx * dx + dy * dy - proj * proj;
+      if (perpSq <= 0.28 * 0.28) {
+        const aimZ = eyeZ + proj * tanPitch;
+        const pZ = getFloorHeight(level, pr.x, pr.y);
+        if (aimZ >= pZ - 0.2 && aimZ <= pZ + 0.72) {
+          bestDist = proj;
+          bestEntity = pr;
+          bestKind = 'pumpkin';
+          bestAimZ = aimZ;
+        }
+      }
+    }
+
     // Blazing 3D silver bullet / buckshot tracer streak!
     const endX = player.x + dirX * bestDist;
     const endY = player.y + dirY * bestDist;
@@ -408,7 +492,8 @@ function handleHitscan(game, wDef) {
         z1: endZ,
         life: wDef.id === 'shotgun' ? 0.085 : 0.11,
         steps: Math.min(24, Math.max(8, Math.ceil(bestDist * 3.5))),
-        abgr: wDef.id === 'shotgun' ? packABGR(255, 224, 128) : packABGR(220, 240, 255),
+        abgr: (game.overdriveTimer > 0) ? packABGR(255, 110, 95)
+          : wDef.id === 'shotgun' ? packABGR(255, 224, 128) : packABGR(220, 240, 255),
       });
     }
 
@@ -416,13 +501,39 @@ function handleHitscan(game, wDef) {
       const headLine = (bestEntity.z || 0) + (bestEntity.scale || 1.0) * 0.66;
       const isHeadshot = bestAimZ >= headLine && bestAimZ <= (bestEntity.z || 0) + (bestEntity.scale || 1.0) + 0.18;
       if (isHeadshot) anyHeadshot = true;
-      game.damageEnemy(bestEntity, wDef.damage, dirX, dirY, { headshot: isHeadshot });
+      const hsMult = wDef.id === 'flintlock' ? 2.0 : 1.6;
+      game.damageEnemy(bestEntity, wDef.damage, dirX, dirY, { headshot: isHeadshot, headshotMult: hsMult });
+      // Arterial blood splatter painted directly onto a nearby wall behind the struck enemy!
+      if (wallHit.solidWall && wallHit.dist - bestDist < 1.85) {
+        game.addWallDecal(
+          wallHit.mx, wallHit.my,
+          wallHit.wallU + (Math.random() - 0.5) * 0.12,
+          (wallHit.z ?? endZ) + (Math.random() - 0.5) * 0.12,
+          isHeadshot ? 0.14 : 0.095,
+          packABGR(132, 12, 24),
+          packABGR(82, 6, 14)
+        );
+      }
       hitTarget = true;
     } else if (bestKind === 'barrel') {
       game.damageBarrel(bestEntity, wDef.damage);
       hitTarget = true;
+    } else if (bestKind === 'pumpkin') {
+      game.smashPumpkin(bestEntity);
+      hitTarget = true;
     } else if (wallHit.hitWall) {
       game.spawnParticles(wallHit.x, wallHit.y, wallHit.z ?? eyeZ, 4, packABGR(255, 220, 125));
+      if (wallHit.solidWall) {
+        // Persistent 3D bullet hole / shotgun pellet pit snapped onto the 32x32 wall!
+        game.addWallDecal(
+          wallHit.mx, wallHit.my,
+          wallHit.wallU,
+          wallHit.z ?? eyeZ,
+          wDef.id === 'shotgun' ? 0.038 : 0.052,
+          packABGR(38, 30, 34),
+          packABGR(10, 6, 10)
+        );
+      }
     }
   }
 
@@ -560,7 +671,9 @@ export function renderWeaponViewmodel(ctx, game) {
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;
-  ctx.filter = `brightness(${bright.toFixed(2)})`;
+  ctx.filter = (game.overdriveTimer > 0)
+    ? `brightness(${(bright * 1.18).toFixed(2)}) saturate(1.45) sepia(0.22)`
+    : `brightness(${bright.toFixed(2)})`;
   if (Math.abs(swingRot) > 0.01) {
     const pivX = x + drawW * 0.65;
     const pivY = y + drawH * 0.9;

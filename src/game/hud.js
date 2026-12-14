@@ -105,6 +105,16 @@ export function renderHudAndOverlays(ctx, game) {
     ctx.fillStyle = rg;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   }
+  // Blood Moon Overdrive fiery aura vignette!
+  if (game.mode === 'playing' && (game.overdriveTimer || 0) > 0) {
+    const pulse = 0.18 + 0.09 * Math.sin(time * 12);
+    const rg = ctx.createRadialGradient(VIEW_W / 2, VIEW_H / 2, VIEW_H * 0.3, VIEW_W / 2, VIEW_H / 2, VIEW_W * 0.62);
+    rg.addColorStop(0, 'rgba(255, 130, 45, 0)');
+    rg.addColorStop(0.75, `rgba(235, 36, 58, ${(pulse * 0.65).toFixed(3)})`);
+    rg.addColorStop(1, `rgba(255, 165, 42, ${pulse.toFixed(3)})`);
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  }
   // Subtle Low-HP heartbeat pulse below 25% health!
   if (game.mode === 'playing' && player.hp > 0 && player.hp <= 25) {
     const pulse = (0.5 + 0.5 * Math.sin(time * 7.5)) * 0.26 * (1 - player.hp / 26);
@@ -258,7 +268,7 @@ export function renderHudAndOverlays(ctx, game) {
     ctx.restore();
   }
 
-  // Compact Bottom-Left Movement Status: Cloak Dash Ready/Recharge Bar + CROUCH Badge!
+  // Compact Bottom-Left Movement & Fury Status: Cloak Dash + Blood Moon Fury Bar + CROUCH Badge!
   if (game.mode === 'playing' && !game.showAutomap) {
     const dashReady = Math.max(0, 1 - (player.dashCooldown || 0) / 1.35);
     const bx = 8;
@@ -274,11 +284,36 @@ export function renderHudAndOverlays(ctx, game) {
     ctx.fillStyle = dashReady >= 0.99 ? '#ffe394' : '#9c8a96';
     ctx.fillText('DASH', bx + 4, by + 9);
 
+    // Blood Moon Overdrive / Fury Bar
+    const fx = bx + 72;
+    const inOD = (game.overdriveTimer || 0) > 0;
+    const furyRatio = inOD ? Math.max(0, game.overdriveTimer / 6.2) : Math.min(1, (game.fury || 0) / 100);
+    const furyFull = !inOD && (game.fury || 0) >= 100;
+    const fw = furyFull ? 96 : 74;
+    ctx.fillStyle = inOD ? 'rgba(65, 12, 22, 0.85)' : 'rgba(12, 6, 14, 0.72)';
+    ctx.fillRect(fx, by, fw, 12);
+    if (furyFull) {
+      const blink = Math.floor(time * 6) % 2 === 0;
+      ctx.strokeStyle = blink ? '#ffe275' : '#ff384e';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(fx + 0.5, by + 0.5, fw - 1, 11);
+      ctx.fillStyle = blink ? '#ffe88a' : '#ff6b7c';
+      ctx.fillText('[Q] OVERDRIVE!', fx + 5, by + 9);
+    } else {
+      ctx.fillStyle = '#2a121b';
+      ctx.fillRect(fx + 32, by + 4, 38, 4);
+      ctx.fillStyle = inOD ? '#ffbe42' : '#d62642';
+      ctx.fillRect(fx + 32, by + 4, Math.round(38 * furyRatio), 4);
+      ctx.fillStyle = inOD ? '#ffe484' : '#b89ea8';
+      ctx.fillText(inOD ? 'FURY!' : 'FURY', fx + 4, by + 9);
+    }
+
     if (player.crouch > 0.35) {
+      const cx2 = fx + fw + 4;
       ctx.fillStyle = 'rgba(12, 6, 14, 0.76)';
-      ctx.fillRect(bx + 72, by, 48, 12);
+      ctx.fillRect(cx2, by, 46, 12);
       ctx.fillStyle = '#d4e6fa';
-      ctx.fillText('CROUCH', bx + 77, by + 9);
+      ctx.fillText('CROUCH', cx2 + 5, by + 9);
     }
 
     // Active Killstreak Combo Meter (top-right, cleanly below radar if open!)
