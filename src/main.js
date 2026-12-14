@@ -1,11 +1,11 @@
-import { loadTextures } from './assets/textures.js';
-import { loadSprites } from './assets/sprites.js';
+import { loadTextures } from './assets/textures.js?v=9ch';
+import { loadSprites } from './assets/sprites.js?v=9ch';
 import { packABGR } from './assets/pixelArt.js';
 import { Raycaster, isDoorTile, isSeeThroughWall } from './engine/raycaster.js';
 import { SoundEngine } from './engine/audio.js';
-import { VoiceEngine } from './engine/voices.js';
-import { parseLevel, LEVEL_COUNT, CAMPAIGN_COUNT, getFloorHeight, getCeilHeight } from './game/levels.js';
-import { WEAPON_LIST, fireCurrentWeapon, triggerQuickMelee, renderWeaponViewmodel, getCrosshairTargetKind } from './game/weapons.js';
+import { VoiceEngine } from './engine/voices.js?v=9ch';
+import { parseLevel, LEVEL_COUNT, CAMPAIGN_COUNT, getFloorHeight, getCeilHeight } from './game/levels.js?v=9ch';
+import { WEAPON_LIST, fireCurrentWeapon, triggerQuickMelee, renderWeaponViewmodel, getCrosshairTargetKind } from './game/weapons.js?v=9ch';
 import {
   createEnemyInstance,
   updateEnemies,
@@ -13,7 +13,7 @@ import {
   updateProjectiles,
   isPointWalkable,
 } from './game/enemies.js';
-import { renderHudAndOverlays } from './game/hud.js';
+import { renderHudAndOverlays } from './game/hud.js?v=9ch';
 
 const DIFFICULTIES = {
   easy: { name: 'Storybook', enemyHp: 0.75, enemyDamage: 0.65, enemySpeed: 0.88, ammoMult: 1.5 },
@@ -203,24 +203,19 @@ class RedRidingDoom {
         this.player.weapon = 'shotgun';
         this.player.ammo.shells = 28;
         this.player.armor = 25;
-      } else if (index === 1) {
+      } else if (index === 1 || index === 2 || index === 3) {
         this.player.weapons.add('shotgun');
         this.player.weapon = 'shotgun';
-        this.player.ammo.shells = 24;
-        this.player.armor = 20;
-      } else if (index === 2) {
-        this.player.weapons.add('shotgun');
-        this.player.weapon = 'shotgun';
-        this.player.ammo.shells = 26;
-        this.player.armor = 25;
-      } else if (index === 3) {
+        this.player.ammo.shells = index === 1 ? 24 : 26;
+        this.player.armor = index === 1 ? 20 : 25;
+      } else if (index === 4 || index === 5) {
         this.player.weapons.add('shotgun');
         this.player.weapons.add('crossbow');
         this.player.weapon = 'shotgun';
         this.player.ammo.shells = 26;
-        this.player.ammo.bolts = 24;
-        this.player.armor = 35;
-      } else if (index === 4) {
+        this.player.ammo.bolts = 26;
+        this.player.armor = index === 4 ? 35 : 40;
+      } else if (index === 6 || index === 7) {
         this.player.weapons.add('shotgun');
         this.player.weapons.add('crossbow');
         this.player.weapons.add('lantern');
@@ -229,7 +224,7 @@ class RedRidingDoom {
         this.player.ammo.bolts = 28;
         this.player.ammo.embers = 6;
         this.player.armor = 45;
-      } else if (index >= 5) {
+      } else if (index >= 8) {
         this.player.weapons.add('shotgun');
         this.player.weapons.add('crossbow');
         this.player.weapons.add('lantern');
@@ -326,7 +321,7 @@ class RedRidingDoom {
 
     // Seed atmospheric 3D glowing forest fireflies / floating embers!
     this.ambientMotes = [];
-    const moteColor = (index === 3 || index === 5) ? packABGR(255, 165, 65) : packABGR(255, 224, 128);
+    const moteColor = (index === 4 || index === 5 || index === 8) ? packABGR(255, 165, 65) : packABGR(255, 224, 128);
     for (let i = 0; i < 42; i++) {
       const rx = 1 + Math.random() * (this.level.w - 2);
       const ry = 1 + Math.random() * (this.level.h - 2);
@@ -348,18 +343,24 @@ class RedRidingDoom {
     this._markExplored();
     this.addMessage(`ENTERING ${this.level.name}`, 3.5, '#f2be52');
     if (this.level.isArena) {
-      this.addMessage('HOLD THE COLOSSEUM! Claim the rising central altar & survive the Blood Moon Horde!', 4.8, '#ffbf47');
+      this.addMessage('HOLD THE COLOSSEUM! Claim the rising central altar & survive the Horde!', 4.8, '#ffbf47');
     } else if (index === 0) {
-      this.addMessage('The dark woods close in. Search the clearings and cabins for the Brass Bridge Key.', 4.5, '#ece0cf');
+      this.addMessage('The dark woods close in. Search the clearings & cabins for the Brass Key.', 4.5, '#ece0cf');
     } else if (index === 1) {
       this.addMessage('The Huntsman\'s Mill reeks of wet fur. Grab the Brass Key, then breach the sawmill.', 4.5, '#ece0cf');
     } else if (index === 2) {
-      this.addMessage('Unseen horrors wait behind locked stone doors. Find the Silver & Ruby Keys.', 4.5, '#ece0cf');
+      this.addMessage('Fog blankets the Tollbridge ford. Claim the Brass Key to storm the Chapel.', 4.5, '#ece0cf');
     } else if (index === 3) {
-      this.addMessage('Three seals guard the Catacombs. Brave the ossuary lift for all 3 Keys.', 4.5, '#ece0cf');
+      this.addMessage('Unseen horrors wait behind locked stone doors. Find the Silver & Ruby Keys.', 4.5, '#ece0cf');
     } else if (index === 4) {
-      this.addMessage('Storm clouds gather over the Estate. Breach the maze, conservatory & guardhouse.', 4.5, '#ece0cf');
+      this.addMessage('Three seals guard the Catacombs. Brave the ossuary lift for all 3 Keys.', 4.5, '#ece0cf');
     } else if (index === 5) {
+      this.addMessage('The Abandoned Orphanage creaks with whispers. Clear the wards & coal cellar.', 4.5, '#ece0cf');
+    } else if (index === 6) {
+      this.addMessage('Briarwatch Fortress looms ahead. Breach the bastions, armory & war hall.', 4.5, '#ece0cf');
+    } else if (index === 7) {
+      this.addMessage('Storm clouds gather over the Estate. Breach the maze, conservatory & guardhouse.', 4.5, '#ece0cf');
+    } else if (index === 8) {
       this.addMessage('Grandma\'s Manor is eerily silent... claim the Brass & Ruby Keys for the Parlor.', 4.5, '#ff8a96');
     }
   }
@@ -707,14 +708,17 @@ class RedRidingDoom {
 
   _renderStageBadges() {
     const ranks = this._loadBestRanks();
-    const ids = ['E1M1', 'E1M2', 'E1M3', 'E1M4', 'E1M5', 'E1M6', 'ARENA'];
+    const ids = ['E1M1', 'E1M2', 'E1M3', 'E1M4', 'E1M5', 'E1M6', 'E1M7', 'E1M8', 'E1M9', 'ARENA'];
     const labels = [
-      'E1M1 • WOODS',
-      'E1M2 • MILL',
-      'E1M3 • RUINS',
-      'E1M4 • CATACOMBS',
-      'E1M5 • ESTATE',
-      'E1M6 • MANOR',
+      'E1M1 WOODS',
+      'E1M2 MILL',
+      'E1M3 CHAPEL',
+      'E1M4 RUINS',
+      'E1M5 CRYPTS',
+      'E1M6 ASYLUM',
+      'E1M7 CITADEL',
+      'E1M8 ESTATE',
+      'E1M9 MANOR',
       'HORDE ARENA',
     ];
     document.querySelectorAll('.stage-btn').forEach((btn) => {
@@ -958,9 +962,17 @@ class RedRidingDoom {
       );
     } else if (level.index === 2) {
       shafts.push(
+        { x: 10.5, y: 10.0, zTop: 3.0, zBot: 0.0, wTop: 0.9, wBot: 2.1, slant: 0.4, r: 215, g: 135, b: 155, alpha: 0.12, flicker: false }
+      );
+    } else if (level.index === 3) {
+      shafts.push(
         { x: 7.5, y: 7.5, zTop: 3.0, zBot: -0.22, wTop: 0.9, wBot: 2.1, slant: 0.42, r: 220, g: 120, b: 145, alpha: 0.13, flicker: false }
       );
-    } else if (level.index === 4) {
+    } else if (level.index === 6) {
+      shafts.push(
+        { x: 13.5, y: 12.0, zTop: 3.2, zBot: -0.24, wTop: 1.0, wBot: 2.25, slant: 0.38, r: 225, g: 122, b: 150, alpha: 0.13, flicker: false }
+      );
+    } else if (level.index === 7) {
       shafts.push(
         { x: 12.5, y: 10.0, zTop: 3.1, zBot: -0.22, wTop: 0.95, wBot: 2.2, slant: 0.4, r: 225, g: 125, b: 150, alpha: 0.13, flicker: false },
         { x: 12.5, y: 3.0, zTop: 3.1, zBot: 0.46, wTop: 0.8, wBot: 1.85, slant: 0.36, r: 235, g: 135, b: 155, alpha: 0.12, flicker: false }
@@ -2261,17 +2273,24 @@ class RedRidingDoom {
         : this.sprites.props[pr.type];
       if (!surf) continue;
       const gz = getFloorHeight(level, pr.x, pr.y);
+      const isGrandma = pr.type === 'grandma_npc';
+      const propScale = pr.type === 'pine_tree' ? 1.48
+        : isGrandma ? 1.04
+        : pr.type === 'pumpkin' ? 0.56
+        : pr.type === 'mushroom' ? 0.44
+        : 0.96;
       out.push({
         x: pr.x,
         y: pr.y,
-        z: gz,
+        z: gz + (isGrandma ? Math.sin(this.time * 3.2) * 0.012 : 0),
         groundZ: gz,
         surface: surf,
-        scale: pr.type === 'pine_tree' ? 1.48 : pr.type === 'pumpkin' || pr.type === 'mushroom' ? 0.58 : 0.98,
+        scale: propScale,
         shadow: true,
         fullbright: pr.type === 'torch' || pr.type === 'pumpkin',
         bloom: pr.type === 'torch' ? 'rgba(255, 145, 36, 0.36)'
-          : pr.type === 'pumpkin' ? 'rgba(255, 155, 42, 0.26)' : null,
+          : pr.type === 'pumpkin' ? 'rgba(255, 155, 42, 0.26)'
+          : isGrandma ? 'rgba(255, 224, 148, 0.14)' : null,
         bloomY: pr.type === 'torch' ? 0.24 : 0.55,
         bloomR: pr.type === 'torch' ? 0.55 : 0.45,
       });
@@ -2291,21 +2310,30 @@ class RedRidingDoom {
       const surf = this.sprites.pickups[pk.type];
       if (!surf) continue;
       const gz = getFloorHeight(level, pk.x, pk.y);
-      const isKeyOrWeapon = pk.type.startsWith('key_') || pk.type.startsWith('weapon_');
-      const bob = isKeyOrWeapon ? 0.05 + Math.sin(this.time * 4.5 + pk.x) * 0.05 : 0;
+      const isKey = pk.type.startsWith('key_');
+      const isWeapon = pk.type.startsWith('weapon_');
+      const bob = (isKey || isWeapon) ? 0.04 + Math.sin(this.time * 4.2 + pk.x) * 0.04 : 0;
+      const pkScale = pk.type === 'apple_potion' ? 0.36
+        : pk.type === 'armor_cloak' ? 0.74
+        : pk.type === 'medkit_basket' ? 0.52
+        : pk.type === 'weapon_lantern' ? 0.58
+        : isWeapon ? 0.66
+        : isKey ? 0.50
+        : 0.46;
       out.push({
         x: pk.x,
         y: pk.y,
         z: gz + bob,
         groundZ: gz,
         surface: surf,
-        scale: pk.type.startsWith('weapon_') ? 0.8 : 0.66,
+        scale: pkScale,
         shadow: true,
-        fullbright: isKeyOrWeapon || pk.type === 'ammo_embers',
-        bloom: pk.type === 'key_brass' ? 'rgba(255, 200, 64, 0.28)'
-          : pk.type === 'key_silver' ? 'rgba(180, 220, 255, 0.28)'
-          : pk.type === 'key_ruby' ? 'rgba(255, 48, 72, 0.32)'
-          : pk.type.startsWith('weapon_') ? 'rgba(255, 215, 110, 0.24)' : null,
+        fullbright: isKey || pk.type === 'ammo_embers' || pk.type === 'weapon_lantern',
+        bloom: pk.type === 'key_brass' ? 'rgba(255, 200, 64, 0.24)'
+          : pk.type === 'key_silver' ? 'rgba(180, 220, 255, 0.24)'
+          : pk.type === 'key_ruby' ? 'rgba(255, 48, 72, 0.28)'
+          : pk.type === 'ammo_embers' || pk.type === 'weapon_lantern' ? 'rgba(255, 165, 58, 0.22)'
+          : isWeapon ? 'rgba(255, 215, 120, 0.16)' : null,
       });
     }
 

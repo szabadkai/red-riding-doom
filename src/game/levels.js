@@ -1,4 +1,4 @@
-// 6-Chapter True 2.5D Multi-Elevation Campaign (E1M1–E1M6) + Endless Blood Moon Horde Arena!
+// 9-Chapter Classic DOOM Episode (E1M1–E1M9) + Endless Blood Moon Horde Arena!
 // Features per-tile variable floor elevation (stairs, overlooks, canals, sunken pits),
 // real-time moving stone lifts, variable ceiling heights (cozy cabins to soaring 2.7m cathedrals),
 // blind sealed ambush rooms, multi-key progression, and hidden secrets!
@@ -146,7 +146,7 @@ const RAW_LEVELS = [
     id: 'E1M2',
     shortName: 'MILL',
     name: 'E1M2: THE HUNTSMAN\'S MILL',
-    story: 'You turned the Huntsman\'s Sawmill into kindling and cleared the floodgate. Ahead loom the cursed Ruins of the Blood Moon.',
+    story: 'You turned the Huntsman\'s Sawmill into kindling and cleared the floodgate. Ahead spans the fog-choked Tollbridge Chapel.',
     outdoor: true,
     hasLightning: true,
     musicMode: 'e1m2',
@@ -208,12 +208,79 @@ const RAW_LEVELS = [
   },
 
   // ==========================================================================
-  // E1M3: RUINS OF THE BLOOD MOON (22x17 — Classic Vaulted Crypt & Cloister)
+  // E1M3: THE TOLLBRIDGE CHAPEL (26x21 — NEW! Foggy Ford, Tollhouse & Belfry)
   // ==========================================================================
   {
     id: 'E1M3',
+    shortName: 'CHAPEL',
+    name: 'E1M3: THE TOLLBRIDGE CHAPEL',
+    story: 'You paid the bridge toll in silver buckshot and left the belfry ringing. Beyond the cemetery gates lie the Ruins of the Blood Moon.',
+    outdoor: true,
+    hasLightning: true,
+    musicMode: 'e1m2',
+    floorTex: 'cobble',
+    ceilTex: 'stone',
+    ambient: [0.48, 0.48, 0.68],
+    fog: [12, 10, 22],
+    fogDist: 15.0,
+    startAngle: 0,
+    bossRequired: false,
+    zones: [
+      // Base outdoor canyon & banks (0.0m)
+      { x0: 1, y0: 1, x1: 24, y1: 19, floor: 1, ceil: 0, floorH: 0.0, ceilH: 0 },
+      // West Approach & Tollhouse (+0.22m, bank x=7 steps smoothly at 0.0m)
+      { x0: 1, y0: 8, x1: 6, y1: 11, floor: 1, ceil: 0, floorH: 0.22, ceilH: 0 },
+      { x0: 1, y0: 1, x1: 6, y1: 7, floor: 2, ceil: 1, floorH: 0.22, ceilH: 1.95 },
+      // SW Guard Shed (+0.22m, cozy 1.72m timber roof) & Secret Smuggler Cache (0.0m, 1.68m)
+      { x0: 1, y0: 12, x1: 6, y1: 14, floor: 2, ceil: 1, floorH: 0.22, ceilH: 1.72 },
+      { x0: 1, y0: 15, x1: 6, y1: 19, floor: 3, ceil: 2, floorH: 0.0, ceilH: 1.68 },
+      // Central Sunken Cobble River Ford (-0.22m) + Raised Bridge Deck (0.0m)!
+      { x0: 8, y0: 1, x1: 13, y1: 19, floor: 3, ceil: 0, floorH: -0.22, ceilH: 0 },
+      { x0: 8, y0: 9, x1: 13, y1: 11, floor: 3, ceil: 0, floorH: 0.0, ceilH: 0 },
+      // East Soaring Stained-Glass Roadside Chapel (+0.22m, 2.65m cathedral vault!)
+      { x0: 15, y0: 1, x1: 24, y1: 13, floor: 3, ceil: 2, floorH: 0.22, ceilH: 2.65 },
+      // Raised Chancel Altar (+0.46m, 2.65m vault!)
+      { x0: 20, y0: 1, x1: 24, y1: 6, floor: 3, ceil: 2, floorH: 0.46, ceilH: 2.65 },
+      // SE Cemetery Courtyard (0.0m, open storm sky) & Raised Crypt Exit (+0.24m)
+      { x0: 15, y0: 14, x1: 24, y1: 19, floor: 1, ceil: 0, floorH: 0.0, ceilH: 0 },
+      { x0: 21, y0: 17, x1: 24, y1: 19, floor: 3, ceil: 0, floorH: 0.24, ceilH: 0 },
+    ],
+    lifts: [
+      // Rising Belfry Chancel Platform (+0.22m <-> +0.48m!)
+      { x0: 18, y0: 8, x1: 19, y1: 9, lowH: 0.22, highH: 0.48, speed: 0.34, autoCycle: true, dwell: 3.0 },
+    ],
+    rows: [
+      '##########################',
+      '#SSSSSS#......#SGGSGGGGGG#',
+      '#Sb.q.S#..t...#S.eS..t..G#',
+      '#S.h..S#...w..#S.cS.v..yG#',
+      '#S..o.S#......#S?SS..o..G#',
+      '#S.m.pS#..i...#S..S.R...G#',
+      '#S.t..S#......#S.t....p.S#',
+      '#SSSDSS#..o...#S........S#',
+      '#......^^^..^^^S..t.....G#',
+      '#..t...........1.....o..G#',
+      '#.@..p.........1...k..h.G#',
+      '#..j...........S..t.....G#',
+      '#CCWCCC^^^..^^^S..m.a...S#',
+      '#C.p.hD...w...#S....w...S#',
+      '#C.m..C#..t...#SSSSS2SSSS#',
+      '#CC?CCC#......#..t...j...#',
+      '#C.k.sC#...h..#..w..o....#',
+      '#C.a.pC#..o...#.....v....#',
+      '#C....C#..m.p.#..p.m...tX#',
+      '#CCCCCC#......#..........#',
+      '##########################',
+    ],
+  },
+
+  // ==========================================================================
+  // E1M4: RUINS OF THE BLOOD MOON (22x17 — Classic Vaulted Crypt & Cloister)
+  // ==========================================================================
+  {
+    id: 'E1M4',
     shortName: 'RUINS',
-    name: 'E1M3: RUINS OF THE BLOOD MOON',
+    name: 'E1M4: RUINS OF THE BLOOD MOON',
     story: 'The Blood Moon Crypt is now 100% monster-free and 400% more flammable. Ahead yawns the entrance to the Catacombs of the Briar.',
     outdoor: true,
     hasLightning: true,
@@ -266,13 +333,13 @@ const RAW_LEVELS = [
   },
 
   // ==========================================================================
-  // E1M4: CATACOMBS OF THE BRIAR (26x21 — NEW! Subterranean 3-Key Mega-Crypt)
+  // E1M5: CATACOMBS OF THE BRIAR (26x21 — Subterranean 3-Key Mega-Crypt)
   // ==========================================================================
   {
-    id: 'E1M4',
-    shortName: 'CATACOMBS',
-    name: 'E1M4: CATACOMBS OF THE BRIAR',
-    story: 'You blasted your way out of the sunken bone-pits and emerged beneath the storm clouds. Ahead sprawl the terraced gardens of Grandma\'s Estate.',
+    id: 'E1M5',
+    shortName: 'CRYPTS',
+    name: 'E1M5: CATACOMBS OF THE BRIAR',
+    story: 'You blasted your way out of the sunken bone-pits and surfaced beneath the rotting eaves of the Abandoned Orphanage.',
     outdoor: false,
     hasLightning: false,
     musicMode: 'e1m3',
@@ -338,12 +405,155 @@ const RAW_LEVELS = [
   },
 
   // ==========================================================================
-  // E1M5: THE MOONLIT ESTATE (26x21 — NEW! Manor Gardens, Hedge Maze & Gatehouse)
+  // E1M6: THE ABANDONED ORPHANAGE (26x21 — NEW! Gothic Asylum & Coal Cellar)
   // ==========================================================================
   {
-    id: 'E1M5',
+    id: 'E1M6',
+    shortName: 'ASYLUM',
+    name: 'E1M6: THE ABANDONED ORPHANAGE',
+    story: 'Every haunted ward is cleared and the coal cellar is smoking. Ahead rises the iron curtain of the Briarwatch Fortress.',
+    outdoor: false,
+    hasLightning: false,
+    musicMode: 'e1m3',
+    floorTex: 'wood',
+    ceilTex: 'wood',
+    ambient: [0.46, 0.40, 0.54],
+    fog: [15, 7, 16],
+    fogDist: 14.0,
+    startAngle: 0,
+    bossRequired: false,
+    zones: [
+      // Default ward interior (0.0m, 2.20m timber ceiling)
+      { x0: 1, y0: 1, x1: 24, y1: 19, floor: 2, ceil: 1, floorH: 0.0, ceilH: 2.20 },
+      // West Reception Lobby (0.0m, 2.10m)
+      { x0: 1, y0: 8, x1: 6, y1: 12, floor: 2, ceil: 1, floorH: 0.0, ceilH: 2.10 },
+      // Grand Central Ward Spine (0.0m, soaring 2.50m rafters!)
+      { x0: 7, y0: 7, x1: 18, y1: 13, floor: 2, ceil: 1, floorH: 0.0, ceilH: 2.50 },
+      // NW Matron's Study & Library (+0.22m, 2.00m)
+      { x0: 1, y0: 1, x1: 11, y1: 6, floor: 2, ceil: 1, floorH: 0.22, ceilH: 2.00 },
+      // NE Stained-Glass Infirmary Chapel (+0.24m -> +0.46m altar, soaring 2.55m!)
+      { x0: 13, y0: 1, x1: 24, y1: 6, floor: 3, ceil: 2, floorH: 0.24, ceilH: 2.55 },
+      { x0: 20, y0: 1, x1: 24, y1: 5, floor: 3, ceil: 2, floorH: 0.46, ceilH: 2.55 },
+      // SW Secret Linen Storeroom (+0.22m, 1.85m)
+      { x0: 1, y0: 14, x1: 5, y1: 19, floor: 2, ceil: 1, floorH: 0.22, ceilH: 1.85 },
+      // South Sunken Coal Cellar & Boiler Vault (-0.24m, low 1.56m stone vault!)
+      { x0: 7, y0: 14, x1: 17, y1: 19, floor: 3, ceil: 2, floorH: -0.24, ceilH: 1.56 },
+      // SE Secret Reliquary Cache (0.0m, 1.85m)
+      { x0: 19, y0: 14, x1: 24, y1: 19, floor: 3, ceil: 2, floorH: 0.0, ceilH: 1.85 },
+      // East Ruby Exit Cloister (+0.24m, 2.35m)
+      { x0: 19, y0: 8, x1: 24, y1: 12, floor: 3, ceil: 2, floorH: 0.24, ceilH: 2.35 },
+    ],
+    lifts: [
+      // Central Ward Dumbwaiter / Coal Lift (0.0m <-> +0.42m!)
+      { x0: 12, y0: 9, x1: 13, y1: 11, lowH: 0.0, highH: 0.42, speed: 0.34, autoCycle: true, dwell: 3.0 },
+    ],
+    rows: [
+      '##########################',
+      '#LLWLLLLLLLL#GGGGGGGGGGGG#',
+      '#Lb.q..h..tL#G.t...R..v.yG',
+      '#L..o..w...L#G..o..i....G#',
+      '#L.m..p....L#G.m..p..t..G#',
+      '#L....t..i.L#G..h.......G#',
+      '#LLLLLLLLL.L#GGG.GGGGGGGG#',
+      '#MMMMMMMMMDMMMMM1MMMMMMMM#',
+      '#M...tM..t........tM..t.M#',
+      '#M.@..D...w..k..w..3.o..M#',
+      '#M..p.D....o...o...3..v.X#',
+      '#M.a..M..h........hM..m.M#',
+      '#MM?MMM..t........tMMM?MM#',
+      '#M.k.eMKKKKK22KKKKKM.f.eM#',
+      '#M..c.MK..t....t..KM.a.qM#',
+      '#M.p.mMK.w..o...h.KM..p.M#',
+      '#M....MK....R.....KM.k..M#',
+      '#M.t..MK..i...v...KM..t.M#',
+      '#M.q..MK.r.m..p.t.KM.e..M#',
+      '#MMMMMMKKKKKKKKKKKKMMMMMM#',
+      '##########################',
+    ],
+  },
+
+  // ==========================================================================
+  // E1M7: THE BRIARWATCH FORTRESS (28x23 — NEW! Massive 3-Key Stone Citadel!)
+  // ==========================================================================
+  {
+    id: 'E1M7',
+    shortName: 'CITADEL',
+    name: 'E1M7: THE BRIARWATCH FORTRESS',
+    story: 'You shattered the Briarwatch garrison and raised the inner portcullis. Ahead sprawl the storm-swept grounds of the Moonlit Estate.',
+    outdoor: true,
+    hasLightning: true,
+    musicMode: 'e1m2',
+    floorTex: 'cobble',
+    ceilTex: 'stone',
+    ambient: [0.48, 0.46, 0.68],
+    fog: [12, 8, 22],
+    fogDist: 16.0,
+    startAngle: -Math.PI / 2,
+    bossRequired: false,
+    zones: [
+      // Base Outer Bailey Courtyard (0.0m, open storm sky)
+      { x0: 1, y0: 1, x1: 26, y1: 21, floor: 1, ceil: 0, floorH: 0.0, ceilH: 0 },
+      // South Barbican Spawn Rampart (+0.44m) + Grand Steps (+0.22m -> 0.0m)
+      { x0: 8, y0: 18, x1: 19, y1: 21, floor: 3, ceil: 0, floorH: 0.44, ceilH: 0 },
+      { x0: 8, y0: 17, x1: 19, y1: 17, floor: 3, ceil: 0, floorH: 0.22, ceilH: 0 },
+      // Central Sunken Keep Moat & War Courtyard (-0.24m) with north/south landings (0.0m)
+      { x0: 9, y0: 9, x1: 18, y1: 15, floor: 3, ceil: 0, floorH: -0.24, ceilH: 0 },
+      { x0: 12, y0: 8, x1: 15, y1: 9, floor: 3, ceil: 0, floorH: 0.0, ceilH: 0 },
+      { x0: 12, y0: 15, x1: 15, y1: 16, floor: 3, ceil: 0, floorH: 0.0, ceilH: 0 },
+      // SW Bastion Tower (+0.22m, 2.05m stone roof) + smooth door step (+0.22m)
+      { x0: 1, y0: 16, x1: 7, y1: 21, floor: 3, ceil: 2, floorH: 0.22, ceilH: 2.05 },
+      // SW Secret Armory Cache (+0.22m, 1.85m)
+      { x0: 1, y0: 12, x1: 6, y1: 15, floor: 3, ceil: 2, floorH: 0.22, ceilH: 1.85 },
+      // SE Garrison Barracks (+0.22m, 2.05m stone roof)
+      { x0: 20, y0: 16, x1: 26, y1: 21, floor: 3, ceil: 2, floorH: 0.22, ceilH: 2.05 },
+      // West Brass-Locked Citadel Armory (+0.24m -> +0.46m loft, 2.25m ceiling)
+      { x0: 1, y0: 1, x1: 6, y1: 10, floor: 3, ceil: 2, floorH: 0.24, ceilH: 2.25 },
+      { x0: 1, y0: 1, x1: 5, y1: 4, floor: 3, ceil: 2, floorH: 0.46, ceilH: 2.25 },
+      // East Silver-Locked Stained-Glass War Hall (+0.24m -> +0.46m dais, soaring 2.55m!)
+      { x0: 21, y0: 1, x1: 26, y1: 14, floor: 3, ceil: 2, floorH: 0.24, ceilH: 2.55 },
+      { x0: 22, y0: 1, x1: 26, y1: 4, floor: 3, ceil: 2, floorH: 0.46, ceilH: 2.55 },
+      // North Ruby-Locked Inner Keep & Citadel Exit (+0.24m -> +0.48m altar, soaring 2.65m!)
+      { x0: 9, y0: 1, x1: 18, y1: 7, floor: 3, ceil: 2, floorH: 0.24, ceilH: 2.65 },
+      { x0: 11, y0: 1, x1: 16, y1: 4, floor: 3, ceil: 2, floorH: 0.48, ceilH: 2.65 },
+    ],
+    lifts: [
+      // Central War Courtyard Twin Hydraulic Bridge Lift (-0.24m <-> +0.24m!)
+      { x0: 13, y0: 11, x1: 14, y1: 12, lowH: -0.24, highH: 0.24, speed: 0.34, autoCycle: true, dwell: 3.2 },
+    ],
+    rows: [
+      '############################',
+      '#SSSSSS##SSGGGGGSSS##GGGGG##',
+      '#Sy.e.S##S.t.X..t.S##G.t.rG#',
+      '#S..v.S##S..v..R..S##G.v..G#',
+      '#S.m.qS##S..o..o..S##G..o.G#',
+      '#S..o.S##S.p....q.S##G.R..G#',
+      '#S.R..S##S..t..t..S##G.m.pG#',
+      '#S.h..S##SSSS33SSSS##G..h.G#',
+      '#S..p.S#..w......w..#G..t.G#',
+      '#S.t..1...t......t...2.i..G#',
+      '#SSSSSS#..w..o...w..#G..w.G#',
+      '#SSSSSS#.....k......#GGG?GG#',
+      '#S.k.fS#..i......i..#G.e.kG#',
+      '#S.e.qS#..t..o...t..#G.a.qG#',
+      '#S.a..S#..h......h..#GGGGGG#',
+      '#SSS?SS#............#SSSSSS#',
+      '#S..t.S#^^........^^#S.t..S#',
+      '#S.w..S#..j......j..#S..h.S#',
+      '#S..o.S#............#S.o..S#',
+      '#S.h..D......p......D..w..S#',
+      '#Sb.m.S#..q..@..m...#S.m.pS#',
+      '#SSSSSS#....t..t....#SSSSSS#',
+      '############################',
+    ],
+  },
+
+  // ==========================================================================
+  // E1M8: THE MOONLIT ESTATE (26x21 — Manor Gardens, Hedge Maze & Gatehouse)
+  // ==========================================================================
+  {
+    id: 'E1M8',
     shortName: 'ESTATE',
-    name: 'E1M5: THE MOONLIT ESTATE',
+    name: 'E1M8: THE MOONLIT ESTATE',
     story: 'The hedge maze is mulched and the outer estate gates stand wide open. Only Grandma\'s Manor—and whatever is wearing her nightgown—remains.',
     outdoor: true,
     hasLightning: true,
@@ -410,12 +620,12 @@ const RAW_LEVELS = [
   },
 
   // ==========================================================================
-  // E1M6: GRANDMA'S MANOR — GRAND FINALE (26x21 — Expanded 2-Key Boss Manor!)
+  // E1M9: GRANDMA'S MANOR — GRAND FINALE (26x21 — Expanded 2-Key Boss Manor!)
   // ==========================================================================
   {
-    id: 'E1M6',
+    id: 'E1M9',
     shortName: 'MANOR',
-    name: 'E1M6: GRANDMA\'S MANOR',
+    name: 'E1M9: GRANDMA\'S MANOR',
     story: 'Grandma is safe and the Big Bad Wolf is now a tasteful centerpiece rug!',
     outdoor: false,
     hasLightning: false,
@@ -468,7 +678,7 @@ const RAW_LEVELS = [
       '#M.m..M..m..p..q...M....M#',
       '#M..o.M.....Z......M.t..M#',
       '#M.w..D..o......o..M....M#',
-      '#M.p..M.....t......M..g.M#',
+      '#M.p..M.....t......I..g.M#',
       '#M.q..M.t........t.D..tXM#',
       '#M.a.eM..m..p..e...M....M#',
       '#MMWMMMMMMMMMMMMMMMMMMWMM#',
@@ -752,5 +962,5 @@ export function parseLevel(index) {
   };
 }
 
-export const CAMPAIGN_COUNT = 6;
+export const CAMPAIGN_COUNT = 9;
 export const LEVEL_COUNT = RAW_LEVELS.length;

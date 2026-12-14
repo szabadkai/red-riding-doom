@@ -577,9 +577,24 @@ export async function loadSprites() {
     werewolf: 'assets/sprites/enemy_werewolf.png',
     boss_grandma: 'assets/sprites/enemy_boss_grandma.png',
     boss_true: 'assets/sprites/enemy_boss_true.png',
+    grandma_npc: 'assets/sprites/npc_grandma.png',
     pine_tree: 'assets/sprites/prop_pine_tree.png',
     pumpkin: 'assets/sprites/prop_pumpkin.png',
     torch: 'assets/sprites/prop_torch.png',
+    barrel: 'assets/sprites/prop_barrel.png',
+    mushroom: 'assets/sprites/prop_mushroom.png',
+    pickup_medkit: 'assets/sprites/pickup_medkit.png',
+    pickup_apple: 'assets/sprites/pickup_apple.png',
+    pickup_cloak: 'assets/sprites/pickup_cloak.png',
+    pickup_shells: 'assets/sprites/pickup_shells.png',
+    pickup_bolts: 'assets/sprites/pickup_bolts.png',
+    pickup_embers: 'assets/sprites/pickup_embers.png',
+    pickup_key_brass: 'assets/sprites/pickup_key_brass.png',
+    pickup_key_silver: 'assets/sprites/pickup_key_silver.png',
+    pickup_key_ruby: 'assets/sprites/pickup_key_ruby.png',
+    pickup_wpn_shotgun: 'assets/sprites/pickup_wpn_shotgun.png',
+    pickup_wpn_crossbow: 'assets/sprites/pickup_wpn_crossbow.png',
+    pickup_wpn_lantern: 'assets/sprites/pickup_wpn_lantern.png',
     portrait: 'assets/sprites/red_portrait.png',
     hatchet: 'assets/sprites/wpn_hatchet.png',
     flintlock: 'assets/sprites/wpn_flintlock.png',
@@ -593,6 +608,13 @@ export async function loadSprites() {
   );
   const imgs = Object.fromEntries(entries);
 
+  const fromImgOrFallback = (img, size, fallbackFn) => img
+    ? createSurface(size, size, (ctx) => {
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(img, 0, 0, size, size);
+    })
+    : makePropSurface(96, fallbackFn);
+
   const enemies = {
     wolf: buildEnemyAnimSet(imgs.wolf, 112, { flipStride: true, attackImg: imgs.wolf_attack, attackColor: '#ff5226', flashY: 0.38 }),
     huntsman: buildEnemyAnimSet(imgs.huntsman, 112, { flashX: 0.7, flashY: 0.3, attackColor: '#ffae2b' }),
@@ -604,27 +626,25 @@ export async function loadSprites() {
   };
 
   const pickups = {
-    medkit_basket: makePropSurface(96, drawPicnicBasket),
-    apple_potion: makePropSurface(96, drawHeartApple),
-    armor_cloak: makePropSurface(96, drawArmorCloak),
-    ammo_shells: makePropSurface(96, drawAmmoShells),
-    ammo_bolts: makePropSurface(96, drawAmmoBolts),
-    ammo_embers: makePropSurface(96, drawAmmoEmbers),
-    key_brass: makePropSurface(96, (c) => drawKeySprite(c, [[125, 82, 16], [198, 146, 38], [244, 200, 74], [255, 244, 170]])),
-    key_silver: makePropSurface(96, (c) => drawKeySprite(c, [[82, 96, 118], [156, 178, 204], [218, 234, 248], [255, 255, 255]])),
-    key_ruby: makePropSurface(96, (c) => drawKeySprite(c, [[110, 12, 28], [192, 26, 48], [245, 62, 84], [255, 178, 186]])),
-    weapon_shotgun: makePropSurface(96, (c) => drawWeaponPickup(c, 'shotgun')),
-    weapon_crossbow: makePropSurface(96, (c) => drawWeaponPickup(c, 'crossbow')),
-    weapon_lantern: makePropSurface(96, (c) => drawWeaponPickup(c, 'lantern')),
+    medkit_basket: fromImgOrFallback(imgs.pickup_medkit, 84, drawPicnicBasket),
+    apple_potion: fromImgOrFallback(imgs.pickup_apple, 68, drawHeartApple),
+    armor_cloak: fromImgOrFallback(imgs.pickup_cloak, 92, drawArmorCloak),
+    ammo_shells: fromImgOrFallback(imgs.pickup_shells, 76, drawAmmoShells),
+    ammo_bolts: fromImgOrFallback(imgs.pickup_bolts, 76, drawAmmoBolts),
+    ammo_embers: fromImgOrFallback(imgs.pickup_embers, 76, drawAmmoEmbers),
+    key_brass: fromImgOrFallback(imgs.pickup_key_brass, 76, (c) => drawKeySprite(c, [[125, 82, 16], [198, 146, 38], [244, 200, 74], [255, 244, 170]])),
+    key_silver: fromImgOrFallback(imgs.pickup_key_silver, 76, (c) => drawKeySprite(c, [[82, 96, 118], [156, 178, 204], [218, 234, 248], [255, 255, 255]])),
+    key_ruby: fromImgOrFallback(imgs.pickup_key_ruby, 76, (c) => drawKeySprite(c, [[110, 12, 28], [192, 26, 48], [245, 62, 84], [255, 178, 186]])),
+    weapon_shotgun: fromImgOrFallback(imgs.pickup_wpn_shotgun, 96, (c) => drawWeaponPickup(c, 'shotgun')),
+    weapon_crossbow: fromImgOrFallback(imgs.pickup_wpn_crossbow, 96, (c) => drawWeaponPickup(c, 'crossbow')),
+    weapon_lantern: fromImgOrFallback(imgs.pickup_wpn_lantern, 84, (c) => drawWeaponPickup(c, 'lantern')),
   };
 
-  const pineSurface = imgs.pine_tree
-    ? createSurface(120, 120, (ctx) => { ctx.imageSmoothingEnabled = false; ctx.drawImage(imgs.pine_tree, 0, 0, 120, 120); })
-    : makePropSurface(96, drawMushroom);
-
-  const pumpkinSurface = imgs.pumpkin
-    ? createSurface(96, 96, (ctx) => { ctx.imageSmoothingEnabled = false; ctx.drawImage(imgs.pumpkin, 0, 0, 96, 96); })
-    : makePropSurface(96, drawPumpkin);
+  const pineSurface = fromImgOrFallback(imgs.pine_tree, 120, drawMushroom);
+  const pumpkinSurface = fromImgOrFallback(imgs.pumpkin, 96, drawPumpkin);
+  const barrelSurface = fromImgOrFallback(imgs.barrel, 96, drawBarrel);
+  const mushroomSurface = fromImgOrFallback(imgs.mushroom, 76, drawMushroom);
+  const grandmaSurface = fromImgOrFallback(imgs.grandma_npc, 112, drawGrandmaNpc);
 
   const makeTorchFrame = (flipFlame) => imgs.torch
     ? createSurface(104, 104, (ctx) => {
@@ -648,9 +668,9 @@ export async function loadSprites() {
     torch1: makeTorchFrame(true),
     pumpkin: pumpkinSurface,
     pine_tree: pineSurface,
-    mushroom: makePropSurface(96, drawMushroom),
-    barrel: makePropSurface(96, drawBarrel),
-    grandma_npc: makePropSurface(96, drawGrandmaNpc),
+    mushroom: mushroomSurface,
+    barrel: barrelSurface,
+    grandma_npc: grandmaSurface,
   };
 
   const projectiles = {

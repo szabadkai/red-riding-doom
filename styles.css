@@ -215,13 +215,12 @@ html, body {
 
 .stage-row {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 4px;
   margin-bottom: 6px;
 }
 
 .stage-btn.arena-btn {
-  grid-column: span 2;
   border-color: #7c2438;
   color: #ffb8c2;
 }
@@ -236,12 +235,12 @@ html, body {
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid #4c2734;
   color: #cbb8c2;
-  padding: 4px 3px;
+  padding: 4px 2px;
   cursor: pointer;
   font-family: inherit;
-  font-size: 8.5px;
+  font-size: 8px;
   font-weight: 700;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.35px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
