@@ -936,6 +936,7 @@ class RedRidingDoom {
   }
 
   autoSwitchWeapon() {
+    this.voices.say('empty_ammo', { chance: 0.75 });
     const order = ['shotgun', 'crossbow', 'lantern', 'flintlock', 'hatchet'];
     for (const id of order) {
       if (!this.player.weapons.has(id)) continue;
@@ -1053,6 +1054,9 @@ class RedRidingDoom {
     e.alerted = true;
     if (isInfight) {
       if (!e.isBoss && opts.infighter.alive && opts.infighter.type !== e.type) {
+        if (e.targetEnemy !== opts.infighter) {
+          this.voices.say('monster_infight', { chance: 0.85 });
+        }
         e.targetEnemy = opts.infighter;
       }
     } else {
@@ -1221,6 +1225,19 @@ class RedRidingDoom {
     }
   }
 
+  _getDarkObituary(sourceName) {
+    const table = {
+      'Bramble Wolf': 'Red became an organic, locally-sourced picnic lunch for a Bramble Wolf. Grandma never got her muffins.',
+      'Hollow Huntsman': 'A Hollow Huntsman perforated Red into an ornate 19th-century gothic colander.',
+      'Briar Imp': 'Red was charbroiled to a crispy medium-rare by a Briar Imp. Smells like burnt velvet and regret.',
+      'Briar Reaper': 'A Briar Reaper harvested Red\'s soul and didn\'t even leave a gratuity.',
+      'Werewolf Brute': 'A Werewolf Brute turned Red into a cautionary bedtime story for deeply traumatized village children.',
+      'THE BIG BAD WOLF': 'The Big Bad Wolf ate Red, ate Grandma, and still left a two-star Yelp review complaining the cloak was chewy.',
+      'Blast Fire': 'Red discovered that hugging an exploding pitch barrel voids the crimson cloak\'s lifetime warranty.',
+    };
+    return table[sourceName] || `Red was brutally un-alived by ${sourceName} in ${this.level.name}. Closed-casket fairy-tale ending.`;
+  }
+
   damagePlayer(amount, srcX, srcY, sourceName = 'a Wolf') {
     if (this.mode !== 'playing') return;
     let remaining = amount;
@@ -1249,8 +1266,8 @@ class RedRidingDoom {
       this.player.hp = 0;
       if (this.level.isArena && this.arenaWave > 0) this._saveArenaWave(this.arenaWave);
       document.getElementById('gameover-reason').textContent = this.level.isArena
-        ? `Red fell on WAVE ${Math.max(1, this.arenaWave)} (${this.kills} kills) in the Blood Moon Arena.`
-        : `Red was slain by ${sourceName} in ${this.level.name}.`;
+        ? `Red became colosseum confetti on WAVE ${Math.max(1, this.arenaWave)} (${this.kills} kills). ${this._getDarkObituary(sourceName)}`
+        : this._getDarkObituary(sourceName);
       this._setMode('gameover');
       this._exitPointerLock();
     }
@@ -1438,6 +1455,12 @@ class RedRidingDoom {
     if (anyJustRevealed) {
       this.lightShafts = this._buildLightShafts();
       this._markExplored();
+      // Surprise blind-room ambush dark quip when enemies lurk right behind a newly opened door!
+      const ambushed = this.enemies.some((e) =>
+        e.alive && !e.alerted && Math.hypot(e.x - this.player.x, e.y - this.player.y) < 7.5 &&
+        this.level.explored[Math.floor(e.y)]?.[Math.floor(e.x)]
+      );
+      if (ambushed) this.voices.say('door_ambush', { chance: 0.8 });
     }
   }
 
@@ -1618,15 +1641,19 @@ class RedRidingDoom {
       switch (pk.type) {
         case 'medkit_basket':
           if (player.hp < player.maxHp) {
+            const wasLow = player.hp <= 75;
             player.hp = Math.min(player.maxHp, player.hp + 25);
             msg = 'PICKED UP PICNIC BASKET (+25 HEALTH)';
+            if (wasLow) this.voices.say('medkit_heal', { chance: 0.65 });
             used = true;
           }
           break;
         case 'apple_potion':
           if (player.hp < player.maxHp) {
+            const wasLow = player.hp <= 75;
             player.hp = Math.min(player.maxHp, player.hp + 12);
             msg = 'ATE HEART APPLE (+12 HEALTH)';
+            if (wasLow) this.voices.say('medkit_heal', { chance: 0.55 });
             used = true;
           }
           break;

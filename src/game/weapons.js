@@ -324,7 +324,6 @@ function handleMeleeStrike(game, wDef) {
   }
 
   for (const e of enemies) {
-    if (!e.alive) continue;
     if (Math.abs(pz - (e.z || 0)) > 0.9) continue;
     const dx = e.x - player.x;
     const dy = e.y - player.y;
@@ -334,8 +333,16 @@ function handleMeleeStrike(game, wDef) {
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
     if (Math.abs(diff) <= 0.6) {
-      game.damageEnemy(e, wDef.damage, dx / Math.max(0.1, dist), dy / Math.max(0.1, dist), { kbMult: 2.3 });
-      hitAnything = true;
+      if (e.alive) {
+        game.damageEnemy(e, wDef.damage, dx / Math.max(0.1, dist), dy / Math.max(0.1, dist), { kbMult: 2.3 });
+        hitAnything = true;
+      } else if (!hitAnything) {
+        // Classic Blood / Duke 3D dark-humor corpse chop!
+        game.spawnParticles(e.x, e.y, (e.z || 0) + 0.16, 7, packABGR(175, 14, 28));
+        game.addDecal(e.x + (Math.random() - 0.5) * 0.2, e.y + (Math.random() - 0.5) * 0.2, 0.2, packABGR(96, 8, 18));
+        audio.playMeleeHit();
+        if (game.voices) game.voices.say('corpse_kick', { chance: 0.9 });
+      }
     }
   }
 

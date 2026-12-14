@@ -83,7 +83,7 @@ const RAW_LEVELS = [
   {
     id: 'E1M1',
     name: 'E1M1: THE WHISPERING WOODS',
-    story: 'You cut through the Whispering Woods and broke the iron bridge gate. Ahead loom the Ruins of the Blood Moon.',
+    story: 'You left a trail of pelts, brass casings, and deeply traumatized squirrels across the Whispering Woods. The forest HOA is gonna be furious.',
     outdoor: true,
     hasLightning: true,
     floorTex: 'forest',
@@ -144,7 +144,7 @@ const RAW_LEVELS = [
   {
     id: 'E1M2',
     name: 'E1M2: RUINS OF THE BLOOD MOON',
-    story: 'The Blood Moon crypt lies silent behind you. At last, the warm lantern windows of Grandma\'s Manor shine through the pines.',
+    story: 'The Blood Moon Crypt is now 100% monster-free and 400% more flammable. Ahead glow Grandma\'s manor windows—and something smells suspiciously like wet dog.',
     outdoor: true,
     hasLightning: true,
     floorTex: 'stone',
