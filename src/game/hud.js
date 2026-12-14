@@ -287,6 +287,27 @@ export function renderHudAndOverlays(ctx, game) {
     ctx.restore();
   }
 
+  // 5c. DUKE-STYLE RED RIDING HOOD QUIP CAPTION BANNER!
+  if (game.mode === 'playing' && game.voices && game.voices.activeLine && !game.showAutomap) {
+    const ln = game.voices.activeLine;
+    const fade = Math.min(1, ln.timer * 2.5, (ln.total - ln.timer) * 6 + 0.25);
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, fade);
+    ctx.font = 'bold 10.5px "Courier New", monospace';
+    ctx.textAlign = 'center';
+    const text = `RED: "${ln.text}"`;
+    const w = Math.min(VIEW_W - 24, ctx.measureText(text).width + 20);
+    const qy = VIEW_H - 39;
+    ctx.fillStyle = 'rgba(16, 5, 14, 0.86)';
+    ctx.fillRect(cx - w / 2, qy, w, 17);
+    ctx.strokeStyle = '#d92b40';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(cx - w / 2 + 0.5, qy + 0.5, w - 1, 16);
+    ctx.fillStyle = '#ffe599';
+    ctx.fillText(text, cx, qy + 12, w - 14);
+    ctx.restore();
+  }
+
   // Compact Bottom-Left Movement & Fury Status: Cloak Dash + Blood Moon Fury Bar + CROUCH Badge!
   if (game.mode === 'playing' && !game.showAutomap) {
     const dashReady = Math.max(0, 1 - (player.dashCooldown || 0) / 1.35);
@@ -416,10 +437,12 @@ export function renderHudAndOverlays(ctx, game) {
     ctx.fillText(s.num, s.x, s.y);
   }
 
-  // ANIMATED BESPOKE RED RIDING HOOD PORTRAIT (52x52 crisp!)
+  // ANIMATED BESPOKE RED RIDING HOOD PORTRAIT (52x52 crisp — animates while delivering Duke quips!)
   const tier = getPortraitTier(player.hp);
   let expr = player.faceExpr || 'center';
-  if (player.faceTimer <= 0 && tier !== 'dead') {
+  if (game.voices && game.voices.isTalking() && tier !== 'dead') {
+    expr = Math.floor(time * 8) % 2 === 0 ? 'grin' : 'angry';
+  } else if (player.faceTimer <= 0 && tier !== 'dead') {
     const cycle = Math.floor(time * 0.72) % 4;
     expr = cycle === 1 ? 'left' : cycle === 3 ? 'right' : 'center';
   }

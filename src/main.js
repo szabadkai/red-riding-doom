@@ -3,6 +3,7 @@ import { loadSprites } from './assets/sprites.js';
 import { packABGR } from './assets/pixelArt.js';
 import { Raycaster, isDoorTile, isSeeThroughWall } from './engine/raycaster.js';
 import { SoundEngine } from './engine/audio.js';
+import { VoiceEngine } from './engine/voices.js';
 import { parseLevel, LEVEL_COUNT, CAMPAIGN_COUNT, getFloorHeight, getCeilHeight } from './game/levels.js';
 import { WEAPON_LIST, fireCurrentWeapon, triggerQuickMelee, renderWeaponViewmodel, getCrosshairTargetKind } from './game/weapons.js';
 import {
@@ -32,6 +33,8 @@ class RedRidingDoom {
     this.sprites = sprites;
     this.raycaster = new Raycaster(this.textures);
     this.audio = new SoundEngine();
+    this.voices = new VoiceEngine();
+    this.tauntFuryCooldown = 0;
 
     this.mode = 'title';
     this.difficulty = 'normal';
@@ -375,6 +378,7 @@ class RedRidingDoom {
       this._loadLevel(this.startStage, true);
       this._setMode('playing');
       this._requestPointerLock();
+      this.voices.say(this.startStage === 3 ? 'arena_wave' : 'level_start', { force: true });
     });
 
     document.getElementById('btn-resume').addEventListener('click', () => {
@@ -396,6 +400,13 @@ class RedRidingDoom {
     if (vgaBtn) vgaBtn.addEventListener('click', () => this._toggleVGA());
     const fsBtn = document.getElementById('btn-toggle-fullscreen');
     if (fsBtn) fsBtn.addEventListener('click', () => this._toggleFullscreen());
+    const voiceBtn = document.getElementById('btn-toggle-voice');
+    if (voiceBtn) {
+      voiceBtn.addEventListener('click', () => {
+        this.voices.cycleMode();
+        voiceBtn.textContent = `RED QUIPS: ${this.voices.getModeLabel()}`;
+      });
+    }
 
     const toTitle = () => {
       this._exitPointerLock();
@@ -418,6 +429,7 @@ class RedRidingDoom {
       this._loadLevel(this.levelIndex + 1, false);
       this._setMode('playing');
       this._requestPointerLock();
+      this.voices.say('level_start', { force: true });
     });
 
     document.getElementById('btn-play-again').addEventListener('click', () => {
@@ -450,6 +462,7 @@ class RedRidingDoom {
         if (code === 'Tab') { this.showAutomap = !this.showAutomap; return; }
         if (code === 'KeyR') { this.showRadar = !this.showRadar; this.addMessage(`RADAR ${this.showRadar ? 'ON' : 'OFF'}`, 1.5, '#f2be52'); return; }
         if (code === 'KeyV') { this.audio.unlock(); triggerQuickMelee(this); return; }
+        if (code === 'KeyT') { this.audio.unlock(); this._triggerTaunt(); return; }
         if (code === 'KeyQ') { this.audio.unlock(); this._triggerOverdrive(); return; }
         if (code === 'KeyE') { this._interact(); return; }
         if (code === 'KeyM') { this._toggleMusic(); return; }
@@ -727,6 +740,91 @@ class RedRidingDoom {
     this.player.faceTimer = 1.4;
     this.showCallout('BLOOD MOON OVERDRIVE!', '#ff596c', 1.55);
     this.addMessage('OVERDRIVE ACTIVE: RAPID FIRE + INFINITE AMMO + SPEED!', 3.2, '#ffe078');
+    this.voices.say('overdrive', { force: true });
+  }
+
+  _triggerTaunt() {
+    this.voices.say('taunt', { force: true });
+    this.player.faceExpr = 'grin';
+    this.player.faceTimer = 1.2;
+    this.showCallout('COME GET SOME!', '#ffe275', 1.0);
+    // Taunting draws nearby monsters with open sightlines and awards +6 Fury!
+    let heard = 0;
+    for (const e of this.enemies) {
+      if (!e.alive) continue;
+      if (Math.hypot(e.x - this.player.x, e.y - this.player.y) < 9.5) {
+        if (e.alerted) heard++;
+      }
+    }
+    if (heard > 0 && this.tauntFuryCooldown <= 0) {
+      this.addFury(8);
+      this.tauntFuryCooldown = 4.5;
+    }
+  }
+
+  launchBarrel(b, dirX, dirY) {
+    if (!b || !b.alive) return;
+    b.sliding = true;
+    b.vx = dirX * 9.6;
+    b.vy = dirY * 9.6;
+    b.fuse = 1.15;
+    b.hp = Math.min(b.hp, 12);
+    const bz = getFloorHeight(this.level, b.x, b.y);
+    this.spawnParticles(b.x, b.y, bz + 0.45, 10, packABGR(255, 185, 65));
+    this.showCallout('BARREL LAUNCH!', '#ffbe4f', 0.95);
+    this.voices.say('barrel_launch', { chance: 0.9 });
+  }
+
+  _updateBarrels(dt) {
+    for (const b of this.barrels) {
+      if (!b.alive || !b.sliding) continue;
+      b.fuse -= dt;
+      const nx = b.x + b.vx * dt;
+      const ny = b.y + b.vy * dt;
+      const bz = getFloorHeight(this.level, b.x, b.y);
+
+      if (Math.random() < dt * 28) {
+        this.particles.push({
+          x: b.x, y: b.y, z: bz + 0.65,
+          vx: (Math.random() - 0.5) * 0.8, vy: (Math.random() - 0.5) * 0.8, vz: 1.2,
+          life: 0.22, size: 2.4, abgr: packABGR(255, 145, 38),
+        });
+      }
+
+      // Check direct enemy slam or wall collision!
+      let hitEnemy = false;
+      for (const e of this.enemies) {
+        if (!e.alive) continue;
+        if (Math.hypot(e.x - nx, e.y - ny) < e.radius + 0.48) {
+          hitEnemy = true;
+          break;
+        }
+      }
+      const mx = Math.floor(nx);
+      const my = Math.floor(ny);
+      let hitWall = my < 0 || mx < 0 || my >= this.level.h || mx >= this.level.w;
+      if (!hitWall) {
+        const cell = this.level.grid[my][mx];
+        if (cell !== 0) {
+          if (isDoorTile(cell)) {
+            const d = this.level.doors.get(`${mx},${my}`);
+            if (!d || d.open < 0.7) hitWall = true;
+          } else {
+            hitWall = true;
+          }
+        }
+      }
+
+      if (hitEnemy || hitWall || b.fuse <= 0) {
+        b.alive = false;
+        b.sliding = false;
+        if (hitEnemy) this.showCallout('BARREL STRIKE!', '#ff6a45', 1.25);
+        this.triggerExplosion(b.x, b.y, 3.15, 125, bz, true);
+      } else {
+        b.x = nx;
+        b.y = ny;
+      }
+    }
   }
 
   smashPumpkin(pr) {
@@ -738,6 +836,7 @@ class RedRidingDoom {
       (sl) => !(Math.abs(sl.x - pr.x) < 0.1 && Math.abs(sl.y - pr.y) < 0.1)
     );
     this.audio.playPumpkinSmash();
+    this.voices.say('pumpkin', { chance: 0.65 });
     this.addDecal(pr.x, pr.y, 0.26, packABGR(145, 62, 16));
     this.spawnParticles(pr.x, pr.y, pz + 0.28, 12, packABGR(235, 118, 28));
     this.spawnParticles(pr.x, pr.y, pz + 0.34, 8, packABGR(255, 215, 78));
@@ -938,6 +1037,7 @@ class RedRidingDoom {
       this.hitStopTimer = 0.032;
       this.addFury(18);
       this.showCallout('COUNTER-SHOT! 1.5x', '#ffe066', 1.1);
+      this.voices.say('counter', { chance: 0.85 });
     } else if (!isInfight && opts.headshot) {
       const hm = opts.headshotMult || 1.6;
       finalDmg = Math.round(amount * hm);
@@ -947,6 +1047,7 @@ class RedRidingDoom {
       if (!this.callout || this.callout.timer < 0.75) {
         this.showCallout(`HEADSHOT! ${hm.toFixed(1)}x`, '#ffdf6b', 0.95);
       }
+      this.voices.say('headshot', { chance: 0.55 });
     }
     e.hp -= finalDmg;
     e.alerted = true;
@@ -971,7 +1072,7 @@ class RedRidingDoom {
     );
 
     const len = Math.hypot(dirX, dirY) || 1;
-    const kb = e.isBoss ? 0.05 : (e.state === 'hurt' ? 0.28 : 0.18);
+    const kb = (e.isBoss ? 0.05 : (e.state === 'hurt' ? 0.28 : 0.18)) * (opts.kbMult || 1.0);
     const nx = e.x + (dirX / len) * kb;
     const ny = e.y + (dirY / len) * kb;
     if (isPointWalkable(this, nx, ny, e.radius, e.id, e.z ?? 0, 0.34)) {
@@ -1007,9 +1108,11 @@ class RedRidingDoom {
             : this.killStreak === 4 ? 'WOLF SLAYER! +5 HP'
             : `BLOOD MOON RAMPAGE (${this.killStreak}x)! +8 HP`;
           this.showCallout(streakLabel, this.killStreak >= 4 ? '#ff5768' : '#ffe066', 1.25);
+          if (this.killStreak >= 3) this.voices.say('streak', { chance: 0.85 });
         } else if (overkill) {
           this.hitStopTimer = 0.03;
           this.showCallout('OVERKILL!', '#ff4757', 0.95);
+          this.voices.say('overkill', { chance: 0.78 });
         }
       }
 
@@ -1051,6 +1154,7 @@ class RedRidingDoom {
 
       if (e.isBoss) {
         this.bossDefeated = true;
+        this.voices.say('boss_kill', { force: true });
         this.addMessage('THE BIG BAD WOLF IS SLAIN! OPEN THE SANCTUARY DOOR TO RESCUE GRANDMA!', 6.0, '#ffe078');
         const sanctumDoor = this.level.doors.get('14,15');
         if (sanctumDoor) this._openDoorPair(sanctumDoor, false);
@@ -1082,6 +1186,7 @@ class RedRidingDoom {
     this.muzzleLight = Math.max(this.muzzleLight, 1.1);
     this.explosions.push({ x, y, z: ez, timer: 0.42, total: 0.42 });
     this.addDecal(x, y, 0.55, packABGR(22, 16, 18)); // permanent blast scorch mark!
+    this.voices.say('explosion', { chance: 0.65 });
     this.spawnParticles(x, y, ez + 0.45, 22, packABGR(255, 130, 30));
     this.spawnParticles(x, y, ez + 0.55, 14, packABGR(255, 238, 125));
     if (leaveFire) {
@@ -1125,6 +1230,9 @@ class RedRidingDoom {
       remaining -= absorbed;
     }
     this.player.hp -= remaining;
+    if (this.player.hp > 0 && this.player.hp <= 38) {
+      this.voices.say('low_hp', { chance: 0.75 });
+    }
     this.painFlash = Math.min(1.0, this.painFlash + 0.62);
     this.addShake(5.5);
     this.audio.playPlayerHurt();
@@ -1214,6 +1322,7 @@ class RedRidingDoom {
         this.player.faceExpr = 'grin';
         this.player.faceTimer = 0.9;
         this.showCallout('SECRET REVEALED!', '#ffe57f', 1.5);
+        this.voices.say('secret', { force: true });
         this.addMessage('A SECRET CHAMBER IS REVEALED!', 3.4, '#ffe57f');
         const sz = getFloorHeight(level, tx + 0.5, ty + 0.5);
         this.spawnParticles(tx + 0.5, ty + 0.5, sz + 0.5, 16, packABGR(190, 175, 145));
@@ -1445,6 +1554,7 @@ class RedRidingDoom {
     this.audio.playWaveHorn();
     this.showCallout(`WAVE ${wave} — BLOOD MOON RISES!`, '#ff5266', 1.65);
     this.addMessage(`WAVE ${wave} BEGINS!`, 2.6, '#ff8a96');
+    if (wave >= 2) this.voices.say('arena_wave', { force: true });
 
     if (wave === 2 && !this.player.weapons.has('crossbow')) {
       this.pickups.push({ id: Date.now() + 1, type: 'weapon_crossbow', x: 9.5, y: 9.5, collected: false });
@@ -1559,6 +1669,7 @@ class RedRidingDoom {
           snd = 'weapon';
           player.faceExpr = 'grin';
           player.faceTimer = 1.0;
+          this.voices.say('weapon_shotgun', { force: true });
           used = true;
           break;
         case 'weapon_crossbow':
@@ -1569,6 +1680,7 @@ class RedRidingDoom {
           snd = 'weapon';
           player.faceExpr = 'grin';
           player.faceTimer = 1.0;
+          this.voices.say('weapon_crossbow', { force: true });
           used = true;
           break;
         case 'weapon_lantern':
@@ -1579,6 +1691,7 @@ class RedRidingDoom {
           snd = 'weapon';
           player.faceExpr = 'grin';
           player.faceTimer = 1.0;
+          this.voices.say('weapon_lantern', { force: true });
           used = true;
           break;
         case 'key_brass':
@@ -2214,7 +2327,10 @@ class RedRidingDoom {
         this.hitStopTimer = Math.max(0, this.hitStopTimer - dt);
       } else {
         this.levelTime += dt;
+        if (this.tauntFuryCooldown > 0) this.tauntFuryCooldown = Math.max(0, this.tauntFuryCooldown - dt);
+        this.voices.update(dt);
         this._updateLifts(dt);
+        this._updateBarrels(dt);
         this._updatePlayer(dt);
         this._updateDoors(dt);
         this._updatePickups();

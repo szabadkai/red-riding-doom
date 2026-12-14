@@ -8,7 +8,8 @@ A 1990s-inspired **2.5D Gothic Fairy-Tale First-Person Shooter** built in pure H
 - **True 2.5D Multi-Elevation Raycaster (`640×400`)**: Per-tile variable floor heights (stairs, raised overlooks, sunken pits), **real-time moving stone lifts**, variable ceiling heights (cozy cabins to soaring vaulted cathedrals), 3D mouse pitch look, jumping, crouching behind low stone parapets, classic **1993 DOOM column screen-melt wipes**, and pixel-accurate `pixelOccZ` depth sorting.
 - **Old-School 32×32 Retro VGA Aesthetic**: Chunky `32×32` Bayer-quantized textures, `320×64` dithered Blood Moon storm skybox with forked pixel lightning, real-time 4×4 Bayer VGA lighting dithering, animated portals & flickering windows, wet puddle reflections, pixel-snapped 3D wall bullet holes & arterial blood splatters, bouncing 3D gore gibs, and 3D volumetric god-rays.
 - **3 Campaign Stages + Endless Blood Moon Horde Arena**: *E1M1: The Whispering Woods*, *E1M2: Ruins of the Blood Moon*, *E1M3: Grandma's Manor* (2-phase Big Bad Wolf boss), plus a multi-tiered **Horde Arena** with a live rising central altar lift, escalating waves, weapon drops, and persistent best-wave & `S/A/B/C` stage ranks.
-- **5 Weapons + Combat Systems**: Woodsman's Hatchet (with Quick-Melee & **2.5× Projectile Parry**), Silver Flintlock (`2.0×` Headshot marksman bonus), Huntsman's Double-Barrel Shotgun, Piercing Crimson Crossbow (`IMPALED!`), and Sunfire Lantern (lingering fire pools)—plus **Blood Moon Overdrive (`Q`)**, Cloak Dash, killstreak combos with HP siphon, and classic DOOM monster infighting.
+- **5 Weapons + Combat Systems**: Woodsman's Hatchet (with Quick-Melee, **2.5× Projectile Parry**, and **Barrel-Bowling Launch**!), Silver Flintlock (`2.0×` Headshot marksman bonus), Huntsman's Double-Barrel Shotgun, Piercing Crimson Crossbow (`IMPALED!`), and Sunfire Lantern (lingering fire pools)—plus **Blood Moon Overdrive (`Q`)**, Cloak Dash, killstreak combos with HP siphon, and classic DOOM monster infighting.
+- **Duke Nukem-Style One-Liners (ElevenLabs-Ready!)**: 45 snarky fairy-tale action quips with live captions, animated talking portrait, dedicated **Taunt (`T`)** key, Web Speech fallback out-of-the-box, and one-command ElevenLabs MP3 voice-pack generation (`scripts/generate_voices.mjs`).
 - **Stage-Adaptive Web Audio Soundtrack & 3D Stereo Spatial SFX**: Synthesized retro gothic-metal / harpsichord tracks per chapter plus dynamic boss metal and 3D stereo-panned enemy/world sound effects.
 
 ## Controls
@@ -17,8 +18,9 @@ A 1990s-inspired **2.5D Gothic Fairy-Tale First-Person Shooter** built in pure H
 | `W A S D` / Arrows | Move / Strafe |
 | `Mouse` (or `U`/`J`, `PageUp`/`PageDown`, `Home`) | 3D Look (Yaw + Pitch) |
 | `Left-Click` / `F` | Fire Weapon |
-| `Right-Click` / `V` | Quick-Melee Hatchet Chop / Projectile Parry |
+| `Right-Click` / `V` | Quick-Melee Hatchet Chop / Parry / Launch Barrels |
 | `Q` / `Middle-Click` | Unleash Blood Moon Overdrive (when Fury is full) |
+| `T` | Duke-Style Taunt (+8 Fury when monsters hear you) |
 | `Space` | Jump |
 | `Shift` / `X` | Crimson Cloak Dash (hold `Shift` to Sprint) |
 | `C` / `Left Ctrl` | Crouch behind low cover |
@@ -32,3 +34,10 @@ A 1990s-inspired **2.5D Gothic Fairy-Tale First-Person Shooter** built in pure H
 python3 -m http.server 8765
 # Open http://localhost:8765/
 ```
+
+## Bake ElevenLabs Voice Clips (Optional)
+All 45 Duke-style Red Riding Hood lines are defined in `src/game/voiceLines.js`. To bake real ElevenLabs MP3 clips into `assets/voices/`:
+```bash
+ELEVENLABS_API_KEY="your_key" node scripts/generate_voices.mjs
+```
+The game automatically detects `assets/voices/manifest.json` and switches from Web Speech fallback to your ElevenLabs MP3 voice clips with zero code changes.

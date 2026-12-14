@@ -291,6 +291,7 @@ export function updateEnemies(game, dt) {
       game.lightning = 0.85;
       game.addMessage('BIG BAD WOLF RIPS OFF GRANDMA\'S DISGUISE! "THE BETTER TO EAT YOU WITH!"', 4.6, '#ff4d5c');
       audio.playEnemyAlert('boss');
+      if (game.voices) game.voices.say('boss_phase2', { force: true });
       game.spawnParticles(e.x, e.y, 0.6, 26, packABGR(255, 85, 95));
     }
 
@@ -312,6 +313,7 @@ export function updateEnemies(game, dt) {
         if (e.isBoss) {
           audio.setMusicMode('boss');
           game.addMessage('"MY, WHAT BIG TEETH I HAVE..." — THE BIG BAD WOLF AWAKENS!', 4.2, '#ffbf47');
+          if (game.voices) game.voices.say('boss_start', { force: true });
         }
       }
       continue;

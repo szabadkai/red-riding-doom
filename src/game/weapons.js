@@ -320,6 +320,7 @@ function handleMeleeStrike(game, wDef) {
     game.addShake(5.5);
     audio.playParry();
     game.showCallout('PARRY! 2.5x', '#8cf0ff', 1.25);
+    if (game.voices) game.voices.say('parry', { force: true });
   }
 
   for (const e of enemies) {
@@ -333,7 +334,7 @@ function handleMeleeStrike(game, wDef) {
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
     if (Math.abs(diff) <= 0.6) {
-      game.damageEnemy(e, wDef.damage, dx / Math.max(0.1, dist), dy / Math.max(0.1, dist));
+      game.damageEnemy(e, wDef.damage, dx / Math.max(0.1, dist), dy / Math.max(0.1, dist), { kbMult: 2.3 });
       hitAnything = true;
     }
   }
@@ -348,8 +349,9 @@ function handleMeleeStrike(game, wDef) {
     let diff = Math.atan2(dy, dx) - player.angle;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
-    if (Math.abs(diff) <= 0.58) {
-      game.damageBarrel(b, wDef.damage);
+    if (Math.abs(diff) <= 0.62) {
+      // Duke-style Barrel Bowling: bat the lit explosive barrel straight into enemies!
+      game.launchBarrel(b, dirX, dirY);
       hitAnything = true;
     }
   }
