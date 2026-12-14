@@ -2,7 +2,7 @@
 // Camera Shake, Dynamic Sector-Light Tinting on Weapon Viewmodels!
 
 import { packABGR } from '../assets/pixelArt.js';
-import { isDoorTile, isSeeThroughWall, LOW_WALL_TILE, VIEW_W, VIEW_H } from '../engine/raycaster.js';
+import { isDoorTile, isSeeThroughWall, LOW_WALL_TILE, SWITCH_OFF_TILE, VIEW_W, VIEW_H } from '../engine/raycaster.js';
 import { getFloorHeight, getCeilHeight } from './levels.js';
 
 export const WEAPON_LIST = [
@@ -80,6 +80,57 @@ export const WEAPON_LIST = [
     kick: 0.24,
     shake: 5.5,
     muzzle: 1.0,
+  },
+  {
+    id: 'crankgun',
+    slot: 6,
+    name: 'Silver Crank-Gun',
+    ammoType: 'bolts',
+    ammoCost: 1,
+    cooldown: 0.095,
+    damage: 17,
+    pellets: 1,
+    spread: 0.055,
+    kind: 'hitscan',
+    kick: 0.05,
+    shake: 1.8,
+    muzzle: 0.72,
+  },
+  {
+    id: 'mortar',
+    slot: 7,
+    name: 'Brimstone Mortar',
+    ammoType: 'embers',
+    ammoCost: 1,
+    cooldown: 0.82,
+    damage: 118,
+    splashRadius: 3.15,
+    speed: 10.4,
+    kind: 'projectile',
+    projType: 'mortar_bomb',
+    gravity: 9.6,
+    lobVz: 2.4,
+    bounces: 3,
+    kick: 0.32,
+    shake: 6.5,
+    muzzle: 1.15,
+  },
+  {
+    id: 'grimoire',
+    slot: 8,
+    name: 'Blood Moon Grimoire',
+    ammoType: 'embers',
+    ammoCost: 4,
+    cooldown: 1.25,
+    damage: 185,
+    splashRadius: 4.0,
+    speed: 7.4,
+    kind: 'projectile',
+    projType: 'moon_orb',
+    bfgChain: true,
+    kick: 0.36,
+    shake: 9.5,
+    muzzle: 1.45,
   },
 ];
 
@@ -169,7 +220,7 @@ export function fireCurrentWeapon(game) {
   // Spawn ejected brass/silver shell casings + gunsmoke wisps on firearm blasts!
   const eyeZ = player.eyeZ ?? 0.54;
   const tanPitch = (player.pitch || 0) * 0.62;
-  if (wDef.id === 'flintlock' || wDef.id === 'shotgun') {
+  if (wDef.id === 'flintlock' || wDef.id === 'shotgun' || wDef.id === 'crankgun') {
     const rightX = -Math.sin(player.angle);
     const rightY = Math.cos(player.angle);
     const fwdX = Math.cos(player.angle);
@@ -265,10 +316,14 @@ export function fireCurrentWeapon(game) {
       z: eyeZ - 0.08 + tanPitch * 0.35,
       vx: dirX * wDef.speed,
       vy: dirY * wDef.speed,
-      vz: wDef.speed * tanPitch,
+      vz: wDef.speed * tanPitch + (wDef.lobVz || 0),
+      gravity: wDef.gravity || 0,
+      bounces: wDef.bounces || 0,
+      bfgChain: !!wDef.bfgChain,
+      zapTimer: 0.14,
       damage: wDef.damage,
       splashRadius: wDef.splashRadius || 0,
-      life: 3.0,
+      life: wDef.bounces ? 2.1 : 3.2,
     });
   }
 
@@ -334,7 +389,7 @@ function handleMeleeStrike(game, wDef) {
     while (diff < -Math.PI) diff += Math.PI * 2;
     if (Math.abs(diff) <= 0.6) {
       if (e.alive) {
-        game.damageEnemy(e, wDef.damage, dx / Math.max(0.1, dist), dy / Math.max(0.1, dist), { kbMult: 2.3 });
+        game.damageEnemy(e, wDef.damage, dx / Math.max(0.1, dist), dy / Math.max(0.1, dist), { kbMult: 2.3, armorPierce: true });
         hitAnything = true;
       } else if (!hitAnything) {
         // Classic Blood / Duke 3D dark-humor corpse chop!
@@ -533,6 +588,11 @@ function handleHitscan(game, wDef) {
     } else if (wallHit.hitWall) {
       game.spawnParticles(wallHit.x, wallHit.y, wallHit.z ?? eyeZ, 4, packABGR(255, 220, 125));
       if (wallHit.solidWall) {
+        // Shootable Lever Switches! Blast a switch across a toxic pit to unlock linked gates!
+        if (level.grid[wallHit.my]?.[wallHit.mx] === SWITCH_OFF_TILE && typeof game.activateSwitch === 'function') {
+          game.activateSwitch(wallHit.mx, wallHit.my);
+          hitTarget = true;
+        }
         // Persistent 3D bullet hole / shotgun pellet pit snapped onto the 32x32 wall!
         game.addWallDecal(
           wallHit.mx, wallHit.my,
@@ -649,7 +709,7 @@ export function renderWeaponViewmodel(ctx, game) {
       else if (progress < 0.58) surf = frames.recoil;
       else surf = frames.idle;
     }
-  } else if (wId === 'lantern') {
+  } else if (wId === 'lantern' || wId === 'grimoire') {
     surf = Math.floor(time * 5) % 2 === 0 ? frames.idle : frames.idle2;
   }
 
@@ -667,6 +727,9 @@ export function renderWeaponViewmodel(ctx, game) {
     crossbow: { scale: 0.92, dx: 0, dy: 18 },
     hatchet: { scale: 0.92, dx: 232, dy: 12 },
     lantern: { scale: 0.86, dx: 112, dy: 16 },
+    crankgun: { scale: 0.88, dx: 14, dy: 16 },
+    mortar: { scale: 0.88, dx: 0, dy: 18 },
+    grimoire: { scale: 0.90, dx: 0, dy: 16 },
   }[wId] || { scale: 0.90, dx: 0, dy: 16 };
 
   const drawW = Math.round(surf.w * layout.scale);

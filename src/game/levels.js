@@ -1,7 +1,17 @@
-// 9-Chapter Classic DOOM Episode (E1M1–E1M9) + Endless Blood Moon Horde Arena!
-// Features per-tile variable floor elevation (stairs, overlooks, canals, sunken pits),
-// real-time moving stone lifts, variable ceiling heights (cozy cabins to soaring 2.7m cathedrals),
-// blind sealed ambush rooms, multi-key progression, and hidden secrets!
+// 5-Episode Dark Fairy-Tale Campaign Architecture (EP1: Grimm Woods E1M1–E1M9,
+// EP2: The Witch's Mire E2M1–E2M9, plus EP3–EP5 queued & Endless Blood Moon Horde Arena!)
+// Features per-tile variable floor elevation, real-time moving stone lifts, oscillating iron crushers,
+// toxic acid bogs, molten oven lava, glowing teleport rune pads, shootable/push switches, and multi-key secrets!
+
+import { EP2_RAW_LEVELS } from './levels_ep2.js';
+
+export const EPISODES = [
+  { id: 1, code: 'EP1', name: 'GRIMM WOODS', subtitle: 'The Big Bad Wolf', startIndex: 0, count: 9, unlocked: true },
+  { id: 2, code: 'EP2', name: 'WITCH\'S MIRE', subtitle: 'The Candy Witch', startIndex: 9, count: 9, unlocked: true },
+  { id: 3, code: 'EP3', name: 'FROZEN SPIRE', subtitle: 'Snow Queen (Next)', startIndex: -1, count: 0, unlocked: false },
+  { id: 4, code: 'EP4', name: 'CLOUD KEEP', subtitle: 'Sky Giant (Next)', startIndex: -1, count: 0, unlocked: false },
+  { id: 5, code: 'EP5', name: 'ASHEN HELL', subtitle: 'Ashen King (Next)', startIndex: -1, count: 0, unlocked: false },
+];
 
 const WALL_CHAR_MAP = {
   '.': 0,
@@ -22,6 +32,13 @@ const WALL_CHAR_MAP = {
   '?': 15, // Secret Cracked Push-Wall
   'I': 16, // See-Through Wrought-Iron Portcullis Grate
   '^': 17, // Low Mossy Stone Garden Parapet Wall (see, shoot & jump/crouch behind!)
+  'H': 18, // Witch's Mire Gingercobble / Swamp Cottage Wall
+  'P': 19, // Witch's Mire Mossy Bog-Stone Masonry
+  'O': 20, // Glowing Witch's Oven / Molten Obsidian Brick (animated!)
+  'A': 21, // Snow Queen's Carved Glacier Ice Wall
+  'U': 22, // Giant's Cloud-Keep Marble & Gold Wall
+  '$': 23, // Interactive Lever Switch Wall (press E OR shoot to flip!)
+  '=': 25, // Switch-Locked Iron Barricade Gate
 };
 
 const ENTITY_CHARS = {
@@ -31,9 +48,18 @@ const ENTITY_CHARS = {
   'R': { kind: 'enemy', type: 'reaper' },
   'v': { kind: 'enemy', type: 'werewolf' },
   'Z': { kind: 'enemy', type: 'boss' },
+  'z': { kind: 'enemy', type: 'witch' },
+  'E': { kind: 'enemy', type: 'golem' },
+  'F': { kind: 'enemy', type: 'wraith' },
+  'd': { kind: 'enemy', type: 'stalker' },
+  'N': { kind: 'enemy', type: 'knight' },
+  'Q': { kind: 'enemy', type: 'boss_witch' },
   's': { kind: 'pickup', type: 'weapon_shotgun' },
   'c': { kind: 'pickup', type: 'weapon_crossbow' },
   'f': { kind: 'pickup', type: 'weapon_lantern' },
+  'n': { kind: 'pickup', type: 'weapon_crankgun' },
+  'l': { kind: 'pickup', type: 'weapon_mortar' },
+  'x': { kind: 'pickup', type: 'weapon_grimoire' },
   'b': { kind: 'pickup', type: 'key_brass' },
   'y': { kind: 'pickup', type: 'key_silver' },
   'r': { kind: 'pickup', type: 'key_ruby' },
@@ -686,6 +712,11 @@ const RAW_LEVELS = [
   },
 
   // ==========================================================================
+  // EPISODE 2: THE WITCH'S MIRE (E2M1–E2M9)
+  // ==========================================================================
+  ...EP2_RAW_LEVELS,
+
+  // ==========================================================================
   // ARENA: BLOOD MOON HORDE COLOSSEUM (19x19 — Endless Wave Survival!)
   // ==========================================================================
   {
@@ -806,13 +837,17 @@ export function parseLevel(index) {
       } else if (ch in WALL_CHAR_MAP) {
         const tile = WALL_CHAR_MAP[ch];
         row.push(tile);
-        if (tile >= 10 && tile <= 13) {
-          const lock = tile === 11 ? 'brass' : tile === 12 ? 'silver' : tile === 13 ? 'ruby' : null;
+        if ((tile >= 10 && tile <= 13) || tile === 25) {
+          const lock = tile === 11 ? 'brass' : tile === 12 ? 'silver' : tile === 13 ? 'ruby' : tile === 25 ? 'switch' : null;
           doors.set(`${x},${y}`, {
             x, y, tile, lock, open: 0, state: 'closed', timer: 0,
           });
         } else if (tile === 15) {
           secrets.add(`${x},${y}`);
+        } else if (tile === 23) {
+          staticLights.push({ x: x + 0.5, y: y + 0.5, r: 1.1, g: 0.28, b: 0.35, radius: 3.0, intensity: 0.65, flicker: 0.1 });
+        } else if (tile === 20) {
+          staticLights.push({ x: x + 0.5, y: y + 0.5, r: 1.25, g: 0.45, b: 0.18, radius: 3.4, intensity: 0.58, flicker: 0.12 });
         } else if (tile === 4) {
           staticLights.push({ x: x + 0.5, y: y + 0.5, r: 1.15, g: 0.72, b: 0.28, radius: 4.0, intensity: 0.72, flicker: 0.08 });
         } else if (tile === 6) {
@@ -914,6 +949,43 @@ export function parseLevel(index) {
     waitTimer: lf.autoCycle ? 1.5 : 0,
   }));
 
+  const crushers = (raw.crushers || []).map((cr, idx) => {
+    for (let cy = cr.y0; cy <= cr.y1; cy++) {
+      for (let cx = cr.x0; cx <= cr.x1; cx++) {
+        if (cy >= 0 && cy < h && cx >= 0 && cx < w) {
+          ceilGrid[cy][cx] = 3; // Spiked caution-striped iron crusher ceiling!
+          ceilHGrid[cy][cx] = cr.highH;
+        }
+      }
+    }
+    return {
+      id: idx + 1,
+      x0: cr.x0,
+      y0: cr.y0,
+      x1: cr.x1,
+      y1: cr.y1,
+      highH: cr.highH,
+      lowH: cr.lowH,
+      curH: cr.highH,
+      speed: cr.speed || 1.35,
+      dwell: cr.dwell || 1.2,
+      state: 'lowering',
+      waitTimer: idx * 0.7,
+    };
+  });
+
+  const teleporters = (raw.teleporters || []).map((tp, idx) => {
+    staticLights.push({ x: tp.x + 0.5, y: tp.y + 0.5, r: 0.95, g: 0.35, b: 1.35, radius: 3.4, intensity: 0.78, flicker: 0.14 });
+    return { id: idx + 1, ...tp };
+  });
+
+  const switches = [];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (grid[y][x] === 23) switches.push({ x, y, activated: false });
+    }
+  }
+
   const requiredKeys = [];
   for (const k of ['brass', 'silver', 'ruby']) {
     if (pickups.some((p) => p.type === `key_${k}`)) requiredKeys.push(k);
@@ -921,6 +993,7 @@ export function parseLevel(index) {
 
   return {
     index,
+    episode: raw.episode || (raw.isArena ? 0 : 1),
     id: raw.id,
     shortName: raw.shortName || raw.id,
     name: raw.name,
@@ -947,6 +1020,9 @@ export function parseLevel(index) {
     floorHGrid,
     ceilHGrid,
     lifts,
+    crushers,
+    teleporters,
+    switches,
     doors,
     secrets,
     totalSecrets: secrets.size,
@@ -962,5 +1038,6 @@ export function parseLevel(index) {
   };
 }
 
-export const CAMPAIGN_COUNT = 9;
+export const CAMPAIGN_COUNT = RAW_LEVELS.filter((r) => !r.isArena).length;
+export const ARENA_INDEX = RAW_LEVELS.findIndex((r) => r.isArena);
 export const LEVEL_COUNT = RAW_LEVELS.length;

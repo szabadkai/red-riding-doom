@@ -325,6 +325,144 @@ function makeCeilStone(seed) {
   });
 }
 
+function makeCeilIron(seed) {
+  const n = makeTileNoise(seed, 12);
+  return createHeightShadedTexture(TEX_SIZE, (t) => {
+    const S = t.size;
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const g = n((x / S) * 10, (y / S) * 10, 2);
+        const lx = x % 8, ly = y % 8;
+        const rim = lx === 0 || ly === 0 || lx === 7 || ly === 7;
+        const bolt = (lx === 2 || lx === 5) && (ly === 2 || ly === 5);
+        const hazard = ((x + y) & 7) < 3 && (y < 4 || y >= S - 4);
+        if (hazard) t.set(x, y, 168, 96, 24, 0.85, 0.35);
+        else if (bolt) t.set(x, y, 118 + g * 20, 110 + g * 18, 124 + g * 20, 0.96, 0.65);
+        else if (rim) t.set(x, y, 32, 28, 36, 0.25, 0.2);
+        else t.set(x, y, 52 + g * 22, 48 + g * 18, 58 + g * 22, 0.72, 0.42);
+      }
+    }
+  });
+}
+
+function makeFloorAcid(seed, phase = 0) {
+  const n = makeTileNoise(seed, 8);
+  return createHeightShadedTexture(TEX_SIZE, (t) => {
+    const S = t.size;
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const sx = (x + phase * 4) % S;
+        const sy = (y + phase * 2) % S;
+        const v = n((sx / S) * 6, (sy / S) * 6, 2);
+        const bub = Math.sin((x + phase * 6) * 0.55) * Math.cos((y - phase * 4) * 0.55);
+        if (bub > 0.78) t.set(x, y, 152, 248, 86, 0.92, 0.5);
+        else if (v > 0.55) t.set(x, y, 62 + v * 48, 156 + v * 68, 34 + v * 28, 0.7, 0.25);
+        else t.set(x, y, 24 + v * 28, 84 + v * 58, 22 + v * 18, 0.4, 0.15);
+      }
+    }
+  });
+}
+
+function makeFloorLava(seed, phase = 0) {
+  const n = makeTileNoise(seed, 8);
+  return createHeightShadedTexture(TEX_SIZE, (t) => {
+    const S = t.size;
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const sx = (x + phase * 3) % S;
+        const sy = (y - phase * 3 + S) % S;
+        const v = n((sx / S) * 6, (sy / S) * 6, 2);
+        if (v > 0.72) t.set(x, y, 255, 228, 102, 0.95, 0.6);
+        else if (v > 0.45) t.set(x, y, 232, 92 + v * 60, 20, 0.75, 0.3);
+        else t.set(x, y, 76 + v * 42, 22 + v * 16, 16, 0.35, 0.1);
+      }
+    }
+  });
+}
+
+function makeFloorIce(seed) {
+  const n = makeTileNoise(seed, 10);
+  return createHeightShadedTexture(TEX_SIZE, (t) => {
+    const S = t.size;
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const v = n((x / S) * 7, (y / S) * 7, 2);
+        const crack = Math.abs((x * 3 + y * 5) % 23 - 11) === 0 && v > 0.45;
+        if (crack) t.set(x, y, 188, 235, 255, 0.92, 0.7);
+        else t.set(x, y, 72 + v * 54, 118 + v * 68, 162 + v * 68, 0.62, 0.55);
+      }
+    }
+  });
+}
+
+function makeFloorMarble(seed) {
+  const n = makeTileNoise(seed, 8);
+  return createHeightShadedTexture(TEX_SIZE, (t) => {
+    const S = t.size;
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const v = n((x / S) * 6, (y / S) * 6, 2);
+        const lx = x % 16, ly = y % 16;
+        const gold = lx === 0 || ly === 0;
+        if (gold) t.set(x, y, 198, 156, 62, 0.85, 0.55);
+        else {
+          const base = 152 + v * 48;
+          t.set(x, y, base, base - 4, base - 10, 0.65, 0.35);
+        }
+      }
+    }
+  });
+}
+
+function makeFloorBasalt(seed) {
+  const n = makeTileNoise(seed, 10);
+  return createHeightShadedTexture(TEX_SIZE, (t) => {
+    const S = t.size;
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const v = n((x / S) * 8, (y / S) * 8, 2);
+        const crack = v < 0.2;
+        if (crack) t.set(x, y, 185, 58, 18, 0.2, 0.2);
+        else {
+          const b = 34 + v * 32;
+          t.set(x, y, b + 6, b, b + 4, 0.6, 0.22);
+        }
+      }
+    }
+  });
+}
+
+function makeFloorTelepad(phase = 0) {
+  return createSurface(TEX_SIZE, TEX_SIZE, (ctx) => {
+    ctx.fillStyle = '#181022';
+    ctx.fillRect(0, 0, TEX_SIZE, TEX_SIZE);
+    ctx.strokeStyle = '#9c7238';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(2, 2, TEX_SIZE - 4, TEX_SIZE - 4);
+    const rOuter = 11 + (phase % 2);
+    ellipsePx(ctx, 16, 16, rOuter, rOuter, '#5e1a8c');
+    ellipsePx(ctx, 16, 16, 8, 8, phase % 2 === 0 ? '#c438f0' : '#3ee69a');
+    ellipsePx(ctx, 16, 16, 4, 4, '#fff2c2');
+    const a = (phase / 4) * Math.PI * 2;
+    for (let k = 0; k < 4; k++) {
+      const ang = a + k * (Math.PI / 2);
+      px(ctx, Math.round(16 + Math.cos(ang) * 9), Math.round(16 + Math.sin(ang) * 9), 2, 2, '#ffe878');
+    }
+  });
+}
+
+function stampSwitchOverlay(ctx, isOn) {
+  // Heavy iron wall lever plate with glowing crimson (OFF) or emerald-gold (ON) rune crystal!
+  px(ctx, 8, 7, 16, 18, '#140c16');
+  px(ctx, 9, 8, 14, 16, '#3c3648');
+  px(ctx, 10, 9, 12, 14, '#241e2e');
+  // Lever handle
+  px(ctx, 14, isOn ? 16 : 10, 4, 7, '#a8b0be');
+  px(ctx, 13, isOn ? 21 : 9, 6, 3, isOn ? '#3cf08c' : '#f02840');
+  // Status crystal above lever
+  px(ctx, 14, isOn ? 11 : 18, 4, 3, isOn ? '#ffe878' : '#781828');
+}
+
 function stampKeyDoorOverlay(ctx, color, hi, dark) {
   // Crisp chunky 32x32 glowing lock crest & metallic door straps!
   px(ctx, 3, 2, 1, 28, color);
@@ -370,6 +508,10 @@ export async function loadTextures() {
     door: 'assets/textures/wall_door.png',
     cobble: 'assets/textures/floor_cobble.png',
     sky: 'assets/textures/sky_storm.png',
+    witch_mire: 'assets/textures/wall_witch_mire.png',
+    frost_ice: 'assets/textures/wall_frost_ice.png',
+    cloud_keep: 'assets/textures/wall_cloud_keep.png',
+    ashen_hell: 'assets/textures/wall_ashen_hell.png',
   };
 
   const entries = await Promise.all(
@@ -413,9 +555,17 @@ export async function loadTextures() {
       px(ctx, 16, 16, 1, 1, '#ff6878');
     }),
     16: makeIronPortcullis(116),
+    18: imgToRetroSurface(imgs.witch_mire || imgs.cottage, TEX_SIZE, TEX_SIZE, wallOpts),
+    19: imgToRetroSurface(imgs.witch_mire || imgs.crypt, TEX_SIZE, TEX_SIZE, { ...wallOpts, bright: 0.86, sat: 1.24 }),
+    20: imgToRetroSurface(imgs.ashen_hell || imgs.crypt, TEX_SIZE, TEX_SIZE, glowOpts),
+    21: imgToRetroSurface(imgs.frost_ice || imgs.stone, TEX_SIZE, TEX_SIZE, glowOpts),
+    22: imgToRetroSurface(imgs.cloud_keep || imgs.stone, TEX_SIZE, TEX_SIZE, wallOpts),
+    23: imgToRetroSurface(imgs.stone, TEX_SIZE, TEX_SIZE, wallOpts, (ctx) => stampSwitchOverlay(ctx, false)),
+    24: imgToRetroSurface(imgs.stone, TEX_SIZE, TEX_SIZE, wallOpts, (ctx) => stampSwitchOverlay(ctx, true)),
+    25: imgToRetroSurface(imgs.door, TEX_SIZE, TEX_SIZE, wallOpts, (ctx) => stampKeyDoorOverlay(ctx, '#44e688', '#d4ffe2', '#166638')),
   };
 
-  // Animated world texture frame arrays (swirling portal, candlelit windows, stained glass, pulsing runes!)
+  // Animated world texture frame arrays (swirling portal, candlelit windows, stained glass, pulsing runes, molten oven!)
   const animWalls = {
     4: [
       walls[4],
@@ -443,6 +593,11 @@ export async function loadTextures() {
         px(ctx, 16, 16, 1, 1, '#ffd0d8');
       }),
     ],
+    20: [
+      walls[20],
+      imgToRetroSurface(imgs.ashen_hell || imgs.crypt, TEX_SIZE, TEX_SIZE, { ...glowOpts, bright: 1.16 }),
+      imgToRetroSurface(imgs.ashen_hell || imgs.crypt, TEX_SIZE, TEX_SIZE, { ...glowOpts, bright: 0.9 }),
+    ],
   };
 
   const floors = {
@@ -450,11 +605,18 @@ export async function loadTextures() {
     cobble: imgToRetroSurface(imgs.cobble, TEX_SIZE, TEX_SIZE, { levels: 10, contrast: 1.24, sat: 1.08, dither: 18, sharpen: 0.45 }),
     stone: makeFloorStone(203),
     wood: makeFloorWood(204),
+    acid: [makeFloorAcid(211, 0), makeFloorAcid(211, 1), makeFloorAcid(211, 2)],
+    lava: [makeFloorLava(212, 0), makeFloorLava(212, 1), makeFloorLava(212, 2)],
+    ice: makeFloorIce(213),
+    marble: makeFloorMarble(214),
+    basalt: makeFloorBasalt(215),
+    telepad: [makeFloorTelepad(0), makeFloorTelepad(1), makeFloorTelepad(2), makeFloorTelepad(3)],
   };
 
   const ceilings = {
     wood: makeCeilWood(301),
     stone: makeCeilStone(302),
+    iron: makeCeilIron(303),
   };
 
   // Chunky retro VGA-dithered 320x64 storm skybox!

@@ -134,11 +134,55 @@ html, body {
 }
 
 .title-dock {
-  width: min(560px, 94%);
+  width: min(580px, 95%);
   background: linear-gradient(180deg, rgba(18, 9, 16, 0.88) 0%, rgba(10, 5, 11, 0.95) 100%);
   border: 1px solid rgba(220, 74, 88, 0.45);
   box-shadow: 0 10px 35px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(245, 193, 86, 0.24);
-  padding: 10px 14px 9px;
+  padding: 8px 12px 7px;
+}
+
+.episode-row {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  margin-bottom: 5px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid rgba(245, 193, 86, 0.18);
+}
+
+.ep-btn {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid #5e2c3a;
+  color: #e6d4dc;
+  padding: 4px 2px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 7.8px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: all 0.14s ease;
+}
+
+.ep-btn:hover:not(.locked) {
+  border-color: var(--gold);
+  color: #fff;
+}
+
+.ep-btn.selected {
+  border-color: var(--crimson);
+  background: rgba(232, 38, 61, 0.3);
+  color: #ffe8a3;
+  box-shadow: inset 0 0 8px rgba(232, 38, 61, 0.35);
+}
+
+.ep-btn.locked {
+  opacity: 0.44;
+  cursor: not-allowed;
+  border-style: dashed;
+  color: #8f7e8a;
 }
 
 .modal-card {
@@ -216,8 +260,8 @@ html, body {
 .stage-row {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  gap: 4px;
-  margin-bottom: 6px;
+  gap: 3px;
+  margin-bottom: 5px;
 }
 
 .stage-btn.arena-btn {
@@ -261,15 +305,15 @@ html, body {
 .difficulty-row {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 7px;
-  margin-bottom: 8px;
+  gap: 6px;
+  margin-bottom: 6px;
 }
 
 .diff-btn {
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid #522835;
   color: var(--cream);
-  padding: 6px 5px;
+  padding: 5px 4px;
   cursor: pointer;
   font-family: inherit;
   transition: all 0.14s ease;

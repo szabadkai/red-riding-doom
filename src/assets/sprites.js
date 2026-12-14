@@ -339,6 +339,37 @@ function drawProjectile(ctx, kind, frame) {
     ellipsePx(ctx, 48, 48, 11, 11, 'rgba(255, 160, 42, 0.55)');
     ellipsePx(ctx, 48, 48, 6, 6, '#ffe88a');
     ellipsePx(ctx, 48, 48, 3, 3, '#ffffff');
+  } else if (kind === 'mortar_bomb') {
+    // Iron-banded glowing alchemical mortar grenade!
+    ellipsePx(ctx, 48, 48, 16, 16, 'rgba(255, 110, 24, 0.42)');
+    shadedSphere(ctx, 48, 50, 13, 13, [[32, 28, 36], [66, 58, 68], [110, 96, 108]], 141);
+    px(ctx, 37, 48, 22, 4, '#c48a34');
+    ellipsePx(ctx, 48, 40, frame === 0 ? 6 : 4, frame === 0 ? 6 : 4, '#ffae2b');
+    ellipsePx(ctx, 48, 40, 3, 3, '#fff7c2');
+  } else if (kind === 'moon_orb') {
+    // Colossal Blood Moon Grimoire BFG crimson-gold arcane sphere!
+    const r = frame === 0 ? 28 : 24;
+    ellipsePx(ctx, 48, 48, r + 9, r + 9, 'rgba(220, 22, 58, 0.46)');
+    ellipsePx(ctx, 48, 48, r, r, '#e82442');
+    ellipsePx(ctx, 48, 48, r - 7, r - 7, '#ffaa38');
+    ellipsePx(ctx, 48, 48, r - 14, r - 14, '#fff7d4');
+  } else if (kind === 'hex') {
+    // Briar Witch / Candy Witch swirling emerald-violet hex orb!
+    const r = frame === 0 ? 17 : 14;
+    ellipsePx(ctx, 48, 48, r + 6, r + 6, 'rgba(150, 42, 225, 0.48)');
+    ellipsePx(ctx, 48, 48, r, r, '#46e872');
+    ellipsePx(ctx, 48, 48, r - 6, r - 6, '#eaffd2');
+  } else if (kind === 'frost') {
+    // Frost Wraith jagged glacial ice shard!
+    ellipsePx(ctx, 48, 48, 15, 10, 'rgba(95, 205, 255, 0.45)');
+    polyPx(ctx, [[30, 48], [48, 38], [66, 48], [48, 58]], '#8ae6ff');
+    polyPx(ctx, [[38, 48], [48, 43], [58, 48], [48, 53]], '#ffffff');
+  } else if (kind === 'cinder') {
+    // Cinder Knight blazing crescent fire wave!
+    const r = frame === 0 ? 20 : 17;
+    ellipsePx(ctx, 48, 48, r + 6, 12, 'rgba(255, 74, 18, 0.5)');
+    ellipsePx(ctx, 48, 48, r, 7, '#ff9824');
+    ellipsePx(ctx, 48, 48, r - 7, 3, '#fff4b0');
   } else if (kind === 'explosion') {
     const r = frame === 0 ? 22 : frame === 1 ? 36 : 42;
     const c1 = frame === 2 ? '#592020' : '#db2d18';
@@ -474,6 +505,66 @@ function buildWeaponFrames(kind, img) {
     };
   }
 
+  if (kind === 'crankgun') {
+    return {
+      idle: mk((ctx) => { if (img) ctx.drawImage(img, 0, 0); }),
+      fire: mk((ctx) => {
+        drawMuzzleBurst(ctx, w * 0.36, 22, 30, false);
+        if (img) ctx.drawImage(img, 2, 7);
+        ctx.globalCompositeOperation = 'source-atop';
+        ctx.fillStyle = 'rgba(255, 210, 120, 0.28)';
+        ctx.fillRect(0, 0, w, h * 0.58);
+        ctx.globalCompositeOperation = 'source-over';
+      }),
+      recoil: mk((ctx) => {
+        drawMuzzleBurst(ctx, w * 0.38, 25, 20, false);
+        if (img) ctx.drawImage(img, -2, 10);
+      }),
+    };
+  }
+
+  if (kind === 'mortar') {
+    return {
+      idle: mk((ctx) => { if (img) ctx.drawImage(img, 0, 0); }),
+      fire: mk((ctx) => {
+        drawMuzzleBurst(ctx, w * 0.5, 22, 38, false);
+        if (img) ctx.drawImage(img, 0, 18);
+        ctx.globalCompositeOperation = 'source-atop';
+        ctx.fillStyle = 'rgba(255, 165, 65, 0.35)';
+        ctx.fillRect(0, 0, w, h * 0.65);
+        ctx.globalCompositeOperation = 'source-over';
+      }),
+      recoil: mk((ctx) => {
+        ellipsePx(ctx, w * 0.5, 20, 20, 14, 'rgba(195, 190, 205, 0.38)');
+        if (img) ctx.drawImage(img, 0, 26);
+      }),
+    };
+  }
+
+  if (kind === 'grimoire') {
+    return {
+      idle: mk((ctx) => { if (img) ctx.drawImage(img, 0, 0); }),
+      idle2: mk((ctx) => {
+        if (img) ctx.drawImage(img, 0, -2);
+        ellipsePx(ctx, w * 0.62, h * 0.44, 24, 24, 'rgba(255, 48, 72, 0.18)');
+      }),
+      fire: mk((ctx) => {
+        ellipsePx(ctx, w * 0.56, h * 0.32, 46, 42, 'rgba(235, 24, 62, 0.52)');
+        ellipsePx(ctx, w * 0.56, h * 0.32, 26, 24, '#ffaa38');
+        ellipsePx(ctx, w * 0.56, h * 0.32, 12, 12, '#fff8d6');
+        if (img) ctx.drawImage(img, 0, -10);
+        ctx.globalCompositeOperation = 'source-atop';
+        ctx.fillStyle = 'rgba(255, 92, 110, 0.38)';
+        ctx.fillRect(0, 0, w, h);
+        ctx.globalCompositeOperation = 'source-over';
+      }),
+      recoil: mk((ctx) => {
+        ellipsePx(ctx, w * 0.58, h * 0.36, 28, 24, 'rgba(220, 35, 68, 0.28)');
+        if (img) ctx.drawImage(img, 0, 8);
+      }),
+    };
+  }
+
   // Flintlock & Crossbow
   const isCrossbow = kind === 'crossbow';
   return {
@@ -577,6 +668,13 @@ export async function loadSprites() {
     werewolf: 'assets/sprites/enemy_werewolf.png',
     boss_grandma: 'assets/sprites/enemy_boss_grandma.png',
     boss_true: 'assets/sprites/enemy_boss_true.png',
+    witch: 'assets/sprites/enemy_witch.png',
+    golem: 'assets/sprites/enemy_golem.png',
+    wraith: 'assets/sprites/enemy_wraith.png',
+    stalker: 'assets/sprites/enemy_stalker.png',
+    knight: 'assets/sprites/enemy_knight.png',
+    boss_witch1: 'assets/sprites/enemy_boss_witch1.png',
+    boss_witch2: 'assets/sprites/enemy_boss_witch2.png',
     grandma_npc: 'assets/sprites/npc_grandma.png',
     pine_tree: 'assets/sprites/prop_pine_tree.png',
     pumpkin: 'assets/sprites/prop_pumpkin.png',
@@ -595,12 +693,18 @@ export async function loadSprites() {
     pickup_wpn_shotgun: 'assets/sprites/pickup_wpn_shotgun.png',
     pickup_wpn_crossbow: 'assets/sprites/pickup_wpn_crossbow.png',
     pickup_wpn_lantern: 'assets/sprites/pickup_wpn_lantern.png',
+    pickup_wpn_crankgun: 'assets/sprites/pickup_wpn_crankgun.png',
+    pickup_wpn_mortar: 'assets/sprites/pickup_wpn_mortar.png',
+    pickup_wpn_grimoire: 'assets/sprites/pickup_wpn_grimoire.png',
     portrait: 'assets/sprites/red_portrait.png',
     hatchet: 'assets/sprites/wpn_hatchet.png',
     flintlock: 'assets/sprites/wpn_flintlock.png',
     shotgun: 'assets/sprites/wpn_shotgun.png',
     crossbow: 'assets/sprites/wpn_crossbow.png',
     lantern: 'assets/sprites/wpn_lantern.png',
+    crankgun: 'assets/sprites/wpn_crankgun.png',
+    mortar: 'assets/sprites/wpn_mortar.png',
+    grimoire: 'assets/sprites/wpn_grimoire.png',
   };
 
   const entries = await Promise.all(
@@ -623,6 +727,13 @@ export async function loadSprites() {
     werewolf: buildEnemyAnimSet(imgs.werewolf, 120, { flipStride: true, slashArc: true, attackColor: '#ff2b45' }),
     boss_grandma: buildEnemyAnimSet(imgs.boss_grandma, 136, { flipStride: true, slashArc: true, attackColor: '#ff3b4f' }),
     boss_true: buildEnemyAnimSet(imgs.boss_true || imgs.werewolf, 136, { flipStride: true, bossAura: true, flashX: 0.5, flashY: 0.45, attackColor: '#ff2b45' }),
+    witch: buildEnemyAnimSet(imgs.witch, 112, { flashX: 0.25, flashY: 0.24, attackColor: '#52f078' }),
+    golem: buildEnemyAnimSet(imgs.golem, 128, { flipStride: true, slashArc: true, attackColor: '#ff8a24' }),
+    wraith: buildEnemyAnimSet(imgs.wraith, 112, { flashX: 0.5, flashY: 0.4, attackColor: '#7ae8ff' }),
+    stalker: buildEnemyAnimSet(imgs.stalker, 104, { flipStride: true, slashArc: true, attackColor: '#ff384b' }),
+    knight: buildEnemyAnimSet(imgs.knight, 120, { slashArc: true, flashX: 0.22, flashY: 0.34, attackColor: '#ff8c28' }),
+    boss_witch1: buildEnemyAnimSet(imgs.boss_witch1, 136, { flashX: 0.24, flashY: 0.22, attackColor: '#54f078' }),
+    boss_witch2: buildEnemyAnimSet(imgs.boss_witch2 || imgs.boss_witch1, 136, { bossAura: true, flashX: 0.5, flashY: 0.46, attackColor: '#54f078' }),
   };
 
   const pickups = {
@@ -638,6 +749,9 @@ export async function loadSprites() {
     weapon_shotgun: fromImgOrFallback(imgs.pickup_wpn_shotgun, 96, (c) => drawWeaponPickup(c, 'shotgun')),
     weapon_crossbow: fromImgOrFallback(imgs.pickup_wpn_crossbow, 96, (c) => drawWeaponPickup(c, 'crossbow')),
     weapon_lantern: fromImgOrFallback(imgs.pickup_wpn_lantern, 84, (c) => drawWeaponPickup(c, 'lantern')),
+    weapon_crankgun: fromImgOrFallback(imgs.pickup_wpn_crankgun, 96, (c) => drawWeaponPickup(c, 'shotgun')),
+    weapon_mortar: fromImgOrFallback(imgs.pickup_wpn_mortar, 96, (c) => drawWeaponPickup(c, 'lantern')),
+    weapon_grimoire: fromImgOrFallback(imgs.pickup_wpn_grimoire, 84, (c) => drawWeaponPickup(c, 'lantern')),
   };
 
   const pineSurface = fromImgOrFallback(imgs.pine_tree, 120, drawMushroom);
@@ -684,6 +798,16 @@ export async function loadSprites() {
     bolt0: makePropSurface(96, (c) => drawProjectile(c, 'bolt', 0), false),
     sunfire0: makePropSurface(96, (c) => drawProjectile(c, 'sunfire', 0), false),
     sunfire1: makePropSurface(96, (c) => drawProjectile(c, 'sunfire', 1), false),
+    mortar_bomb0: makePropSurface(96, (c) => drawProjectile(c, 'mortar_bomb', 0), false),
+    mortar_bomb1: makePropSurface(96, (c) => drawProjectile(c, 'mortar_bomb', 1), false),
+    moon_orb0: makePropSurface(96, (c) => drawProjectile(c, 'moon_orb', 0), false),
+    moon_orb1: makePropSurface(96, (c) => drawProjectile(c, 'moon_orb', 1), false),
+    hex0: makePropSurface(96, (c) => drawProjectile(c, 'hex', 0), false),
+    hex1: makePropSurface(96, (c) => drawProjectile(c, 'hex', 1), false),
+    frost0: makePropSurface(96, (c) => drawProjectile(c, 'frost', 0), false),
+    frost1: makePropSurface(96, (c) => drawProjectile(c, 'frost', 1), false),
+    cinder0: makePropSurface(96, (c) => drawProjectile(c, 'cinder', 0), false),
+    cinder1: makePropSurface(96, (c) => drawProjectile(c, 'cinder', 1), false),
     explosion0: makePropSurface(96, (c) => drawProjectile(c, 'explosion', 0), false),
     explosion1: makePropSurface(96, (c) => drawProjectile(c, 'explosion', 1), false),
     explosion2: makePropSurface(96, (c) => drawProjectile(c, 'explosion', 2), false),
@@ -695,6 +819,9 @@ export async function loadSprites() {
     shotgun: buildWeaponFrames('shotgun', imgs.shotgun),
     crossbow: buildWeaponFrames('crossbow', imgs.crossbow),
     lantern: buildWeaponFrames('lantern', imgs.lantern),
+    crankgun: buildWeaponFrames('crankgun', imgs.crankgun),
+    mortar: buildWeaponFrames('mortar', imgs.mortar),
+    grimoire: buildWeaponFrames('grimoire', imgs.grimoire),
   };
 
   const portraits = buildPortraitSet(imgs.portrait);

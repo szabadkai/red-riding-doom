@@ -1,19 +1,20 @@
-import { loadTextures } from './assets/textures.js?v=9ch';
-import { loadSprites } from './assets/sprites.js?v=b2';
+import { loadTextures } from './assets/textures.js?v=ep2';
+import { loadSprites } from './assets/sprites.js?v=ep2';
 import { packABGR } from './assets/pixelArt.js';
-import { Raycaster, isDoorTile, isSeeThroughWall } from './engine/raycaster.js';
-import { SoundEngine } from './engine/audio.js';
-import { VoiceEngine } from './engine/voices.js?v=9ch';
-import { parseLevel, LEVEL_COUNT, CAMPAIGN_COUNT, getFloorHeight, getCeilHeight } from './game/levels.js?v=9ch';
-import { WEAPON_LIST, fireCurrentWeapon, triggerQuickMelee, renderWeaponViewmodel, getCrosshairTargetKind } from './game/weapons.js?v=9ch';
+import { Raycaster, isDoorTile, isSeeThroughWall, SWITCH_OFF_TILE, SWITCH_ON_TILE, SWITCH_DOOR_TILE } from './engine/raycaster.js?v=ep2';
+import { SoundEngine } from './engine/audio.js?v=ep2';
+import { VoiceEngine } from './engine/voices.js?v=ep2';
+import { parseLevel, EPISODES, LEVEL_COUNT, CAMPAIGN_COUNT, ARENA_INDEX, getFloorHeight, getCeilHeight } from './game/levels.js?v=ep2';
+import { WEAPON_LIST, fireCurrentWeapon, triggerQuickMelee, renderWeaponViewmodel, getCrosshairTargetKind } from './game/weapons.js?v=ep2';
 import {
   createEnemyInstance,
   updateEnemies,
   getEnemySprite,
   updateProjectiles,
+  hasLineOfSight,
   isPointWalkable,
-} from './game/enemies.js';
-import { renderHudAndOverlays } from './game/hud.js?v=9ch';
+} from './game/enemies.js?v=ep2';
+import { renderHudAndOverlays } from './game/hud.js?v=ep2';
 
 const DIFFICULTIES = {
   easy: { name: 'Storybook', enemyHp: 0.75, enemyDamage: 0.65, enemySpeed: 0.88, ammoMult: 1.5 },
@@ -21,7 +22,7 @@ const DIFFICULTIES = {
   hard: { name: 'Blood Moon', enemyHp: 1.3, enemyDamage: 1.35, enemySpeed: 1.18, ammoMult: 0.9 },
 };
 
-const MAX_AMMO = { shells: 60, bolts: 90, embers: 24 };
+const MAX_AMMO = { shells: 80, bolts: 150, embers: 40 };
 
 class RedRidingDoom {
   constructor(textures, sprites) {
@@ -38,7 +39,11 @@ class RedRidingDoom {
 
     this.mode = 'title';
     this.difficulty = 'normal';
+    this.selectedEpisode = 1;
     this.startStage = 0;
+    this.hazardTimer = 0;
+    this.teleCooldown = 0;
+    this.teleFlash = 0;
     this.mouseSens = 1.0;
     this.levelIndex = 0;
     this.time = 0;
@@ -62,6 +67,9 @@ class RedRidingDoom {
     this.painFlash = 0;
     this.pickupFlash = 0;
     this.dashFlash = 0;
+    this.teleFlash = 0;
+    this.hazardTimer = 0;
+    this.teleCooldown = 0;
     this.hitmarkerTimer = 0;
     this.headshotHitmarker = 0;
     this.crosshairBloom = 0;
@@ -197,12 +205,25 @@ class RedRidingDoom {
 
     if (resetCarry) {
       this.player = this._createFreshPlayer();
-      // Fair chapter-start loadouts when launching directly into later chapters or Horde Arena!
+      // Fair chapter-start loadouts when launching directly into later chapters, Episode 2, or Horde Arena!
       if (this.level.isArena) {
         this.player.weapons.add('shotgun');
         this.player.weapon = 'shotgun';
-        this.player.ammo.shells = 28;
+        this.player.ammo.shells = 30;
         this.player.armor = 25;
+      } else if (this.level.episode === 2) {
+        const m = index - 9; // 0..8 within EP2
+        this.player.weapons.add('shotgun');
+        this.player.weapons.add('crossbow');
+        this.player.weapon = 'shotgun';
+        this.player.ammo.shells = 28 + m * 2;
+        this.player.ammo.bolts = 40 + m * 6;
+        this.player.ammo.embers = m >= 2 ? 6 + m * 2 : 0;
+        this.player.armor = Math.min(60, 25 + m * 5);
+        if (m >= 1) { this.player.weapons.add('crankgun'); this.player.weapon = 'crankgun'; }
+        if (m >= 2) { this.player.weapons.add('lantern'); }
+        if (m >= 3) { this.player.weapons.add('mortar'); }
+        if (m >= 7) { this.player.weapons.add('grimoire'); }
       } else if (index === 1 || index === 2 || index === 3) {
         this.player.weapons.add('shotgun');
         this.player.weapon = 'shotgun';
@@ -288,6 +309,9 @@ class RedRidingDoom {
     this.painFlash = 0;
     this.pickupFlash = 0;
     this.dashFlash = 0;
+    this.teleFlash = 0;
+    this.hazardTimer = 0;
+    this.teleCooldown = 0;
     this.crosshairBloom = 0;
     this.headshotHitmarker = 0;
     this.killStreak = 0;
@@ -321,7 +345,9 @@ class RedRidingDoom {
 
     // Seed atmospheric 3D glowing forest fireflies / floating embers!
     this.ambientMotes = [];
-    const moteColor = (index === 4 || index === 5 || index === 8) ? packABGR(255, 165, 65) : packABGR(255, 224, 128);
+    const moteColor = this.level.episode === 2
+      ? (index >= 15 ? packABGR(255, 130, 48) : packABGR(115, 245, 132))
+      : (index === 4 || index === 5 || index === 8) ? packABGR(255, 165, 65) : packABGR(255, 224, 128);
     for (let i = 0; i < 42; i++) {
       const rx = 1 + Math.random() * (this.level.w - 2);
       const ry = 1 + Math.random() * (this.level.h - 2);
@@ -362,6 +388,24 @@ class RedRidingDoom {
       this.addMessage('Storm clouds gather over the Estate. Breach the maze, conservatory & guardhouse.', 4.5, '#ece0cf');
     } else if (index === 8) {
       this.addMessage('Grandma\'s Manor is eerily silent... claim the Brass & Ruby Keys for the Parlor.', 4.5, '#ff8a96');
+    } else if (index === 9) {
+      this.addMessage('EP2: Watch the bubbling acid! Flip or shoot the lever switch to lower the gate.', 4.8, '#72f298');
+    } else if (index === 10) {
+      this.addMessage('Gingerbread Golems prowl the village. Use the bakery rune pad to warp across.', 4.6, '#ece0cf');
+    } else if (index === 11) {
+      this.addMessage('Cursed teleport pads link the Mirror Hall. Flip switches to claim the Mortar!', 4.6, '#d8b4ff');
+    } else if (index === 12) {
+      this.addMessage('Time your sprint past the iron crushers—or lure Golems & Knights underneath!', 4.6, '#ffae66');
+    } else if (index === 13) {
+      this.addMessage('Stick to the boardwalks over the Toadstool Fen. Jump or dash across acid gaps.', 4.6, '#72f298');
+    } else if (index === 14) {
+      this.addMessage('Crushers and a switch vault guard the Bone Pantry. Hunt secrets for the Grimoire.', 4.6, '#ece0cf');
+    } else if (index === 15) {
+      this.addMessage('Molten trenches flank the Sugar-Glass Cathedral. Claim the Grimoire on the altar!', 4.6, '#ff8a96');
+    } else if (index === 16) {
+      this.addMessage('The Oven Gauntlet burns hot. Flip the furnace switch and fight through the magma.', 4.6, '#ff8a66');
+    } else if (index === 17) {
+      this.addMessage('Baba Yaga\'s Oven roars ahead. Use the corner teleport pads to outmaneuver the Witch!', 4.8, '#72f298');
     }
   }
 
@@ -372,6 +416,21 @@ class RedRidingDoom {
         diffBtns.forEach((b) => b.classList.remove('selected'));
         btn.classList.add('selected');
         this.difficulty = btn.dataset.diff;
+      });
+    });
+
+    const epBtns = document.querySelectorAll('.ep-btn');
+    epBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const epId = Number(btn.dataset.ep) || 1;
+        const ep = EPISODES.find((e) => e.id === epId);
+        if (!ep || !ep.unlocked) return;
+        epBtns.forEach((b) => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        this.selectedEpisode = epId;
+        this.startStage = ep.startIndex;
+        this._renderStageBadges();
+        this._loadLevel(this.startStage, true);
       });
     });
 
@@ -502,6 +561,9 @@ class RedRidingDoom {
         if (code === 'Digit3') this._switchWeapon('shotgun');
         if (code === 'Digit4') this._switchWeapon('crossbow');
         if (code === 'Digit5') this._switchWeapon('lantern');
+        if (code === 'Digit6') this._switchWeapon('crankgun');
+        if (code === 'Digit7') this._switchWeapon('mortar');
+        if (code === 'Digit8') this._switchWeapon('grimoire');
         if (code === 'Space') {
           if (this.player.onGround) {
             this.player.vz = 4.65;
@@ -708,28 +770,46 @@ class RedRidingDoom {
 
   _renderStageBadges() {
     const ranks = this._loadBestRanks();
-    const ids = ['E1M1', 'E1M2', 'E1M3', 'E1M4', 'E1M5', 'E1M6', 'E1M7', 'E1M8', 'E1M9', 'ARENA'];
-    const labels = [
-      'E1M1 WOODS',
-      'E1M2 MILL',
-      'E1M3 CHAPEL',
-      'E1M4 RUINS',
-      'E1M5 CRYPTS',
-      'E1M6 ASYLUM',
-      'E1M7 CITADEL',
-      'E1M8 ESTATE',
-      'E1M9 MANOR',
-      'HORDE ARENA',
-    ];
-    document.querySelectorAll('.stage-btn').forEach((btn) => {
-      const idx = Number(btn.dataset.stage) || 0;
-      const id = ids[idx];
-      const rec = ranks[id];
-      if (!id) return;
-      if (id === 'ARENA') {
-        btn.textContent = rec && rec.wave ? `${labels[idx]} [W${rec.wave}]` : labels[idx];
+    const epStages = this.selectedEpisode === 2
+      ? [
+        { idx: 9, id: 'E2M1', label: 'E2M1 BOG' },
+        { idx: 10, id: 'E2M2', label: 'E2M2 VILLAGE' },
+        { idx: 11, id: 'E2M3', label: 'E2M3 MIRRORS' },
+        { idx: 12, id: 'E2M4', label: 'E2M4 CRUSHER' },
+        { idx: 13, id: 'E2M5', label: 'E2M5 FEN' },
+        { idx: 14, id: 'E2M6', label: 'E2M6 PANTRY' },
+        { idx: 15, id: 'E2M7', label: 'E2M7 BASILICA' },
+        { idx: 16, id: 'E2M8', label: 'E2M8 GAUNTLET' },
+        { idx: 17, id: 'E2M9', label: 'E2M9 OVEN' },
+        { idx: ARENA_INDEX, id: 'ARENA', label: 'HORDE ARENA' },
+      ]
+      : [
+        { idx: 0, id: 'E1M1', label: 'E1M1 WOODS' },
+        { idx: 1, id: 'E1M2', label: 'E1M2 MILL' },
+        { idx: 2, id: 'E1M3', label: 'E1M3 CHAPEL' },
+        { idx: 3, id: 'E1M4', label: 'E1M4 RUINS' },
+        { idx: 4, id: 'E1M5', label: 'E1M5 CRYPTS' },
+        { idx: 5, id: 'E1M6', label: 'E1M6 ASYLUM' },
+        { idx: 6, id: 'E1M7', label: 'E1M7 CITADEL' },
+        { idx: 7, id: 'E1M8', label: 'E1M8 ESTATE' },
+        { idx: 8, id: 'E1M9', label: 'E1M9 MANOR' },
+        { idx: ARENA_INDEX, id: 'ARENA', label: 'HORDE ARENA' },
+      ];
+    const startBtn = document.getElementById('btn-start');
+    if (startBtn) {
+      startBtn.textContent = this.selectedEpisode === 2 ? 'ENTER THE WITCH\'S MIRE' : 'ENTER THE WOODS';
+    }
+    const btns = document.querySelectorAll('.stage-btn');
+    btns.forEach((btn, slotIdx) => {
+      const info = epStages[slotIdx];
+      if (!info) return;
+      btn.dataset.stage = String(info.idx);
+      btn.classList.toggle('selected', this.startStage === info.idx);
+      const rec = ranks[info.id];
+      if (info.id === 'ARENA') {
+        btn.textContent = rec && rec.wave ? `${info.label} [W${rec.wave}]` : info.label;
       } else {
-        btn.textContent = rec && rec.rank ? `${labels[idx]} [${rec.rank}]` : labels[idx];
+        btn.textContent = rec && rec.rank ? `${info.label} [${rec.rank}]` : info.label;
       }
     });
   }
@@ -996,7 +1076,7 @@ class RedRidingDoom {
 
   autoSwitchWeapon() {
     this.voices.say('empty_ammo', { chance: 0.4 });
-    const order = ['shotgun', 'crossbow', 'lantern', 'flintlock', 'hatchet'];
+    const order = ['grimoire', 'mortar', 'crankgun', 'shotgun', 'crossbow', 'lantern', 'flintlock', 'hatchet'];
     for (const id of order) {
       if (!this.player.weapons.has(id)) continue;
       const def = WEAPON_LIST.find((w) => w.id === id);
@@ -1056,8 +1136,14 @@ class RedRidingDoom {
       }
     }
     if (this.level.bossRequired) {
+      if (this.level.episode === 2) {
+        return this.bossDefeated ? 'Enter the Episode 3 Portal!' : 'Incinerate the Candy Witch in Baba Yaga\'s Oven!';
+      }
       if (!this.bossDefeated) return 'Confront & slay the Big Bad Wolf in the Parlor!';
       return 'Open the Sanctuary & rescue Grandma!';
+    }
+    if (this.level.switches && this.level.switches.length > 0 && !this.level.switches.some((s) => s.activated)) {
+      return 'Flip or shoot a Lever Switch to unlock the Iron Gate';
     }
     return 'Unlock the final gate & reach the Exit Portal';
   }
@@ -1091,6 +1177,13 @@ class RedRidingDoom {
     const isInfight = !!opts.infighter;
     // Counter-Shot Critical Bonus when blasting a pouncing/mid-air enemy, OR 3D Headshot!
     let finalDmg = amount;
+    // Shielded Cinder Knight blocks 55% of light frontal hitscan unless staggered or hit with armor-piercing/explosives!
+    if (!isInfight && e.shielded && !opts.armorPierce && e.state !== 'hurt' && e.state !== 'attack') {
+      finalDmg = Math.max(4, Math.round(finalDmg * 0.45));
+      this.spawnParticles(e.x, e.y, (e.z || 0) + e.scale * 0.55, 5, packABGR(220, 235, 255));
+    } else if (!isInfight && e.armored && !opts.armorPierce) {
+      finalDmg = Math.max(5, Math.round(finalDmg * 0.72));
+    }
     if (!isInfight && e.state === 'pounce') {
       finalDmg = Math.round(amount * 1.5);
       e.state = 'hurt';
@@ -1220,7 +1313,11 @@ class RedRidingDoom {
       if (e.isBoss) {
         this.bossDefeated = true;
         this.voices.say('boss_kill', { force: true });
-        this.addMessage('THE BIG BAD WOLF IS SLAIN! OPEN THE SANCTUARY DOOR TO RESCUE GRANDMA!', 6.0, '#ffe078');
+        if (e.mode === 'boss_witch') {
+          this.addMessage('THE CANDY WITCH IS INCINERATED! OPEN THE SANCTUM DOOR TO FINISH EPISODE 2!', 6.0, '#72f298');
+        } else {
+          this.addMessage('THE BIG BAD WOLF IS SLAIN! OPEN THE SANCTUARY DOOR TO RESCUE GRANDMA!', 6.0, '#ffe078');
+        }
         const sanctumDoor = this.level.bossDoor ? this.level.doors.get(this.level.bossDoor) : null;
         if (sanctumDoor) this._openDoorPair(sanctumDoor, false);
       }
@@ -1263,7 +1360,7 @@ class RedRidingDoom {
       const d = Math.hypot(e.x - x, e.y - y, ((e.z ?? 0) - ez) * 0.7);
       if (d < radius) {
         const dmg = Math.round(damage * (1 - d / (radius * 1.25)));
-        this.damageEnemy(e, dmg, e.x - x, e.y - y);
+        this.damageEnemy(e, dmg, e.x - x, e.y - y, { armorPierce: true });
       }
     }
 
@@ -1286,6 +1383,54 @@ class RedRidingDoom {
     }
   }
 
+  /**
+   * Blood Moon Grimoire (BFG) Chain-Lightning Storm — zaps every monster with LOS within 7.8m!
+   */
+  triggerBfgChain(x, y, z = 0.5) {
+    this.addShake(11.0);
+    this.pickupFlash = Math.max(this.pickupFlash, 0.75);
+    this.showCallout('BLOOD MOON WRATH!', '#ff4764', 1.35);
+    let hits = 0;
+    for (const e of this.enemies) {
+      if (!e.alive) continue;
+      const d = Math.hypot(e.x - x, e.y - y);
+      if (d < 7.8 && hasLineOfSight(this.level, x, y, e.x, e.y)) {
+        this.damageEnemy(e, 105, e.x - x, e.y - y, { armorPierce: true });
+        this.spawnParticles(e.x, e.y, (e.z || 0) + e.scale * 0.55, 14, packABGR(255, 62, 88));
+        this.tracers.push({
+          x0: x, y0: y, z0: z + 0.2,
+          x1: e.x, y1: e.y, z1: (e.z || 0) + e.scale * 0.55,
+          life: 0.26, steps: 14, abgr: packABGR(255, 72, 108),
+        });
+        hits++;
+      }
+    }
+    if (hits > 0) this.audio.playOverdrive();
+  }
+
+  /**
+   * Flip an interactive wall Lever Switch (via E interact OR shooting from afar!)
+   */
+  activateSwitch(mx, my) {
+    if (this.level.grid[my]?.[mx] !== SWITCH_OFF_TILE) return;
+    this.level.grid[my][mx] = SWITCH_ON_TILE;
+    for (const sw of (this.level.switches || [])) {
+      if (sw.x === mx && sw.y === my) sw.activated = true;
+    }
+    this.audio.playSwitch();
+    this.pickupFlash = Math.max(this.pickupFlash, 0.45);
+    this.addShake(3.0);
+    this.showCallout('SWITCH ACTIVATED!', '#62f298', 1.25);
+    let openedAny = false;
+    for (const door of this.level.doors.values()) {
+      if (door.lock === 'switch') {
+        this._openDoorPair(door, false);
+        openedAny = true;
+      }
+    }
+    this.addMessage(openedAny ? 'LEVER FLIPPED — IRON BARRICADE GATE UNLOCKED!' : 'LEVER FLIPPED!', 3.2, '#72f298');
+  }
+
   _getDarkObituary(sourceName) {
     const table = {
       'Bramble Wolf': 'Red became an organic, locally-sourced picnic lunch for a Bramble Wolf. Grandma never got her muffins.',
@@ -1293,6 +1438,15 @@ class RedRidingDoom {
       'Briar Imp': 'Red was charbroiled to a crispy medium-rare by a Briar Imp. Smells like burnt velvet and regret.',
       'Briar Reaper': 'A Briar Reaper harvested Red\'s soul and didn\'t even leave a gratuity.',
       'Werewolf Brute': 'A Werewolf Brute turned Red into a cautionary bedtime story for deeply traumatized village children.',
+      'Briar Witch': 'A Briar Witch hexed Red into organic compost for her backyard nightshade garden.',
+      'Gingerbread Golem': 'Red was flattened by an angry baked good. Death by high-fructose blunt trauma.',
+      'Frost Wraith': 'A Frost Wraith turned Red into a seasonal crimson popsicle.',
+      'Shadow Stalker': 'A Shadow Stalker skittered over Red with six legs and zero table manners.',
+      'Cinder Knight': 'A Cinder Knight char-grilled Red to an iron-plated crisp.',
+      'THE CANDY WITCH': 'Baba Yaga preheated the oven to 450 degrees and forgot to check Red\'s shotgun first.',
+      'Cauldron Acid': 'Red discovered the Witch\'s Mire swamp water fails every single EPA safety check.',
+      'Molten Lava': 'Red learned that crimson velvet is emphatically not fire-retardant.',
+      'Iron Crusher': 'Red lost an argument with a three-ton spiked iron ceiling.',
       'THE BIG BAD WOLF': 'The Big Bad Wolf ate Red, ate Grandma, and still left a two-star Yelp review complaining the cloak was chewy.',
       'Blast Fire': 'Red discovered that hugging an exploding pitch barrel voids the crimson cloak\'s lifetime warranty.',
     };
@@ -1365,7 +1519,12 @@ class RedRidingDoom {
         if (!door) continue;
         if (this.level.bossRequired && this.level.bossDoor && `${tx},${ty}` === this.level.bossDoor && !this.bossDefeated) {
           this.audio.playLocked();
-          this.addMessage('DEFEAT THE BIG BAD WOLF FIRST!', 2.4, '#ff5b6a');
+          this.addMessage(this.level.episode === 2 ? 'DEFEAT THE CANDY WITCH FIRST!' : 'DEFEAT THE BIG BAD WOLF FIRST!', 2.4, '#ff5b6a');
+          return;
+        }
+        if (door.lock === 'switch') {
+          this.audio.playLocked();
+          this.addMessage('SEALED BY MECHANISM — FIND & FLIP OR SHOOT THE LEVER SWITCH!', 2.8, '#72f298');
           return;
         }
         if (door.lock && !player.keys.has(door.lock)) {
@@ -1388,6 +1547,11 @@ class RedRidingDoom {
             this.audio.playDoor(false);
           }
         }
+        return;
+      }
+
+      if (cell === SWITCH_OFF_TILE) {
+        this.activateSwitch(tx, ty);
         return;
       }
 
@@ -1414,7 +1578,7 @@ class RedRidingDoom {
       if (cell === 14) {
         if (this.level.bossRequired && !this.bossDefeated) {
           this.audio.playLocked();
-          this.addMessage('THE BIG BAD WOLF STILL LIVES!', 2.4, '#ff5b6a');
+          this.addMessage(this.level.episode === 2 ? 'THE CANDY WITCH STILL LIVES!' : 'THE BIG BAD WOLF STILL LIVES!', 2.4, '#ff5b6a');
           return;
         }
         this._completeLevel();
@@ -1451,6 +1615,10 @@ class RedRidingDoom {
 
     document.getElementById('inter-title').textContent = `${this.level.id} COMPLETE`;
     document.getElementById('inter-story').textContent = this.level.story;
+    const nextBtn = document.getElementById('btn-next-level');
+    if (nextBtn) {
+      nextBtn.textContent = this.level.id === 'E1M9' ? 'ONWARD TO EPISODE 2: THE WITCH\'S MIRE' : 'ONWARD TO NEXT STAGE';
+    }
     document.getElementById('stat-kills').textContent = `${killPct}% (${this.kills}/${totalEnemies})`;
     document.getElementById('stat-items').textContent = `${itemPct}%`;
     document.getElementById('stat-secrets').textContent = `${secPct}% (${this.secretsFound}/${this.level.totalSecrets})`;
@@ -1587,6 +1755,123 @@ class RedRidingDoom {
   }
 
   /**
+   * Real-time 1993 DOOM Spiked Iron Crusher Ceilings!
+   * Animates ceilHGrid dynamically & crushes monsters or careless players underneath!
+   */
+  _updateCrushers(dt) {
+    const crushers = this.level.crushers;
+    if (!crushers || crushers.length === 0) return;
+    const p = this.player;
+    const pmx = Math.floor(p.x);
+    const pmy = Math.floor(p.y);
+
+    for (const cr of crushers) {
+      const cx = (cr.x0 + cr.x1 + 1) * 0.5;
+      const cy = (cr.y0 + cr.y1 + 1) * 0.5;
+      if (cr.waitTimer > 0) {
+        cr.waitTimer -= dt;
+      } else if (cr.state === 'lowering') {
+        cr.curH -= cr.speed * dt;
+        if (cr.curH <= cr.lowH) {
+          cr.curH = cr.lowH;
+          cr.state = 'rising';
+          cr.waitTimer = cr.dwell * 0.55;
+          this.audio.withSpatial(cx, cy, p, () => this.audio.playCrusherThud());
+          if (Math.hypot(cx - p.x, cy - p.y) < 7.0) this.addShake(3.2);
+        }
+      } else {
+        cr.curH += cr.speed * 0.72 * dt;
+        if (cr.curH >= cr.highH) {
+          cr.curH = cr.highH;
+          cr.state = 'lowering';
+          cr.waitTimer = cr.dwell;
+        }
+      }
+
+      for (let y = cr.y0; y <= cr.y1; y++) {
+        for (let x = cr.x0; x <= cr.x1; x++) {
+          this.level.ceilHGrid[y][x] = cr.curH;
+        }
+      }
+
+      // Crush enemies caught underneath!
+      for (const e of this.enemies) {
+        if (!e.alive || e.isBoss) continue;
+        const ex = Math.floor(e.x), ey = Math.floor(e.y);
+        if (ex >= cr.x0 && ex <= cr.x1 && ey >= cr.y0 && ey <= cr.y1) {
+          if (cr.curH <= (e.z || 0) + 0.65) {
+            this.damageEnemy(e, 999, 0, 0, { armorPierce: true });
+            this.showCallout('CRUSHED!', '#ff6e42', 1.0);
+          }
+        }
+      }
+
+      // Crush player if standing beneath a descending iron crusher!
+      if (pmx >= cr.x0 && pmx <= cr.x1 && pmy >= cr.y0 && pmy <= cr.y1) {
+        const headroom = 0.68 - (p.crouch || 0) * 0.22;
+        if (cr.curH <= (p.z || 0) + headroom) {
+          if (this.hazardTimer <= 0) {
+            this.damagePlayer(22, cx, cy, 'Iron Crusher');
+            this.hazardTimer = 0.45;
+          }
+          cr.state = 'rising';
+        }
+      }
+    }
+  }
+
+  /**
+   * Glowing Teleport Rune Pads (with classic DOOM Telefrag!) & Acid/Lava Hazard Floors!
+   */
+  _updateTeleportersAndHazards(dt) {
+    const p = this.player;
+    const pmx = Math.floor(p.x);
+    const pmy = Math.floor(p.y);
+    if (this.teleCooldown > 0) this.teleCooldown = Math.max(0, this.teleCooldown - dt);
+    if (this.hazardTimer > 0) this.hazardTimer = Math.max(0, this.hazardTimer - dt);
+
+    // 1. Teleport Rune Pads!
+    if (this.teleCooldown <= 0 && this.level.teleporters && this.level.teleporters.length > 0) {
+      for (const tp of this.level.teleporters) {
+        if (pmx === tp.x && pmy === tp.y && p.onGround) {
+          this.spawnParticles(p.x, p.y, (p.z || 0) + 0.5, 16, packABGR(195, 72, 245));
+          p.x = tp.destX;
+          p.y = tp.destY;
+          p.z = getFloorHeight(this.level, p.x, p.y);
+          p.vz = 0;
+          if (tp.destAngle !== undefined) p.angle = tp.destAngle;
+          this.teleCooldown = 1.35;
+          this.teleFlash = 0.85;
+          this.addShake(4.0);
+          this.audio.playTeleport();
+          this.spawnParticles(p.x, p.y, p.z + 0.5, 18, packABGR(82, 245, 165));
+          this._markExplored();
+          // Classic DOOM Telefrag!
+          for (const e of this.enemies) {
+            if (!e.alive || e.isBoss) continue;
+            if (Math.hypot(e.x - p.x, e.y - p.y) < 0.92) {
+              this.damageEnemy(e, 999, 0, 0, { armorPierce: true });
+              this.showCallout('TELEFRAGGED!', '#d882ff', 1.35);
+            }
+          }
+          break;
+        }
+      }
+    }
+
+    // 2. Acid Bog (floor === 4) & Molten Lava (floor === 5) Hazard Floors!
+    if (p.onGround && pmy >= 0 && pmx >= 0 && pmy < this.level.h && pmx < this.level.w) {
+      const fc = this.level.floorGrid[pmy][pmx];
+      if ((fc === 4 || fc === 5) && this.hazardTimer <= 0) {
+        const isLava = fc === 5;
+        this.damagePlayer(isLava ? 12 : 7, p.x, p.y, isLava ? 'Molten Lava' : 'Cauldron Acid');
+        this.audio.playHazardBurn();
+        this.hazardTimer = isLava ? 0.72 : 0.85;
+      }
+    }
+  }
+
+  /**
    * Endless Blood Moon Horde Arena Wave Director!
    */
   _updateArena(dt) {
@@ -1646,18 +1931,27 @@ class RedRidingDoom {
     } else if (wave === 3 && !this.player.weapons.has('lantern')) {
       this.pickups.push({ id: Date.now() + 2, type: 'weapon_lantern', x: 9.5, y: 9.5, collected: false });
       this.addMessage('SUNFIRE LANTERN SPAWNED ON THE CENTRAL ALTAR!', 3.2, '#ffe078');
+    } else if (wave === 4 && !this.player.weapons.has('crankgun')) {
+      this.pickups.push({ id: Date.now() + 3, type: 'weapon_crankgun', x: 9.5, y: 9.5, collected: false });
+      this.addMessage('SILVER CRANK-GUN SPAWNED ON THE CENTRAL ALTAR!', 3.2, '#ffe078');
+    } else if (wave === 5 && !this.player.weapons.has('mortar')) {
+      this.pickups.push({ id: Date.now() + 4, type: 'weapon_mortar', x: 9.5, y: 9.5, collected: false });
+      this.addMessage('BRIMSTONE MORTAR SPAWNED ON THE CENTRAL ALTAR!', 3.2, '#ffe078');
+    } else if (wave === 6 && !this.player.weapons.has('grimoire')) {
+      this.pickups.push({ id: Date.now() + 5, type: 'weapon_grimoire', x: 9.5, y: 9.5, collected: false });
+      this.addMessage('BLOOD MOON GRIMOIRE SPAWNED ON THE CENTRAL ALTAR!', 3.4, '#ff6a80');
     }
 
     const roster = [];
-    const total = Math.min(14, 4 + wave * 2);
+    const total = Math.min(16, 4 + wave * 2);
     for (let i = 0; i < total; i++) {
       const r = Math.random();
-      if (wave === 1) roster.push(r < 0.65 ? 'wolf' : 'huntsman');
-      else if (wave === 2) roster.push(r < 0.4 ? 'wolf' : r < 0.75 ? 'huntsman' : 'imp');
-      else if (wave === 3) roster.push(r < 0.28 ? 'wolf' : r < 0.55 ? 'huntsman' : r < 0.8 ? 'imp' : 'reaper');
-      else roster.push(r < 0.2 ? 'wolf' : r < 0.42 ? 'huntsman' : r < 0.62 ? 'imp' : r < 0.82 ? 'reaper' : 'werewolf');
+      if (wave === 1) roster.push(r < 0.55 ? 'wolf' : r < 0.85 ? 'huntsman' : 'stalker');
+      else if (wave === 2) roster.push(r < 0.3 ? 'wolf' : r < 0.55 ? 'huntsman' : r < 0.8 ? 'imp' : 'stalker');
+      else if (wave === 3) roster.push(r < 0.22 ? 'stalker' : r < 0.44 ? 'huntsman' : r < 0.65 ? 'witch' : r < 0.85 ? 'reaper' : 'wraith');
+      else roster.push(r < 0.14 ? 'stalker' : r < 0.28 ? 'witch' : r < 0.44 ? 'wraith' : r < 0.6 ? 'reaper' : r < 0.76 ? 'knight' : r < 0.9 ? 'golem' : 'werewolf');
     }
-    if (wave % 4 === 0) roster.push('werewolf');
+    if (wave % 4 === 0) roster.push(wave % 8 === 0 ? 'golem' : 'werewolf');
 
     if (this.enemies.length > 26) {
       this.enemies = this.enemies.filter((e) => e.alive);
@@ -1788,6 +2082,45 @@ class RedRidingDoom {
           used = true;
           break;
         }
+        case 'weapon_crankgun': {
+          const had = player.weapons.has('crankgun');
+          player.weapons.add('crankgun');
+          player.ammo.bolts = Math.min(MAX_AMMO.bolts, player.ammo.bolts + 40);
+          if (!had) this._switchWeapon('crankgun');
+          msg = 'GOT SILVER ROTARY CRANK-GUN! [6]';
+          snd = 'weapon';
+          player.faceExpr = 'grin';
+          player.faceTimer = 1.0;
+          if (!had) { this.showCallout('SILVER CRANK-GUN!', '#ffe275', 1.4); this.voices.say('weapon_crossbow', { force: true }); }
+          used = true;
+          break;
+        }
+        case 'weapon_mortar': {
+          const had = player.weapons.has('mortar');
+          player.weapons.add('mortar');
+          player.ammo.embers = Math.min(MAX_AMMO.embers, player.ammo.embers + 8);
+          if (!had) this._switchWeapon('mortar');
+          msg = 'GOT ALCHEMICAL BRIMSTONE MORTAR! [7]';
+          snd = 'weapon';
+          player.faceExpr = 'grin';
+          player.faceTimer = 1.0;
+          if (!had) { this.showCallout('BRIMSTONE MORTAR!', '#ff9838', 1.4); this.voices.say('weapon_shotgun', { force: true }); }
+          used = true;
+          break;
+        }
+        case 'weapon_grimoire': {
+          const had = player.weapons.has('grimoire');
+          player.weapons.add('grimoire');
+          player.ammo.embers = Math.min(MAX_AMMO.embers, player.ammo.embers + 12);
+          if (!had) this._switchWeapon('grimoire');
+          msg = 'GOT BLOOD MOON GRIMOIRE (BFG)! [8]';
+          snd = 'weapon';
+          player.faceExpr = 'grin';
+          player.faceTimer = 1.2;
+          if (!had) { this.showCallout('BLOOD MOON GRIMOIRE!', '#ff4764', 1.6); this.voices.say('weapon_lantern', { force: true }); }
+          used = true;
+          break;
+        }
         case 'key_brass':
           player.keys.add('brass');
           msg = 'PICKED UP THE BRASS BRIDGE KEY!';
@@ -1834,7 +2167,9 @@ class RedRidingDoom {
         const door = level.doors.get(`${tx},${ty}`);
         if (door && door.open < 0.35) {
           if (this.level.bossRequired && this.level.bossDoor && `${tx},${ty}` === this.level.bossDoor && !this.bossDefeated) {
-            this.interactPrompt = 'SLAY THE BIG BAD WOLF TO OPEN';
+            this.interactPrompt = this.level.episode === 2 ? 'INCINERATE THE CANDY WITCH TO OPEN' : 'SLAY THE BIG BAD WOLF TO OPEN';
+          } else if (door.lock === 'switch') {
+            this.interactPrompt = 'SEALED — FLIP OR SHOOT THE LEVER SWITCH';
           } else if (door.lock && !player.keys.has(door.lock)) {
             this.interactPrompt = `LOCKED — REQUIRES ${door.lock.toUpperCase()} KEY`;
           } else {
@@ -1842,12 +2177,17 @@ class RedRidingDoom {
           }
           return;
         }
+      } else if (cell === SWITCH_OFF_TILE) {
+        this.interactPrompt = '[E] OR SHOOT TO FLIP LEVER SWITCH';
+        return;
       } else if (cell === 14) {
         this.interactPrompt = this.level.bossRequired && !this.bossDefeated
-          ? 'THE BIG BAD WOLF BLOCKS YOUR ESCAPE'
-          : this.levelIndex >= CAMPAIGN_COUNT - 1
-            ? '[E] RESCUE GRANDMA & FINISH'
-            : '[E] ENTER NEXT STAGE';
+          ? (this.level.episode === 2 ? 'THE CANDY WITCH BLOCKS THE PORTAL' : 'THE BIG BAD WOLF BLOCKS YOUR ESCAPE')
+          : this.level.id === 'E1M9'
+            ? '[E] RESCUE GRANDMA & ENTER EPISODE 2'
+            : this.levelIndex >= CAMPAIGN_COUNT - 1
+              ? '[E] COMPLETE EPISODE 2'
+              : '[E] ENTER NEXT STAGE';
         return;
       } else if (cell === 15) {
         this.interactPrompt = '[E] PUSH CRACKED RUNE WALL';
@@ -2033,6 +2373,7 @@ class RedRidingDoom {
     if (this.painFlash > 0) this.painFlash = Math.max(0, this.painFlash - dt * 2.4);
     if (this.pickupFlash > 0) this.pickupFlash = Math.max(0, this.pickupFlash - dt * 2.8);
     if (this.dashFlash > 0) this.dashFlash = Math.max(0, this.dashFlash - dt * 3.8);
+    if (this.teleFlash > 0) this.teleFlash = Math.max(0, this.teleFlash - dt * 2.6);
     if (this.hitmarkerTimer > 0) this.hitmarkerTimer = Math.max(0, this.hitmarkerTimer - dt);
     if (this.headshotHitmarker > 0) this.headshotHitmarker = Math.max(0, this.headshotHitmarker - dt);
     if (this.overdriveTimer > 0) this.overdriveTimer = Math.max(0, this.overdriveTimer - dt);
@@ -2234,12 +2575,12 @@ class RedRidingDoom {
 
     // Dynamic Flying Projectile Point Lights!
     for (const p of this.projectiles) {
-      const col = p.type === 'bolt' ? [0.65, 0.95, 1.3]
-        : p.type === 'bone' ? [1.3, 0.25, 0.4]
-        : p.type === 'wisp' ? [0.45, 1.35, 0.55]
+      const col = p.type === 'bolt' || p.type === 'frost' ? [0.65, 0.95, 1.3]
+        : p.type === 'bone' || p.type === 'moon_orb' ? [1.45, 0.28, 0.45]
+        : p.type === 'wisp' || p.type === 'hex' ? [0.45, 1.35, 0.58]
         : p.type === 'tracer' ? [1.35, 1.05, 0.45]
         : [1.4, 0.72, 0.22];
-      lights.push({ x: p.x, y: p.y, r: col[0], g: col[1], b: col[2], radius: 3.8, intensity: 0.95 });
+      lights.push({ x: p.x, y: p.y, r: col[0], g: col[1], b: col[2], radius: p.type === 'moon_orb' ? 6.2 : 3.8, intensity: p.type === 'moon_orb' ? 1.55 : 0.95 });
     }
 
     // Dynamic Explosion & Lingering Fire Pool Point Lights!
@@ -2328,10 +2669,10 @@ class RedRidingDoom {
         surface: surf,
         scale: pkScale,
         shadow: true,
-        fullbright: isKey || pk.type === 'ammo_embers' || pk.type === 'weapon_lantern',
+        fullbright: isKey || pk.type === 'ammo_embers' || pk.type === 'weapon_lantern' || pk.type === 'weapon_grimoire',
         bloom: pk.type === 'key_brass' ? 'rgba(255, 200, 64, 0.24)'
           : pk.type === 'key_silver' ? 'rgba(180, 220, 255, 0.24)'
-          : pk.type === 'key_ruby' ? 'rgba(255, 48, 72, 0.28)'
+          : pk.type === 'key_ruby' || pk.type === 'weapon_grimoire' ? 'rgba(255, 48, 72, 0.28)'
           : pk.type === 'ammo_embers' || pk.type === 'weapon_lantern' ? 'rgba(255, 165, 58, 0.22)'
           : isWeapon ? 'rgba(255, 215, 120, 0.16)' : null,
       });
@@ -2361,7 +2702,7 @@ class RedRidingDoom {
     for (const p of this.projectiles) {
       const key = (p.type === 'bolt' || p.type === 'tracer') ? `${p.type}0` : `${p.type}${projFrame}`;
       const surf = this.sprites.projectiles[key] || this.sprites.projectiles.fireball0;
-      const sc = p.type === 'sunfire' ? 0.72 : p.type === 'tracer' ? 0.38 : 0.56;
+      const sc = p.type === 'moon_orb' ? 1.15 : p.type === 'sunfire' || p.type === 'mortar_bomb' ? 0.68 : p.type === 'tracer' ? 0.38 : 0.56;
       const centerZ = p.z ?? (getFloorHeight(level, p.x, p.y) + 0.52);
       out.push({
         x: p.x, y: p.y,
@@ -2369,10 +2710,11 @@ class RedRidingDoom {
         surface: surf,
         scale: sc,
         fullbright: true,
-        bloom: p.type === 'wisp' ? 'rgba(90, 255, 105, 0.42)'
-          : p.type === 'bolt' ? 'rgba(155, 225, 255, 0.36)'
+        bloom: p.type === 'wisp' || p.type === 'hex' ? 'rgba(90, 255, 115, 0.42)'
+          : p.type === 'bolt' || p.type === 'frost' ? 'rgba(145, 228, 255, 0.38)'
+          : p.type === 'moon_orb' ? 'rgba(255, 42, 74, 0.58)'
           : 'rgba(255, 130, 36, 0.42)',
-        bloomY: 0.5, bloomR: 0.7,
+        bloomY: 0.5, bloomR: p.type === 'moon_orb' ? 0.95 : 0.7,
       });
     }
 
@@ -2434,8 +2776,10 @@ class RedRidingDoom {
         if (this.tauntFuryCooldown > 0) this.tauntFuryCooldown = Math.max(0, this.tauntFuryCooldown - dt);
         this.voices.update(dt);
         this._updateLifts(dt);
+        this._updateCrushers(dt);
         this._updateBarrels(dt);
         this._updatePlayer(dt);
+        this._updateTeleportersAndHazards(dt);
         this._updateDoors(dt);
         this._updatePickups();
         this._updateInteractPrompt();

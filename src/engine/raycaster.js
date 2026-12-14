@@ -13,9 +13,12 @@ export const VIEW_H = 332;
 export const HUD_H = 68;
 export const FOV_PLANE = 0.74;
 
-const DOOR_TILES = new Set([10, 11, 12, 13]);
+const DOOR_TILES = new Set([10, 11, 12, 13, 25]);
 export const GRATE_TILE = 16;
 export const LOW_WALL_TILE = 17;
+export const SWITCH_OFF_TILE = 23;
+export const SWITCH_ON_TILE = 24;
+export const SWITCH_DOOR_TILE = 25;
 
 // 4x4 Ordered Bayer matrix scaled for 1993 VGA 5-bit color-depth dithering!
 const BAYER_LUT = new Int8Array([
@@ -35,7 +38,9 @@ export function isSeeThroughWall(tile) {
 
 function getOutdoorWallTop(tile, baseFloorH) {
   if (tile === 1 || tile === 5) return Math.max(1.85, baseFloorH + 1.75); // Towering haunted pines!
-  if (tile === 2 || tile === 6 || tile === 7 || tile === 15) return Math.max(1.45, baseFloorH + 1.35);
+  if (tile === 2 || tile === 6 || tile === 7 || tile === 15 || tile === 18 || tile === 19 || tile === 20 || tile === 21 || tile === 22) {
+    return Math.max(1.52, baseFloorH + 1.42);
+  }
   if (tile === 3 || tile === 4) return Math.max(1.32, baseFloorH + 1.2);
   return Math.max(1.2, baseFloorH + 1.15);
 }
@@ -316,24 +321,30 @@ export class Raycaster {
     const mapH = level.h;
     const mapW = level.w;
 
-    // Animated world textures: swirling portal (14), flickering windows (4), shimmering stained glass (6), secret runes (15)!
+    // Animated world textures: swirling portal (14), flickering windows (4), stained glass (6), secret runes (15), molten oven (20)!
     const portalF = Math.floor(time * 6) % (animWalls[14]?.length || 1);
     const winF = Math.floor(time * 7.5 + Math.sin(time * 3.1)) % (animWalls[4]?.length || 1);
     const glassF = Math.floor(time * 3.5) % (animWalls[6]?.length || 1);
     const runeF = Math.floor(time * 2.2) % (animWalls[15]?.length || 1);
+    const ovenF = Math.floor(time * 5.0) % (animWalls[20]?.length || 1);
+    const acidF = Math.floor(time * 4.2) % (floors.acid?.length || 1);
+    const lavaF = Math.floor(time * 4.8) % (floors.lava?.length || 1);
+    const teleF = Math.floor(time * 6.5) % (floors.telepad?.length || 1);
     const getWallU32 = (tile) => {
       if (tile === 14 && animWalls[14]) return animWalls[14][portalF].u32;
       if (tile === 4 && animWalls[4]) return animWalls[4][Math.abs(winF) % animWalls[4].length].u32;
       if (tile === 6 && animWalls[6]) return animWalls[6][glassF].u32;
       if (tile === 15 && animWalls[15]) return animWalls[15][runeF].u32;
+      if (tile === 20 && animWalls[20]) return animWalls[20][ovenF].u32;
       return (walls[tile] || walls[1]).u32;
     };
 
-    const defaultFloor = floors[level.floorTex].u32;
-    const defaultCeil = level.ceilTex ? ceilings[level.ceilTex].u32 : ceilings.wood.u32;
+    const defaultFloor = floors[level.floorTex]?.u32 || floors.stone.u32;
+    const defaultCeil = level.ceilTex && ceilings[level.ceilTex] ? ceilings[level.ceilTex].u32 : ceilings.wood.u32;
     const stepTexU32 = walls[2].u32; // chiseled mossy stone for step risers
     const woodStepU32 = walls[3].u32; // timber for cottage porch risers & roof fascias!
     const manorFasciaU32 = walls[8].u32;
+    const ironCrusherU32 = ceilings.iron ? ceilings.iron.u32 : walls[7].u32;
 
     const tmpLight = [0, 0, 0];
 
@@ -449,7 +460,9 @@ export class Raycaster {
       if (dz <= 0.01) return;
       const bucket = isFloor && decalBuckets.size > 0 ? decalBuckets.get((tileY << 8) | tileX) : null;
       const ceilDim = isFloor ? 1.0 : Math.max(0.62, 0.88 - Math.max(0, planeZ - 1.4) * 0.14);
-      const allowWet = isFloor && ((level.outdoor && planeZ <= 0.25) || planeZ < -0.1);
+      const fcTile = isFloor ? (floorMap?.[tileY]?.[tileX] || 0) : 0;
+      const isGlowingFloor = fcTile === 4 || fcTile === 5 || fcTile === 9;
+      const allowWet = isFloor && !isGlowingFloor && ((level.outdoor && planeZ <= 0.25) || planeZ < -0.1);
       const num = dz * VIEW_H;
       const xB = x & 3;
 
@@ -462,10 +475,15 @@ export class Raycaster {
         const wy = posY + rayDirY * dist;
 
         if (((y - r0) & 3) === 0) {
-          this.sampleLight(wx, wy, tmpLight);
-          lr = tmpLight[0] * ceilDim;
-          lg = tmpLight[1] * ceilDim;
-          lb = tmpLight[2] * ceilDim;
+          if (isGlowingFloor) {
+            const pulse = 1.05 + 0.12 * Math.sin(time * 4.5 + wx + wy);
+            lr = pulse; lg = pulse; lb = pulse;
+          } else {
+            this.sampleLight(wx, wy, tmpLight);
+            lr = tmpLight[0] * ceilDim;
+            lg = tmpLight[1] * ceilDim;
+            lb = tmpLight[2] * ceilDim;
+          }
         }
 
         const tx = Math.floor(wx * texSize) & texMask;
@@ -574,11 +592,18 @@ export class Raycaster {
       if (fc === 1) return floors.cobble.u32;
       if (fc === 2) return floors.wood.u32;
       if (fc === 3) return floors.stone.u32;
+      if (fc === 4 && floors.acid) return floors.acid[acidF].u32;
+      if (fc === 5 && floors.lava) return floors.lava[lavaF].u32;
+      if (fc === 6 && floors.ice) return floors.ice.u32;
+      if (fc === 7 && floors.marble) return floors.marble.u32;
+      if (fc === 8 && floors.basalt) return floors.basalt.u32;
+      if (fc === 9 && floors.telepad) return floors.telepad[teleF].u32;
       return defaultFloor;
     };
 
     const getCeilTex = (mx, my) => {
       const cc = ceilMap?.[my]?.[mx] || 0;
+      if (cc === 3 && ceilings.iron) return ceilings.iron.u32;
       if (cc === 2) return ceilings.stone.u32;
       if (cc === 1) return ceilings.wood.u32;
       return defaultCeil;
@@ -728,7 +753,7 @@ export class Raycaster {
           this.sampleLight(hitWx - rayDirX * 0.14, hitWy - rayDirY * 0.14, tmpLight);
           const dc = (side === 1 ? 0.78 : 1.0) * (isJamb ? 0.82 : 1.0);
           let lr = tmpLight[0] * dc, lg = tmpLight[1] * dc, lb = tmpLight[2] * dc;
-          if (renderTile === 4 || renderTile === 6 || renderTile === 14) {
+          if (renderTile === 4 || renderTile === 6 || renderTile === 14 || renderTile === 20 || renderTile === 23 || renderTile === 24) {
             const pulse = 0.9 + Math.sin(time * 4.2 + hitWx) * 0.08;
             lr = Math.max(lr, pulse); lg = Math.max(lg, pulse * 0.92); lb = Math.max(lb, pulse * 0.88);
           }
@@ -798,7 +823,7 @@ export class Raycaster {
             if (curCeilH === 0 && syRoofTop > yTop) {
               paintSkySpan(x, yTop, Math.min(yBot, syRoofTop - 1));
             }
-            const lTex = level.index === 2 ? manorFasciaU32 : (floorMap?.[mapY]?.[mapX] === 2 ? woodStepU32 : stepTexU32);
+            const lTex = level.floorTex === 'wood' ? manorFasciaU32 : (floorMap?.[mapY]?.[mapX] === 2 ? woodStepU32 : stepTexU32);
             const lTexX = Math.min(texSize - 1, Math.max(0, Math.floor(wallX * texSize)));
             this.sampleLight(hitWx - rayDirX * 0.12, hitWy - rayDirY * 0.12, tmpLight);
             const dc = side === 1 ? 0.78 : 1.0;
@@ -840,7 +865,8 @@ export class Raycaster {
           if (curCeilH === 0 && syFasciaTop > yTop) {
             paintSkySpan(x, yTop, Math.min(yBot, syFasciaTop - 1));
           }
-          const fTex = (ceilMap?.[mapY]?.[mapX] === 1) ? woodStepU32 : stepTexU32;
+          const cCode = ceilMap?.[mapY]?.[mapX] || 0;
+          const fTex = cCode === 3 ? ironCrusherU32 : (cCode === 1 ? woodStepU32 : stepTexU32);
           const fTexX = Math.min(texSize - 1, Math.max(0, Math.floor(wallX * texSize)));
           this.sampleLight(hitWx - rayDirX * 0.12, hitWy - rayDirY * 0.12, tmpLight);
           const dc = side === 1 ? 0.78 : 1.0;

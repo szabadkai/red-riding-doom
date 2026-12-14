@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>RED RIDING DOOM — 2.5D Gothic Fairy-Tale Shooter</title>
-  <link rel="stylesheet" href="styles.css?v=9ch" />
+  <link rel="stylesheet" href="styles.css?v=ep2" />
 </head>
 <body>
   <div id="game-shell">
@@ -18,7 +18,7 @@
         <div class="title-vignette"></div>
         <div class="title-layout">
           <div class="title-header">
-            <div class="title-badge">E1M1 – E1M9 + HORDE ARENA • 32×32 RETRO VGA</div>
+            <div class="title-badge">5-EPISODE SAGA • EP1–EP2 LIVE (18 MAPS) + ARENA</div>
             <h1 class="game-title">
               <span class="crimson">RED RIDING</span>
               <span class="doom">DOOM</span>
@@ -26,6 +26,14 @@
           </div>
 
           <div class="title-dock">
+            <div class="episode-row" role="tablist" aria-label="Episode Select">
+              <button class="ep-btn selected" data-ep="1">EP1 • WOODS</button>
+              <button class="ep-btn" data-ep="2">EP2 • WITCH'S MIRE</button>
+              <button class="ep-btn locked" data-ep="3" title="Coming Next: Snow Queen's Spire">EP3 • ICE ⏳</button>
+              <button class="ep-btn locked" data-ep="4" title="Coming Next: Giant's Cloud Keep">EP4 • KEEP ⏳</button>
+              <button class="ep-btn locked" data-ep="5" title="Coming Next: Ashen Underworld">EP5 • HELL ⏳</button>
+            </div>
+
             <div class="stage-row" role="radiogroup" aria-label="Chapter Select">
               <button class="stage-btn selected" data-stage="0">E1M1 WOODS</button>
               <button class="stage-btn" data-stage="1">E1M2 MILL</button>
@@ -36,7 +44,7 @@
               <button class="stage-btn" data-stage="6">E1M7 CITADEL</button>
               <button class="stage-btn" data-stage="7">E1M8 ESTATE</button>
               <button class="stage-btn" data-stage="8">E1M9 MANOR</button>
-              <button class="stage-btn arena-btn" data-stage="9">HORDE ARENA</button>
+              <button class="stage-btn arena-btn" data-stage="18">HORDE ARENA</button>
             </div>
 
             <div class="difficulty-row" role="radiogroup" aria-label="Difficulty">
@@ -67,7 +75,7 @@
               <span><kbd>Q</kbd> Overdrive</span>
               <span><kbd>T</kbd> Taunt</span>
               <span><kbd>E</kbd> Doors/Secrets</span>
-              <span><kbd>1–5</kbd> Weapons</span>
+              <span><kbd>1–8</kbd> Weapons</span>
               <span><kbd>Tab</kbd> Map</span>
               <span><kbd>R</kbd> Radar</span>
             </div>
@@ -132,10 +140,10 @@
       <!-- Victory Overlay -->
       <div id="victory-screen" class="overlay">
         <div class="modal-card victory-card">
-          <div class="title-badge gold-badge">GRANDMA RESCUED</div>
-          <h2 class="modal-title gold">THE WOLF IS SLAIN!</h2>
+          <div class="title-badge gold-badge">EPISODE 2 CLEARED</div>
+          <h2 class="modal-title gold">THE WITCH IS ASHES!</h2>
           <p class="modal-sub">
-            The Big Bad Wolf is now a tasteful centerpiece rug. Grandma puts the kettle on, tactfully ignores why your cloak is dripping, and hands you a fresh tray of scones. Happily ever after—until the Three Little Pigs call for backup.
+            Grandma is sipping tea safely back at the manor, the Big Bad Wolf is a hallway rug, and Baba Yaga just got shoved into her own 450-degree oven. Beyond the swamp mist, the glacial spires of Episode 3 await...
           </p>
           <div class="stats-table">
             <div class="stat-row"><span>TOTAL KILLS</span><span id="vic-kills" class="stat-val">0</span></div>
@@ -155,6 +163,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=b2"></script>
+  <script type="module" src="src/main.js?v=ep2"></script>
 </body>
 </html>

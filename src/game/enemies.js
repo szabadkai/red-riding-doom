@@ -8,7 +8,7 @@
 //   5-shot crimson fans, charge slams, and 360-degree Blood-Moon Novas!
 
 import { packABGR } from '../assets/pixelArt.js';
-import { isDoorTile, isSeeThroughWall } from '../engine/raycaster.js';
+import { isDoorTile, isSeeThroughWall, SWITCH_OFF_TILE } from '../engine/raycaster.js';
 import { getFloorHeight } from './levels.js';
 
 export const ENEMY_SPECS = {
@@ -114,6 +114,114 @@ export const ENEMY_SPECS = {
     spriteKey: 'boss_grandma',
     isBoss: true,
   },
+  witch: {
+    name: 'Briar Witch',
+    hp: 115,
+    speed: 2.0,
+    radius: 0.34,
+    scale: 1.06,
+    attackRange: 10.0,
+    windupTime: 0.44,
+    attackCooldown: 1.65,
+    damage: 14,
+    mode: 'witch',
+    projType: 'hex',
+    projSpeed: 6.4,
+    painChance: 0.38,
+    spriteKey: 'witch',
+    drop: 'ammo_embers',
+  },
+  golem: {
+    name: 'Gingerbread Golem',
+    hp: 235,
+    speed: 1.48,
+    radius: 0.46,
+    scale: 1.32,
+    elite: true,
+    armored: true,
+    attackRange: 6.5,
+    meleeRange: 1.72,
+    windupTime: 0.52,
+    attackCooldown: 1.65,
+    damage: 22,
+    mode: 'golem',
+    projType: 'fireball',
+    projSpeed: 6.8,
+    painChance: 0.14,
+    spriteKey: 'golem',
+    drop: 'medkit_basket',
+  },
+  wraith: {
+    name: 'Frost Wraith',
+    hp: 96,
+    speed: 2.55,
+    radius: 0.34,
+    scale: 1.08,
+    hover: true,
+    attackRange: 10.5,
+    windupTime: 0.38,
+    attackCooldown: 1.48,
+    damage: 11,
+    mode: 'wraith',
+    projType: 'frost',
+    projSpeed: 8.4,
+    painChance: 0.42,
+    spriteKey: 'wraith',
+    drop: 'ammo_bolts',
+  },
+  stalker: {
+    name: 'Shadow Stalker',
+    hp: 62,
+    speed: 3.45,
+    radius: 0.32,
+    scale: 0.72,
+    attackRange: 3.6,
+    meleeRange: 1.25,
+    windupTime: 0.24,
+    attackCooldown: 0.98,
+    damage: 11,
+    mode: 'pounce',
+    painChance: 0.58,
+    spriteKey: 'stalker',
+  },
+  knight: {
+    name: 'Cinder Knight',
+    hp: 178,
+    speed: 1.72,
+    radius: 0.4,
+    scale: 1.2,
+    elite: true,
+    shielded: true,
+    attackRange: 8.2,
+    meleeRange: 1.65,
+    windupTime: 0.46,
+    attackCooldown: 1.52,
+    damage: 18,
+    mode: 'knight',
+    projType: 'cinder',
+    projSpeed: 8.2,
+    painChance: 0.2,
+    spriteKey: 'knight',
+    drop: 'ammo_shells',
+  },
+  boss_witch: {
+    name: 'THE CANDY WITCH',
+    hp: 780,
+    speed: 2.18,
+    radius: 0.5,
+    scale: 1.46,
+    attackRange: 11.5,
+    meleeRange: 1.75,
+    windupTime: 0.42,
+    attackCooldown: 1.18,
+    damage: 18,
+    mode: 'boss_witch',
+    projType: 'hex',
+    projSpeed: 7.4,
+    painChance: 0.1,
+    spriteKey: 'boss_witch1',
+    isBoss: true,
+  },
 };
 
 export function createEnemyInstance(raw, diffScale, level = null) {
@@ -135,6 +243,9 @@ export function createEnemyInstance(raw, diffScale, level = null) {
     scale: spec.scale,
     hover: !!spec.hover,
     elite: !!spec.elite,
+    armored: !!spec.armored,
+    shielded: !!spec.shielded,
+    blinkCooldown: 2.5 + Math.random() * 2.0,
     attackRange: spec.attackRange,
     meleeRange: spec.meleeRange || 1.3,
     windupTime: spec.windupTime,
@@ -269,6 +380,7 @@ export function updateEnemies(game, dt) {
     }
 
     if (e.cooldown > 0) e.cooldown -= dt;
+    if (e.blinkCooldown > 0) e.blinkCooldown -= dt;
 
     // Werewolf Blood Frenzy at 60% HP!
     if (e.mode === 'werewolf' && !e.frenzied && e.hp <= e.maxHp * 0.6) {
@@ -281,18 +393,25 @@ export function updateEnemies(game, dt) {
       game.addMessage('WEREWOLF BRUTE ENTERS BLOOD FRENZY!', 2.4, '#ff6675');
     }
 
-    // Big Bad Wolf Phase 2 Transition at 55% HP!
+    // Episode Boss Phase 2 Transitions at 55% HP!
     if (e.isBoss && e.bossPhase === 1 && e.hp <= e.maxHp * 0.55) {
       e.bossPhase = 2;
-      e.spriteKey = 'boss_true';
       e.speed *= 1.28;
       e.attackCooldown *= 0.76;
       game.addShake(9.5);
       game.lightning = 0.85;
-      game.addMessage('BIG BAD WOLF RIPS OFF GRANDMA\'S DISGUISE! "THE BETTER TO EAT YOU WITH!"', 4.6, '#ff4d5c');
-      audio.playEnemyAlert('boss');
+      if (e.mode === 'boss_witch') {
+        e.spriteKey = 'boss_witch2';
+        game.addMessage('THE CANDY WITCH IGNITES THE OVEN! "GRAND MATRON UNLEASHED!"', 4.6, '#58f084');
+        audio.playEnemyAlert('boss_witch');
+        game.spawnParticles(e.x, e.y, 0.7, 28, packABGR(85, 245, 115));
+      } else {
+        e.spriteKey = 'boss_true';
+        game.addMessage('BIG BAD WOLF RIPS OFF GRANDMA\'S DISGUISE! "THE BETTER TO EAT YOU WITH!"', 4.6, '#ff4d5c');
+        audio.playEnemyAlert('boss');
+        game.spawnParticles(e.x, e.y, 0.6, 26, packABGR(255, 85, 95));
+      }
       if (game.voices) game.voices.say('boss_phase2', { force: true });
-      game.spawnParticles(e.x, e.y, 0.6, 26, packABGR(255, 85, 95));
     }
 
     // Clear dead infighting target so monster returns focus to Red
@@ -312,7 +431,11 @@ export function updateEnemies(game, dt) {
         audio.withSpatial(e.x, e.y, player, () => audio.playEnemyAlert(e.type));
         if (e.isBoss) {
           audio.setMusicMode('boss');
-          game.addMessage('"MY, WHAT BIG TEETH I HAVE..." — THE BIG BAD WOLF AWAKENS!', 4.2, '#ffbf47');
+          if (e.mode === 'boss_witch') {
+            game.addMessage('"STEP INTO THE OVEN, LITTLE RED..." — THE CANDY WITCH AWAKENS!', 4.2, '#62f28c');
+          } else {
+            game.addMessage('"MY, WHAT BIG TEETH I HAVE..." — THE BIG BAD WOLF AWAKENS!', 4.2, '#ffbf47');
+          }
           if (game.voices) game.voices.say('boss_start', { force: true });
         }
       }
@@ -418,10 +541,25 @@ export function updateEnemies(game, dt) {
       const push = dist < 3.4 ? -0.45 : dist > 6.5 ? 0.75 : 0.15;
       moveX = moveX * push + perpX * 0.72 * e.strafeDir;
       moveY = moveY * push + perpY * 0.72 * e.strafeDir;
-    } else if (e.mode === 'projectile' || e.mode === 'reaper') {
-      // Hovering Imp & Reaper weave aggressively
-      moveX = moveX * 0.42 + perpX * 0.78 * e.strafeDir;
-      moveY = moveY * 0.42 + perpY * 0.78 * e.strafeDir;
+    } else if (e.mode === 'projectile' || e.mode === 'reaper' || e.mode === 'witch' || e.mode === 'wraith') {
+      // Hovering Imp, Reaper, Witch & Frost Wraith weave aggressively
+      moveX = moveX * 0.42 + perpX * 0.82 * e.strafeDir;
+      moveY = moveY * 0.42 + perpY * 0.82 * e.strafeDir;
+      // Briar Witch & Candy Witch shadow-blink sideways in a puff of eldritch smoke!
+      if ((e.mode === 'witch' || e.mode === 'boss_witch') && canSee && e.blinkCooldown <= 0 && dist < 9.5) {
+        for (const sgn of [e.strafeDir, -e.strafeDir]) {
+          const bx = e.x + perpX * sgn * 2.1;
+          const by = e.y + perpY * sgn * 2.1;
+          if (isPointWalkable(game, bx, by, e.radius, e.id, e.z, 0.34) && Math.hypot(bx - player.x, by - player.y) > 1.8) {
+            game.spawnParticles(e.x, e.y, (e.z || 0) + 0.55, 10, packABGR(140, 52, 225));
+            e.x = bx;
+            e.y = by;
+            game.spawnParticles(e.x, e.y, (e.z || 0) + 0.55, 10, packABGR(72, 245, 118));
+            e.blinkCooldown = e.mode === 'boss_witch' ? 3.2 : 4.8;
+            break;
+          }
+        }
+      }
     } else if (dist > 2.0) {
       moveX += perpX * 0.25 * e.strafeDir;
       moveY += perpY * 0.25 * e.strafeDir;
@@ -530,6 +668,93 @@ function performEnemyAttack(game, e, tgt, tgtIsPlayer, dx, dy, dist, canSee) {
     return false;
   }
 
+  if (e.mode === 'witch') {
+    audio.withSpatial(e.x, e.y, game.player, () => audio.playWeapon('lantern'));
+    for (const off of [-0.18, 0.18]) {
+      spawnEnemyProj(game, e, tgt, angle + off, e.projSpeed, 'hex', { split: true });
+    }
+    return false;
+  }
+
+  if (e.mode === 'golem') {
+    if (dist <= e.meleeRange + 0.4 && Math.abs((tgt.z || 0) - e.z) < 0.9) {
+      hitTarget(e.damage + 6);
+      audio.withSpatial(e.x, e.y, game.player, () => audio.playCrusherThud());
+      game.addShake(6.5);
+      return false;
+    }
+    audio.withSpatial(e.x, e.y, game.player, () => audio.playWeapon('mortar'));
+    spawnEnemyProj(game, e, tgt, angle, e.projSpeed, 'fireball', { splashRadius: 1.6 });
+    return false;
+  }
+
+  if (e.mode === 'wraith') {
+    audio.withSpatial(e.x, e.y, game.player, () => audio.playWeapon('crossbow'));
+    for (let i = -1; i <= 1; i++) {
+      spawnEnemyProj(game, e, tgt, angle + i * 0.11, e.projSpeed, 'frost');
+    }
+    return false;
+  }
+
+  if (e.mode === 'knight') {
+    if (dist <= e.meleeRange + 0.35 && Math.abs((tgt.z || 0) - e.z) < 0.85) {
+      hitTarget(e.damage + 4);
+      audio.withSpatial(e.x, e.y, game.player, () => audio.playMeleeHit());
+      return false;
+    }
+    audio.withSpatial(e.x, e.y, game.player, () => audio.playWeapon('lantern'));
+    for (const off of [-0.14, 0, 0.14]) {
+      spawnEnemyProj(game, e, tgt, angle + off, e.projSpeed, 'cinder');
+    }
+    return false;
+  }
+
+  if (e.mode === 'boss_witch') {
+    if (dist <= e.meleeRange + 0.4 && Math.abs((tgt.z || 0) - e.z) < 0.9) {
+      hitTarget(e.damage + 6);
+      audio.playMeleeHit();
+      game.addShake(7.5);
+      return false;
+    }
+    e.bossPattern = (e.bossPattern + 1) % 3;
+    if (!e.summonedWolf && e.hp < e.maxHp * 0.78) {
+      e.summonedWolf = true;
+      const sx = e.x + Math.cos(angle + 1.3) * 1.25;
+      const sy = e.y + Math.sin(angle + 1.3) * 1.25;
+      if (isPointWalkable(game, sx, sy, 0.34, e.id)) {
+        const helper = createEnemyInstance({ id: Date.now(), type: e.bossPhase === 2 ? 'stalker' : 'witch', x: sx, y: sy }, { enemyHp: 0.85, enemyDamage: 0.9, enemySpeed: 1.0 }, game.level);
+        helper.alerted = true;
+        helper.state = 'chase';
+        game.enemies.push(helper);
+        audio.playEnemyAlert('witch');
+        game.addMessage('THE CANDY WITCH SUMMONS HER COVEN!', 2.8, '#62f28c');
+      }
+    }
+    if (e.bossPhase === 2 && e.bossPattern === 2) {
+      audio.playExplosion();
+      game.addShake(6.5);
+      const orbs = 12;
+      for (let i = 0; i < orbs; i++) {
+        spawnEnemyProj(game, e, tgt, (i / orbs) * Math.PI * 2 + angle, e.projSpeed * 0.82, i % 2 === 0 ? 'hex' : 'cinder');
+      }
+      return false;
+    }
+    if (e.bossPattern === 1) {
+      audio.playWeapon('lantern');
+      for (const off of [-0.32, 0, 0.32]) {
+        spawnEnemyProj(game, e, tgt, angle + off, e.projSpeed * 0.78, 'hex', { homing: true, speed: e.projSpeed * 0.78, life: 4.0 });
+      }
+      return false;
+    }
+    const count = e.bossPhase === 2 ? 5 : 3;
+    const half = (count - 1) / 2;
+    audio.playWeapon('lantern');
+    for (let i = 0; i < count; i++) {
+      spawnEnemyProj(game, e, tgt, angle + (i - half) * 0.17, e.projSpeed, i % 2 === 0 ? 'hex' : 'fireball', { split: e.bossPhase === 2 && i === Math.floor(count / 2) });
+    }
+    return false;
+  }
+
   if (e.mode === 'boss') {
     if (dist <= e.meleeRange + 0.4 && Math.abs((tgt.z || 0) - e.z) < 0.9) {
       hitTarget(e.damage + 5);
@@ -609,8 +834,39 @@ export function updateProjectiles(game, dt) {
     const p = projectiles[i];
     p.life -= dt;
     if (p.life <= 0) {
+      if (p.splashRadius > 0 && p.fromPlayer) {
+        game.triggerExplosion(p.x, p.y, p.splashRadius, p.damage, p.z, p.type === 'sunfire' || p.type === 'mortar_bomb');
+        if (p.bfgChain && typeof game.triggerBfgChain === 'function') game.triggerBfgChain(p.x, p.y, p.z);
+      }
       projectiles.splice(i, 1);
       continue;
+    }
+
+    // Gravity for arcing bouncing Brimstone Mortar grenades!
+    if (p.gravity) {
+      p.vz = (p.vz || 0) - p.gravity * dt;
+    }
+
+    // Blood Moon Grimoire (BFG) mid-flight crackling crimson lightning arcs!
+    if (p.bfgChain && p.fromPlayer) {
+      p.zapTimer = (p.zapTimer || 0) - dt;
+      if (p.zapTimer <= 0) {
+        p.zapTimer = 0.16;
+        for (const e of enemies) {
+          if (!e.alive) continue;
+          const d = Math.hypot(e.x - p.x, e.y - p.y);
+          if (d < 5.2 && hasLineOfSight(level, p.x, p.y, e.x, e.y)) {
+            game.damageEnemy(e, 24, e.x - p.x, e.y - p.y, { armorPierce: true });
+            if (game.tracers) {
+              game.tracers.push({
+                x0: p.x, y0: p.y, z0: p.z,
+                x1: e.x, y1: e.y, z1: (e.z || 0) + e.scale * 0.55,
+                life: 0.14, steps: 10, abgr: packABGR(255, 68, 92),
+              });
+            }
+          }
+        }
+      }
     }
 
     // Gently homing cursed willow-wisps from Briar Reaper!
@@ -638,13 +894,17 @@ export function updateProjectiles(game, dt) {
     const mx = Math.floor(nx);
     const my = Math.floor(ny);
     let hitWall = false;
+    let hitFloor = false;
     if (my < 0 || mx < 0 || my >= level.h || mx >= level.w) {
       hitWall = true;
     } else {
       const cell = level.grid[my][mx];
       const floorZ = level.floorHGrid[my][mx];
       const ceilZ = level.ceilHGrid[my][mx];
-      if (nz < floorZ + 0.04 || (ceilZ > 0 && nz > ceilZ - 0.04)) {
+      if (nz < floorZ + 0.04) {
+        hitFloor = true;
+        hitWall = true;
+      } else if (ceilZ > 0 && nz > ceilZ - 0.04) {
         hitWall = true;
       } else if (cell === 17 && nz < floorZ + 0.52) {
         // Low parapet wall blocks low projectiles — so crouching behind a low wall ACTUALLY PROTECTS YOU!
@@ -659,11 +919,49 @@ export function updateProjectiles(game, dt) {
       }
     }
 
-    if (hitWall) {
-      if (p.splashRadius > 0) {
-        game.triggerExplosion(p.x, p.y, p.splashRadius, p.damage, nz, p.type === 'sunfire');
+    // Bouncing Alchemical Mortar Bombs bank off floors and walls!
+    if (hitWall && p.bounces > 0) {
+      p.bounces--;
+      if (hitFloor) {
+        const floorZ = level.floorHGrid[Math.max(0, Math.min(level.h - 1, my))][Math.max(0, Math.min(level.w - 1, mx))];
+        p.z = floorZ + 0.08;
+        p.vz = Math.abs(p.vz || 2.0) * 0.56;
+        p.vx *= 0.82;
+        p.vy *= 0.82;
       } else {
-        const sparkCol = p.type === 'wisp' ? packABGR(115, 255, 110) : packABGR(255, 185, 95);
+        if (Math.floor(p.x) !== mx) p.vx = -p.vx * 0.72;
+        else p.vy = -p.vy * 0.72;
+      }
+      game.spawnParticles(p.x, p.y, p.z, 5, packABGR(255, 175, 58));
+      game.audio.withSpatial(p.x, p.y, player, () => game.audio.playLocked());
+      continue;
+    }
+
+    if (hitWall) {
+      // Shootable Switch triggered by player projectiles!
+      if (p.fromPlayer && my >= 0 && mx >= 0 && my < level.h && mx < level.w &&
+          level.grid[my][mx] === SWITCH_OFF_TILE && typeof game.activateSwitch === 'function') {
+        game.activateSwitch(mx, my);
+      }
+      // Briar Witch's splitting hex bursts into 2 angled shards on impact!
+      if (p.split && !p.fromPlayer) {
+        const baseA = Math.atan2(p.vy, p.vx) + Math.PI;
+        for (const off of [-0.55, 0.55]) {
+          game.projectiles.push({
+            fromPlayer: false, ownerId: p.ownerId, ownerType: p.ownerType, owner: p.owner,
+            type: 'hex', x: p.x, y: p.y, z: p.z,
+            vx: Math.cos(baseA + off) * 5.2, vy: Math.sin(baseA + off) * 5.2, vz: 0,
+            damage: Math.round(p.damage * 0.7), sourceName: p.sourceName, life: 1.4,
+          });
+        }
+      }
+      if (p.splashRadius > 0) {
+        game.triggerExplosion(p.x, p.y, p.splashRadius, p.damage, nz, p.type === 'sunfire' || p.type === 'mortar_bomb');
+        if (p.bfgChain && typeof game.triggerBfgChain === 'function') game.triggerBfgChain(p.x, p.y, nz);
+      } else {
+        const sparkCol = p.type === 'wisp' || p.type === 'hex' ? packABGR(115, 255, 110)
+          : p.type === 'frost' ? packABGR(135, 228, 255)
+          : packABGR(255, 185, 95);
         game.spawnParticles(p.x, p.y, nz, 5, sparkCol);
       }
       // Stamp fiery scorch crater / bolt hole onto the wall it struck!
@@ -689,10 +987,11 @@ export function updateProjectiles(game, dt) {
         if (Math.hypot(e.x - p.x, e.y - p.y) < e.radius + 0.28 &&
             p.z >= (e.z || 0) - 0.15 && p.z <= (e.z || 0) + e.scale + 0.25) {
           if (p.splashRadius > 0) {
-            game.triggerExplosion(p.x, p.y, p.splashRadius, p.damage, p.z, p.type === 'sunfire');
+            game.triggerExplosion(p.x, p.y, p.splashRadius, p.damage, p.z, p.type === 'sunfire' || p.type === 'mortar_bomb');
+            if (p.bfgChain && typeof game.triggerBfgChain === 'function') game.triggerBfgChain(p.x, p.y, p.z);
             hit = true;
           } else {
-            game.damageEnemy(e, p.damage, p.vx, p.vy);
+            game.damageEnemy(e, p.damage, p.vx, p.vy, { armorPierce: p.type === 'bolt' || p.parried });
             // Piercing Crimson Crossbow Bolts skewer straight through lethal kills!
             if (p.type === 'bolt' && !e.alive) {
               if (!p.hitIds) p.hitIds = new Set();

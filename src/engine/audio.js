@@ -213,6 +213,36 @@ export class SoundEngine {
           293.66, 0, 246.94, 0, 261.63, 0, 196.0, 0,
         ],
       },
+      e2m1: {
+        tempo: 136,
+        riff: [
+          69.3, 0, 73.42, 69.3, 0, 92.5, 87.31, 0,
+          69.3, 0, 103.83, 98.0, 0, 92.5, 73.42, 69.3,
+          61.74, 0, 69.3, 0, 73.42, 0, 92.5, 87.31,
+          69.3, 69.3, 87.31, 0, 103.83, 92.5, 73.42, 69.3,
+        ],
+        lead: [
+          277.18, 0, 293.66, 0, 369.99, 349.23, 293.66, 277.18,
+          277.18, 0, 415.3, 392.0, 349.23, 0, 293.66, 0,
+          246.94, 0, 277.18, 293.66, 369.99, 0, 415.3, 392.0,
+          349.23, 293.66, 277.18, 0, 246.94, 277.18, 220.0, 0,
+        ],
+      },
+      e2m2: {
+        tempo: 126,
+        riff: [
+          65.41, 65.41, 0, 69.3, 65.41, 0, 98.0, 92.5,
+          65.41, 65.41, 0, 103.83, 98.0, 92.5, 73.42, 65.41,
+          58.27, 58.27, 0, 65.41, 73.42, 0, 98.0, 92.5,
+          65.41, 0, 77.78, 73.42, 69.3, 65.41, 58.27, 61.74,
+        ],
+        lead: [
+          261.63, 0, 277.18, 0, 392.0, 0, 369.99, 311.13,
+          261.63, 0, 415.3, 0, 392.0, 349.23, 311.13, 0,
+          523.25, 0, 466.16, 415.3, 392.0, 0, 369.99, 311.13,
+          293.66, 277.18, 261.63, 0, 233.08, 246.94, 261.63, 0,
+        ],
+      },
       boss: {
         tempo: 108,
         riff: [
@@ -650,6 +680,26 @@ export class SoundEngine {
       this._tone(135, 36, 0.28, 'sine', 0.65, 0, 0.4, true);
       this._noise(0.36, 480, 1850, 'bandpass', 0.72, 0, 1.5, 0.5, true);
       this._noise(0.28, 2600, 620, 'lowpass', 0.48, 0.06, 1.0, 0.45);
+    } else if (kind === 'crankgun') {
+      // Tight rotary silver-gatling snap + mechanical brass gear click!
+      this._tone(235, 58, 0.075, 'sine', 0.56, 0, 0.22, true);
+      this._noise(0.042, 3400, 1100, 'bandpass', 0.54, 0, 1.4, 0.28, true);
+      this._noise(0.025, 5200, 2400, 'highpass', 0.26, 0.025, 2.2);
+    } else if (kind === 'mortar') {
+      // Hollow iron mortar tube THOOMP + burning fuse pop!
+      this.duckMusic(0.28, 0.58);
+      this._tone(185, 38, 0.24, 'sine', 0.92, 0, 0.45, true);
+      this._tone(96, 30, 0.28, 'triangle', 0.64, 0.01, 0.35, true);
+      this._noise(0.22, 920, 220, 'bandpass', 0.72, 0, 2.2, 0.45, true);
+      this._noise(0.14, 2800, 1100, 'highpass', 0.32, 0.04, 1.4, 0.3);
+    } else if (kind === 'grimoire') {
+      // Cataclysmic Blood Moon BFG arcane bass roar + dark cathedral chord!
+      this.duckMusic(0.7, 0.35);
+      this._tone(95, 24, 0.72, 'sine', 1.0, 0, 0.75, true);
+      this._tone(146.83, 73.42, 0.62, 'sawtooth', 0.42, 0, 0.75, true);
+      this._tone(220.0, 440.0, 0.48, 'triangle', 0.34, 0.03, 0.8);
+      this._tone(311.13, 622.25, 0.52, 'sine', 0.24, 0.06, 0.85);
+      this._noise(0.65, 2400, 320, 'bandpass', 0.75, 0.02, 1.2, 0.7, true);
     }
   }
 
@@ -700,15 +750,15 @@ export class SoundEngine {
   playEnemyAlert(type) {
     this.unlock();
     if (!this.ctx) return;
-    if (type === 'boss') {
-      this._beastGrowl(115, 58, 0.72, 0.68, 0, 420);
+    if (type === 'boss' || type === 'boss_witch') {
+      this._beastGrowl(type === 'boss_witch' ? 320 : 115, type === 'boss_witch' ? 140 : 58, 0.76, 0.68, 0, type === 'boss_witch' ? 1050 : 420);
       this._beastGrowl(172, 92, 0.58, 0.42, 0.08, 720);
-    } else if (type === 'werewolf') {
-      this._beastGrowl(135, 72, 0.52, 0.55, 0, 510);
-    } else if (type === 'wolf') {
-      this._beastGrowl(195, 118, 0.34, 0.44, 0, 760);
-    } else if (type === 'imp' || type === 'reaper') {
-      this._beastGrowl(420, 185, 0.36, 0.36, 0, 1250);
+    } else if (type === 'werewolf' || type === 'golem' || type === 'knight') {
+      this._beastGrowl(type === 'golem' ? 92 : 135, type === 'golem' ? 46 : 72, 0.56, 0.58, 0, type === 'knight' ? 460 : 380);
+    } else if (type === 'wolf' || type === 'stalker') {
+      this._beastGrowl(type === 'stalker' ? 310 : 195, type === 'stalker' ? 165 : 118, 0.34, 0.44, 0, type === 'stalker' ? 1120 : 760);
+    } else if (type === 'imp' || type === 'reaper' || type === 'witch' || type === 'wraith') {
+      this._beastGrowl(type === 'wraith' ? 540 : 420, type === 'wraith' ? 240 : 185, 0.42, 0.38, 0, type === 'wraith' ? 1550 : 1250);
     } else {
       this._beastGrowl(160, 98, 0.32, 0.42, 0, 580);
     }
@@ -840,5 +890,35 @@ export class SoundEngine {
     this._tone(146.83, 146.83, 0.45, 'sawtooth', 0.24, 0, 0.75, true);
     this._tone(220.0, 214.0, 0.72, 'sawtooth', 0.22, 0.28, 0.8, true);
     this._tone(174.61, 146.83, 0.85, 'triangle', 0.3, 0.58, 0.85);
+  }
+
+  playTeleport() {
+    this.unlock();
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    // Swirling eldritch mirror-warp sweep!
+    this._tone(160, 720, 0.32, 'sine', 0.42, 0, 0.65);
+    this._tone(680, 190, 0.38, 'triangle', 0.32, 0.05, 0.75);
+    this._noise(0.35, 600, 3400, 'bandpass', 0.36, 0, 2.2, 0.65);
+  }
+
+  playSwitch() {
+    this.unlock();
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    // Heavy iron lever clunk + bright rune unlock chime!
+    this._tone(145, 55, 0.1, 'sine', 0.55, 0, 0.2, true);
+    this._noise(0.06, 2600, 1100, 'bandpass', 0.42, 0, 2.8);
+    this._tone(523.25, 783.99, 0.24, 'triangle', 0.28, 0.06, 0.55);
+  }
+
+  playCrusherThud() {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    this._tone(88, 24, 0.32, 'sine', 0.72, 0, 0.45, true);
+    this._noise(0.26, 620, 140, 'lowpass', 0.62, 0, 1.1, 0.45, true);
+  }
+
+  playHazardBurn() {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    this._noise(0.22, 3200, 1200, 'bandpass', 0.34, 0, 1.4, 0.2);
+    this._tone(125, 65, 0.14, 'sawtooth', 0.22, 0, 0.15, true);
   }
 }

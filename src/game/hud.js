@@ -96,6 +96,12 @@ export function renderHudAndOverlays(ctx, game) {
     ctx.fillStyle = `rgba(255, 212, 102, ${Math.min(0.24, game.pickupFlash * 0.24)})`;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   }
+  // Teleport Mirror/Pad Violet Flash!
+  if ((game.teleFlash || 0) > 0.02) {
+    const a = Math.min(0.45, game.teleFlash * 0.45);
+    ctx.fillStyle = `rgba(175, 58, 245, ${a.toFixed(3)})`;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  }
   // Crimson Cloak Dash edge wind-flash!
   if (game.dashFlash > 0.02) {
     const a = Math.min(0.32, game.dashFlash * 0.32);
@@ -205,9 +211,9 @@ export function renderHudAndOverlays(ctx, game) {
     ctx.font = 'bold 9px "Courier New", monospace';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffda7a';
-    const label = activeBoss.bossPhase === 1
-      ? 'THE BIG BAD WOLF ("GRANDMA")'
-      : 'THE BIG BAD WOLF — LYCAN SOVEREIGN';
+    const label = activeBoss.mode === 'boss_witch'
+      ? (activeBoss.bossPhase === 1 ? 'THE CANDY WITCH (BABA YAGA)' : 'THE CANDY WITCH — GRAND MATRON OF THE OVEN')
+      : (activeBoss.bossPhase === 1 ? 'THE BIG BAD WOLF ("GRANDMA")' : 'THE BIG BAD WOLF — LYCAN SOVEREIGN');
     ctx.fillText(label, VIEW_W / 2, by + 6);
 
     ctx.fillStyle = '#290c14';
@@ -418,18 +424,21 @@ export function renderHudAndOverlays(ctx, game) {
   ctx.fillStyle = '#ccb6a4';
   ctx.fillText('HEALTH', 162, y0 + 53);
 
-  // ARMS (1-5)
-  ctx.font = 'bold 9.5px "Courier New", monospace';
+  // ARMS (1-8)
+  ctx.font = 'bold 9px "Courier New", monospace';
   ctx.fillStyle = '#ccb6a4';
-  ctx.fillText('ARMS', 253, y0 + 19);
+  ctx.fillText('ARMS', 253, y0 + 18);
   const slots = [
-    { num: '1', id: 'hatchet', x: 233, y: y0 + 36 },
-    { num: '2', id: 'flintlock', x: 253, y: y0 + 36 },
-    { num: '3', id: 'shotgun', x: 273, y: y0 + 36 },
-    { num: '4', id: 'crossbow', x: 242, y: y0 + 53 },
-    { num: '5', id: 'lantern', x: 264, y: y0 + 53 },
+    { num: '1', id: 'hatchet', x: 230, y: y0 + 35 },
+    { num: '2', id: 'flintlock', x: 245, y: y0 + 35 },
+    { num: '3', id: 'shotgun', x: 261, y: y0 + 35 },
+    { num: '4', id: 'crossbow', x: 276, y: y0 + 35 },
+    { num: '5', id: 'lantern', x: 230, y: y0 + 53 },
+    { num: '6', id: 'crankgun', x: 245, y: y0 + 53 },
+    { num: '7', id: 'mortar', x: 261, y: y0 + 53 },
+    { num: '8', id: 'grimoire', x: 276, y: y0 + 53 },
   ];
-  ctx.font = 'bold 14px "Courier New", monospace';
+  ctx.font = 'bold 12px "Courier New", monospace';
   for (const s of slots) {
     const owned = player.weapons.has(s.id);
     const active = player.weapon === s.id;
@@ -522,15 +531,23 @@ function renderAutomap(ctx, game) {
       const rx = ox + x * tile;
       const ry = oy + y * tile;
       if (cell === 0) {
+        const fc = level.floorGrid?.[y]?.[x] || 0;
         const fh = level.floorHGrid?.[y]?.[x] || 0;
-        ctx.fillStyle = fh > 0.3 ? '#342840' : fh > 0.05 ? '#271e33' : fh < -0.1 ? '#110d18' : '#1b1524';
+        ctx.fillStyle = fc === 4 ? '#1e5c2c'
+          : fc === 5 ? '#7c2414'
+          : fc === 9 ? '#8c32c8'
+          : fh > 0.3 ? '#342840' : fh > 0.05 ? '#271e33' : fh < -0.1 ? '#110d18' : '#1b1524';
         ctx.fillRect(rx, ry, tile, tile);
       } else if (isDoorTile(cell)) {
         ctx.fillStyle =
           cell === 11 ? '#f0be46' :
           cell === 12 ? '#d4e6fa' :
-          cell === 13 ? '#ff384e' : '#a67648';
+          cell === 13 ? '#ff384e' :
+          cell === 25 ? '#46e888' : '#a67648';
         ctx.fillRect(rx + 1, ry + 1, tile - 2, tile - 2);
+      } else if (cell === 23 || cell === 24) {
+        ctx.fillStyle = cell === 24 ? '#46e888' : '#ff4d66';
+        ctx.fillRect(rx, ry, tile, tile);
       } else if (isSeeThroughWall(cell)) {
         ctx.fillStyle = cell === 17 ? '#80887e' : '#68768c';
         ctx.fillRect(rx + 2, ry + 2, tile - 4, tile - 4);
