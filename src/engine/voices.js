@@ -1,7 +1,8 @@
-// Red Riding Hood Duke-Style Voice Engine!
+// Red Riding Hood Duke-Style Voice Engine — Anti-Spam Shuffle-Bag Pacing!
 // Plays baked ElevenLabs MP3 clips from assets/voices/<id>.mp3 automatically when present
-// (listed in assets/voices/manifest.json), with crisp Web Speech API + subtitle fallback
-// until ElevenLabs voice packs are generated!
+// (listed in assets/voices/manifest.json), with Web Speech + caption fallback.
+// Uses per-category shuffle decks + global recent-line memory + generous cooldowns
+// so Red drops punchy, unrepeated dark-humor lines without ever spamming!
 
 import { VOICE_LINES } from '../game/voiceLines.js';
 
@@ -23,7 +24,8 @@ export class VoiceEngine {
     this.activeLine = null; // { id, text, timer, total, prio }
     this.globalCooldown = 0;
     this.catCooldowns = new Map();
-    this.lastLineIdByCat = new Map();
+    this.decks = new Map(); // Shuffle-bag per category (zero repeats until full deck plays!)
+    this.recentIds = []; // Global recent-history memory (last 18 lines)
 
     this._loadManifest();
     this._initSpeechVoices();
@@ -37,7 +39,7 @@ export class VoiceEngine {
       const ids = Array.isArray(data) ? data : (data.ids || []);
       for (const id of ids) this.manifest.add(id);
     } catch (_) {
-      // No baked ElevenLabs pack yet — Web Speech + captions seamlessly active!
+      // No baked ElevenLabs pack yet — Web Speech + captions active!
     }
   }
 
@@ -46,10 +48,7 @@ export class VoiceEngine {
     const pick = () => {
       const voices = window.speechSynthesis.getVoices() || [];
       const en = voices.filter((v) => /^en/i.test(v.lang));
-      // Prefer crisp expressive English female voices (Samantha, Karen, Victoria, Google US English, Zira)
-      const preferred = [
-        'Samantha', 'Karen', 'Victoria', 'Tessa', 'Ava', 'Zira', 'Google US English',
-      ];
+      const preferred = ['Samantha', 'Karen', 'Victoria', 'Tessa', 'Ava', 'Zira', 'Google US English'];
       for (const name of preferred) {
         const hit = en.find((v) => v.name.includes(name));
         if (hit) { this.preferredVoice = hit; return; }
@@ -102,8 +101,38 @@ export class VoiceEngine {
     return !!(this.activeLine && this.activeLine.timer > 0.25);
   }
 
+  _drawFromDeck(category, pool) {
+    let deck = this.decks.get(category);
+    if (!deck || deck.length === 0) {
+      deck = pool.slice();
+      // Fisher-Yates shuffle
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+      // Avoid putting the most recently spoken line at the very front of the fresh deck!
+      const lastRecent = this.recentIds[this.recentIds.length - 1];
+      if (deck.length > 1 && deck[deck.length - 1].id === lastRecent) {
+        [deck[0], deck[deck.length - 1]] = [deck[deck.length - 1], deck[0]];
+      }
+      this.decks.set(category, deck);
+    }
+    // Prefer a line not in global recent history when possible
+    let pickIdx = deck.length - 1;
+    for (let i = deck.length - 1; i >= 0; i--) {
+      if (!this.recentIds.includes(deck[i].id)) {
+        pickIdx = i;
+        break;
+      }
+    }
+    const [chosen] = deck.splice(pickIdx, 1);
+    this.recentIds.push(chosen.id);
+    if (this.recentIds.length > 18) this.recentIds.shift();
+    return chosen;
+  }
+
   /**
-   * Trigger a Duke-style one-liner from a category with smart anti-spam & priority!
+   * Trigger a Duke-style one-liner with strict anti-spam cooldowns and shuffle-bag variety!
    */
   say(category, opts = {}) {
     if (this.mode === 'off') return false;
@@ -115,19 +144,17 @@ export class VoiceEngine {
     if (!force && Math.random() > chance) return false;
 
     const linePrio = pool[0].prio || 1;
+    // Never interrupt an actively speaking line unless forced (e.g. Boss Phase 2 or manual Taunt)
     if (!force) {
+      if (this.activeLine && this.activeLine.timer > 0.1) return false;
       if (this.catCooldowns.has(category)) return false;
-      if (this.globalCooldown > 0 && linePrio < 3) return false;
-      if (this.activeLine && this.activeLine.prio >= linePrio && this.activeLine.timer > 0.6) return false;
+      if (this.globalCooldown > 0) return false;
+    } else if (this.activeLine && this.activeLine.prio > linePrio && this.activeLine.timer > 0.5) {
+      return false;
     }
 
-    // Pick a line without repeating the previous one from this category
-    const lastId = this.lastLineIdByCat.get(category);
-    const candidates = pool.length > 1 ? pool.filter((l) => l.id !== lastId) : pool;
-    const chosen = candidates[Math.floor(Math.random() * candidates.length)];
-    this.lastLineIdByCat.set(category, chosen.id);
-
-    const estDur = Math.max(2.2, Math.min(4.8, 1.35 + chosen.text.length * 0.052));
+    const chosen = this._drawFromDeck(category, pool);
+    const estDur = Math.max(2.3, Math.min(4.8, 1.35 + chosen.text.length * 0.052));
     this.activeLine = {
       id: chosen.id,
       text: chosen.text,
@@ -136,12 +163,15 @@ export class VoiceEngine {
       prio: chosen.prio || 1,
     };
 
-    this.globalCooldown = opts.globalCooldown ?? (linePrio >= 3 ? 1.8 : 3.2);
-    this.catCooldowns.set(category, opts.catCooldown ?? (category === 'taunt' ? 2.0 : 6.5));
+    // Generous spacing so Red's voice feels iconic & punchy, never chatty or spammy!
+    const defaultGlobal = category === 'taunt' ? 3.5 : (linePrio >= 3 ? 6.5 : 11.5);
+    const defaultCat = category === 'taunt' ? 3.5 : (linePrio >= 3 ? 12.0 : 24.0);
+    this.globalCooldown = opts.globalCooldown ?? defaultGlobal;
+    this.catCooldowns.set(category, opts.catCooldown ?? defaultCat);
 
     if (this.mode === 'on') {
       if (this.soundEngine && typeof this.soundEngine.duckMusic === 'function') {
-        this.soundEngine.duckMusic(Math.min(3.0, estDur * 0.8), 0.56);
+        this.soundEngine.duckMusic(Math.min(3.2, estDur * 0.85), 0.52);
       }
       this._playClipOrSpeech(chosen);
     }
@@ -151,12 +181,11 @@ export class VoiceEngine {
   _playClipOrSpeech(line) {
     this.stopAudio();
 
-    // 1. Real ElevenLabs baked MP3 clip (zero latency when generated!)
     if (this.manifest.has(line.id)) {
       let aud = this.audioCache.get(line.id);
       if (!aud) {
         aud = new Audio(`assets/voices/${line.id}.mp3`);
-        aud.volume = 0.92;
+        aud.volume = 0.94;
         this.audioCache.set(line.id, aud);
       }
       this.currentAudio = aud;
@@ -165,7 +194,6 @@ export class VoiceEngine {
       return;
     }
 
-    // 2. Crisp Web Speech API fallback until ElevenLabs voice pack is baked!
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
         const u = new SpeechSynthesisUtterance(line.text);

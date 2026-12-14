@@ -320,7 +320,7 @@ function handleMeleeStrike(game, wDef) {
     game.addShake(5.5);
     audio.playParry();
     game.showCallout('PARRY! 2.5x', '#8cf0ff', 1.25);
-    if (game.voices) game.voices.say('parry', { force: true });
+    if (game.voices) game.voices.say('parry', { chance: 0.7 });
   }
 
   for (const e of enemies) {
@@ -341,7 +341,7 @@ function handleMeleeStrike(game, wDef) {
         game.spawnParticles(e.x, e.y, (e.z || 0) + 0.16, 7, packABGR(175, 14, 28));
         game.addDecal(e.x + (Math.random() - 0.5) * 0.2, e.y + (Math.random() - 0.5) * 0.2, 0.2, packABGR(96, 8, 18));
         audio.playMeleeHit();
-        if (game.voices) game.voices.say('corpse_kick', { chance: 0.9 });
+        if (game.voices) game.voices.say('corpse_kick', { chance: 0.35 });
       }
     }
   }

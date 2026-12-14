@@ -492,7 +492,7 @@ export function renderHudAndOverlays(ctx, game) {
 
 function renderAutomap(ctx, game) {
   const { level, player } = game;
-  const tile = 11;
+  const tile = Math.max(6, Math.min(11, Math.floor(264 / Math.max(level.h, 1)), Math.floor(560 / Math.max(level.w, 1))));
   const mapW = level.w * tile;
   const mapH = level.h * tile;
   const ox = Math.floor((VIEW_W - mapW) / 2);
@@ -502,7 +502,7 @@ function renderAutomap(ctx, game) {
   const footerText = `KILLS ${game.kills}/${game.enemies.length} • SECRETS ${game.secretsFound}/${level.totalSecrets} • ${objText}`;
   ctx.save();
   ctx.font = 'bold 9px "Courier New", monospace';
-  const boxW = Math.max(mapW + 28, Math.ceil(ctx.measureText(footerText).width) + 26);
+  const boxW = Math.min(VIEW_W - 16, Math.max(mapW + 28, Math.ceil(ctx.measureText(footerText).width) + 26));
   const boxX = Math.floor((VIEW_W - boxW) / 2);
   ctx.fillStyle = 'rgba(10, 7, 14, 0.9)';
   ctx.fillRect(boxX, oy - 24, boxW, mapH + 46);

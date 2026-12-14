@@ -1,6 +1,7 @@
-// 3 True 2.5D Multi-Elevation Gothic Fairy-Tale Levels (E1M1, E1M2, E1M3)
-// Now with per-tile floor elevation (floorH: stairs, overlooks, balconies, sunken pits!)
-// and per-tile variable ceiling height (ceilH: cozy cabins, soaring 2.4x cathedral shrines, open sky!)
+// 6-Chapter True 2.5D Multi-Elevation Campaign (E1M1–E1M6) + Endless Blood Moon Horde Arena!
+// Features per-tile variable floor elevation (stairs, overlooks, canals, sunken pits),
+// real-time moving stone lifts, variable ceiling heights (cozy cabins to soaring 2.7m cathedrals),
+// blind sealed ambush rooms, multi-key progression, and hidden secrets!
 
 const WALL_CHAR_MAP = {
   '.': 0,
@@ -80,12 +81,17 @@ function buildSectorGrids(w, h, defaultCeilCode, defaultCeilH, zones = []) {
 }
 
 const RAW_LEVELS = [
+  // ==========================================================================
+  // E1M1: THE WHISPERING WOODS (20x17)
+  // ==========================================================================
   {
     id: 'E1M1',
+    shortName: 'WOODS',
     name: 'E1M1: THE WHISPERING WOODS',
-    story: 'You left a trail of pelts, brass casings, and deeply traumatized squirrels across the Whispering Woods. The forest HOA is gonna be furious.',
+    story: 'You left a trail of pelts, brass casings, and deeply traumatized squirrels across the Whispering Woods. Ahead creaks the Huntsman\'s Timber Mill.',
     outdoor: true,
     hasLightning: true,
+    musicMode: 'e1m1',
     floorTex: 'forest',
     ceilTex: 'wood',
     ambient: [0.54, 0.56, 0.72],
@@ -94,23 +100,15 @@ const RAW_LEVELS = [
     startAngle: Math.PI / 2,
     bossRequired: false,
     zones: [
-      // Main Forest Clearing Cobblestone Courtyard (ground level 0.0, open sky!)
       { x0: 1, y0: 6, x1: 11, y1: 13, floor: 1, ceil: 0, floorH: 0.0, ceilH: 0 },
-      // RAISED TRAILHEAD OVERLOOK (+0.44m!) looking DOWN over the clearing & cottage!
       { x0: 1, y0: 1, x1: 4, y1: 5, floor: 1, ceil: 0, floorH: 0.44, ceilH: 0 },
-      // Wide Stone Staircase Step descending from Overlook (+0.22m)
       { x0: 1, y0: 6, x1: 4, y1: 6, floor: 3, ceil: 0, floorH: 0.22, ceilH: 0 },
-      // SUNKEN MOSSY FOREST HOLLOW behind the cabin (-0.22m)
       { x0: 1, y0: 14, x1: 11, y1: 15, floor: 0, ceil: 0, floorH: -0.22, ceilH: 0 },
-      // Raised Timber Porch & Woodsman's Cabin Interior (+0.24m floor, cozy 1.48m oak rafter roof!)
       { x0: 1, y0: 10, x1: 3, y1: 14, floor: 2, ceil: 1, floorH: 0.24, ceilH: 1.48 },
-      // North-East Mossy Stone Watchtower (soaring 2.05m vaulted ceiling + tiered stone steps!)
       { x0: 6, y0: 1, x1: 11, y1: 6, floor: 3, ceil: 2, floorH: 0.22, ceilH: 2.05 },
       { x0: 6, y0: 1, x1: 11, y1: 4, floor: 3, ceil: 2, floorH: 0.44, ceilH: 2.05 },
-      // South-East Stained-Glass Cathedral Shrine (soaring 2.35m roof + stepped Brass Key altar!)
       { x0: 12, y0: 9, x1: 18, y1: 15, floor: 3, ceil: 2, floorH: 0.22, ceilH: 2.35 },
       { x0: 14, y0: 12, x1: 17, y1: 14, floor: 3, ceil: 2, floorH: 0.48, ceilH: 2.35 },
-      // Old Bridge Ravine behind Brass Gate (sunken -0.26m ravine -> raised +0.26m Exit Altar!)
       { x0: 12, y0: 1, x1: 18, y1: 7, floor: 1, ceil: 0, floorH: -0.26, ceilH: 0 },
       { x0: 12, y0: 4, x1: 12, y1: 4, floor: 3, ceil: 0, floorH: 0.22, ceilH: 0 },
       { x0: 13, y0: 4, x1: 13, y1: 4, floor: 3, ceil: 0, floorH: 0.0, ceilH: 0 },
@@ -118,7 +116,6 @@ const RAW_LEVELS = [
       { x0: 17, y0: 4, x1: 18, y1: 4, floor: 3, ceil: 0, floorH: 0.26, ceilH: 0 },
     ],
     lifts: [
-      // Watchtower mechanical stone lift (step on or press E to ride up to +0.52m!)
       { x0: 7, y0: 5, x1: 7, y1: 5, lowH: 0.22, highH: 0.52, speed: 0.42, autoCycle: false },
     ],
     rows: [
@@ -141,12 +138,86 @@ const RAW_LEVELS = [
       '####################',
     ],
   },
+
+  // ==========================================================================
+  // E1M2: THE HUNTSMAN'S MILL (26x21 — NEW! Timber Sawmill, Millrace & Barn)
+  // ==========================================================================
   {
     id: 'E1M2',
-    name: 'E1M2: RUINS OF THE BLOOD MOON',
-    story: 'The Blood Moon Crypt is now 100% monster-free and 400% more flammable. Ahead glow Grandma\'s manor windows—and something smells suspiciously like wet dog.',
+    shortName: 'MILL',
+    name: 'E1M2: THE HUNTSMAN\'S MILL',
+    story: 'You turned the Huntsman\'s Sawmill into kindling and cleared the floodgate. Ahead loom the cursed Ruins of the Blood Moon.',
     outdoor: true,
     hasLightning: true,
+    musicMode: 'e1m2',
+    floorTex: 'forest',
+    ceilTex: 'wood',
+    ambient: [0.50, 0.50, 0.68],
+    fog: [12, 9, 20],
+    fogDist: 15.0,
+    startAngle: 0,
+    bossRequired: false,
+    zones: [
+      // Main Outdoor Logging Courtyard (0.0m, open storm sky)
+      { x0: 1, y0: 1, x1: 24, y1: 19, floor: 1, ceil: 0, floorH: 0.0, ceilH: 0 },
+      // NW Elevated Logging Deck (+0.44m) + wide east & south stairs (+0.22m)
+      { x0: 1, y0: 1, x1: 6, y1: 6, floor: 2, ceil: 0, floorH: 0.44, ceilH: 0 },
+      { x0: 6, y0: 2, x1: 7, y1: 5, floor: 3, ceil: 0, floorH: 0.22, ceilH: 0 },
+      { x0: 5, y0: 7, x1: 6, y1: 7, floor: 3, ceil: 0, floorH: 0.22, ceilH: 0 },
+      // Central Sunken Millrace Canal (-0.24m) with cobblestone bridges (0.0m)!
+      { x0: 8, y0: 1, x1: 14, y1: 19, floor: 3, ceil: 0, floorH: -0.24, ceilH: 0 },
+      { x0: 8, y0: 4, x1: 14, y1: 5, floor: 2, ceil: 0, floorH: 0.0, ceilH: 0 },
+      { x0: 8, y0: 13, x1: 14, y1: 14, floor: 2, ceil: 0, floorH: 0.0, ceilH: 0 },
+      // SW Huntsman's Bunkhouse & Ambush Barn (+0.22m, cozy 1.56m oak rafters)
+      { x0: 1, y0: 9, x1: 7, y1: 19, floor: 2, ceil: 1, floorH: 0.22, ceilH: 1.56 },
+      { x0: 1, y0: 16, x1: 6, y1: 19, floor: 2, ceil: 1, floorH: 0.44, ceilH: 1.75 },
+      // NE Two-Story Sawmill Workshop (+0.22m -> +0.46m raised loft, soaring 2.25m rafters!)
+      { x0: 15, y0: 1, x1: 24, y1: 10, floor: 2, ceil: 1, floorH: 0.22, ceilH: 2.25 },
+      { x0: 19, y0: 1, x1: 24, y1: 6, floor: 2, ceil: 1, floorH: 0.46, ceilH: 2.25 },
+      // SE Floodgate Courtyard & Raised Dam Exit Altar (+0.24m)
+      { x0: 15, y0: 11, x1: 24, y1: 19, floor: 1, ceil: 0, floorH: 0.0, ceilH: 0 },
+      { x0: 21, y0: 14, x1: 24, y1: 18, floor: 3, ceil: 0, floorH: 0.24, ceilH: 0 },
+    ],
+    lifts: [
+      // Sawmill mechanical timber hoist (auto-cycles +0.22m <-> +0.48m!)
+      { x0: 17, y0: 4, x1: 18, y1: 4, lowH: 0.22, highH: 0.48, speed: 0.36, autoCycle: true, dwell: 3.0 },
+    ],
+    rows: [
+      '##########################',
+      '#....t^...t...#CCWCCCCWCC#',
+      '#.@..p^.......#C..p...t.C#',
+      '#.....^..w....#C..h..R..C#',
+      '#...j.........1.....o...C#',
+      '#.....^....h..#C..w....yC#',
+      '#..a..^..o....#C.m...h..C#',
+      '#####..###....#CC?CCCCCCC#',
+      '#..T.....#....#C.k..q.c.C#',
+      '#CCWCCC..#.t..#CCCCCCCCCC#',
+      '#C.p..C..#....#...j..t..##',
+      '#C.h..C..#.w..#..w......##',
+      '#C.o..D..#....#.....o...##',
+      '#C..w.D.......2..h...v..##',
+      '#C.m..C..#.i..#..t......##',
+      '#CCDDCC..#....#.....w...##',
+      '#C.b.hC..#.t..#..m..a...##',
+      '#C..p.C..#....#......p.X##',
+      '#C?CCCC..#.u..#...t.....##',
+      '#Ck.s.C..#.m..#...j.....##',
+      '##########################',
+    ],
+  },
+
+  // ==========================================================================
+  // E1M3: RUINS OF THE BLOOD MOON (22x17 — Classic Vaulted Crypt & Cloister)
+  // ==========================================================================
+  {
+    id: 'E1M3',
+    shortName: 'RUINS',
+    name: 'E1M3: RUINS OF THE BLOOD MOON',
+    story: 'The Blood Moon Crypt is now 100% monster-free and 400% more flammable. Ahead yawns the entrance to the Catacombs of the Briar.',
+    outdoor: true,
+    hasLightning: true,
+    musicMode: 'e1m2',
     floorTex: 'stone',
     ceilTex: 'stone',
     ambient: [0.46, 0.44, 0.64],
@@ -155,30 +226,22 @@ const RAW_LEVELS = [
     startAngle: Math.PI / 2,
     bossRequired: false,
     zones: [
-      // Elevated Ruin Overlook Start (+0.48m!)
       { x0: 1, y0: 1, x1: 5, y1: 4, floor: 3, ceil: 0, floorH: 0.48, ceilH: 0 },
       { x0: 1, y0: 5, x1: 5, y1: 5, floor: 3, ceil: 0, floorH: 0.24, ceilH: 0 },
-      // Secret Sunfire Crypt Vault (+0.48m raised vaulted chamber)
       { x0: 6, y0: 1, x1: 13, y1: 4, floor: 3, ceil: 2, floorH: 0.48, ceilH: 1.9 },
-      // Central Sunken Blood-Moon Courtyard (-0.22m sunken battle pit with stepped landings!)
       { x0: 1, y0: 6, x1: 13, y1: 9, floor: 1, ceil: 0, floorH: -0.22, ceilH: 0 },
       { x0: 2, y0: 6, x1: 5, y1: 6, floor: 3, ceil: 0, floorH: 0.0, ceilH: 0 },
       { x0: 6, y0: 6, x1: 11, y1: 7, floor: 3, ceil: 0, floorH: 0.04, ceilH: 0 },
-      // West Corridor Stairway up to Crypt Side Door
       { x0: 1, y0: 10, x1: 5, y1: 14, floor: 3, ceil: 0, floorH: 0.0, ceilH: 0 },
-      // Inner Vaulted Crypt Wing (sunken -0.32m central bone pit -> raised +0.25m Silver Key shrine!)
       { x0: 6, y0: 9, x1: 13, y1: 15, floor: 3, ceil: 2, floorH: 0.0, ceilH: 1.95 },
       { x0: 8, y0: 11, x1: 11, y1: 13, floor: 3, ceil: 2, floorH: -0.28, ceilH: 1.95 },
       { x0: 8, y0: 14, x1: 11, y1: 14, floor: 3, ceil: 2, floorH: 0.04, ceilH: 1.95 },
-      // North-East Raised Ruby Cloister (+0.26m -> +0.52m Ruby Pedestal, soaring 2.25m ceiling!)
       { x0: 14, y0: 1, x1: 20, y1: 8, floor: 3, ceil: 2, floorH: 0.24, ceilH: 2.25 },
       { x0: 16, y0: 2, x1: 19, y1: 4, floor: 3, ceil: 2, floorH: 0.50, ceilH: 2.25 },
-      // South-East Manor Approach Courtyard (terraced steps down to Exit!)
       { x0: 14, y0: 9, x1: 20, y1: 15, floor: 1, ceil: 0, floorH: 0.0, ceilH: 0 },
       { x0: 18, y0: 9, x1: 20, y1: 11, floor: 3, ceil: 0, floorH: 0.26, ceilH: 0 },
     ],
     lifts: [
-      // Sunken Crypt sacrificial lift (oscillates smoothly from the -0.28m bone pit up to +0.16m!)
       { x0: 9, y0: 12, x1: 10, y1: 12, lowH: -0.28, highH: 0.16, speed: 0.34, autoCycle: true, dwell: 3.2 },
     ],
     rows: [
@@ -201,63 +264,229 @@ const RAW_LEVELS = [
       '######################',
     ],
   },
+
+  // ==========================================================================
+  // E1M4: CATACOMBS OF THE BRIAR (26x21 — NEW! Subterranean 3-Key Mega-Crypt)
+  // ==========================================================================
   {
-    id: 'E1M3',
-    name: 'E1M3: GRANDMA\'S MANOR',
-    story: 'Grandma is safe and the Big Bad Wolf is vanquished!',
+    id: 'E1M4',
+    shortName: 'CATACOMBS',
+    name: 'E1M4: CATACOMBS OF THE BRIAR',
+    story: 'You blasted your way out of the sunken bone-pits and emerged beneath the storm clouds. Ahead sprawl the terraced gardens of Grandma\'s Estate.',
     outdoor: false,
     hasLightning: false,
+    musicMode: 'e1m3',
+    floorTex: 'stone',
+    ceilTex: 'stone',
+    ambient: [0.44, 0.42, 0.60],
+    fog: [12, 7, 19],
+    fogDist: 14.0,
+    startAngle: 0,
+    bossRequired: false,
+    zones: [
+      // Default vaulted crypt (0.0m, 2.05m stone ceiling)
+      { x0: 1, y0: 1, x1: 24, y1: 19, floor: 3, ceil: 2, floorH: 0.0, ceilH: 2.05 },
+      // West Entry Hall (+0.24m)
+      { x0: 1, y0: 7, x1: 6, y1: 13, floor: 3, ceil: 2, floorH: 0.24, ceilH: 1.95 },
+      // Central Soaring Ossuary Nave (-0.24m sunken floor, soaring 2.55m cathedral ceiling!)
+      { x0: 7, y0: 6, x1: 17, y1: 14, floor: 3, ceil: 2, floorH: -0.24, ceilH: 2.55 },
+      // Raised Ossuary Entry & East/North/South Bridge Steps (0.0m)
+      { x0: 7, y0: 9, x1: 8, y1: 11, floor: 3, ceil: 2, floorH: 0.0, ceilH: 2.55 },
+      { x0: 16, y0: 9, x1: 17, y1: 11, floor: 3, ceil: 2, floorH: 0.0, ceilH: 2.55 },
+      { x0: 11, y0: 6, x1: 13, y1: 7, floor: 3, ceil: 2, floorH: 0.0, ceilH: 2.55 },
+      { x0: 11, y0: 13, x1: 13, y1: 14, floor: 3, ceil: 2, floorH: 0.0, ceilH: 2.55 },
+      // North Brass Tomb Wing (+0.22m, 1.85m vault)
+      { x0: 1, y0: 1, x1: 17, y1: 5, floor: 3, ceil: 2, floorH: 0.22, ceilH: 1.85 },
+      // South Torture Vaults (-0.22m, claustrophobic 1.58m ceiling!)
+      { x0: 1, y0: 15, x1: 17, y1: 19, floor: 3, ceil: 2, floorH: -0.22, ceilH: 1.58 },
+      // East High Stained-Glass Reliquary (+0.24m -> +0.48m altar, 2.50m cathedral ceiling!)
+      { x0: 18, y0: 7, x1: 24, y1: 19, floor: 3, ceil: 2, floorH: 0.24, ceilH: 2.50 },
+      { x0: 21, y0: 11, x1: 24, y1: 16, floor: 3, ceil: 2, floorH: 0.48, ceilH: 2.50 },
+      // Smooth threshold step between South Torture Vault (-0.22m) and SE Reliquary Cache (+0.24m)
+      { x0: 17, y0: 18, x1: 17, y1: 18, floor: 3, ceil: 2, floorH: 0.02, ceilH: 1.95 },
+      // NE Ruby Ascent Exit Crypt (+0.24m -> +0.46m)
+      { x0: 18, y0: 1, x1: 24, y1: 6, floor: 3, ceil: 2, floorH: 0.24, ceilH: 2.15 },
+      { x0: 22, y0: 1, x1: 24, y1: 4, floor: 3, ceil: 2, floorH: 0.46, ceilH: 2.15 },
+    ],
+    lifts: [
+      // Central Ossuary twin rising burial platforms (-0.24m <-> +0.20m)
+      { x0: 11, y0: 9, x1: 13, y1: 11, lowH: -0.24, highH: 0.20, speed: 0.34, autoCycle: true, dwell: 3.0 },
+    ],
+    rows: [
+      '##########################',
+      '#KKKKKKK#KKKKKKKK#KKGGKKK#',
+      '#Kb.q.cK#K.t..h.K#K.t.v.X#',
+      '#K..w..D...w..i.K#K..o..K#',
+      '#K.m..tK#K..o...K#K.m.p.K#',
+      '#KKKKKKK#KKKDDKKK#KK3KKKK#',
+      '#K.a.p.K#K..t...K#K.....K#',
+      '#KKK?KKK#K.G..G.K#K..t..K#',
+      '#K...t.K#K.w..i.K#K.R..wK#',
+      '#K.@...D...o..o..2..h...K#',
+      '#K..p..D....k....2......G#',
+      '#K.a.t.K#K.R..h.K#K..o..G#',
+      '#K.....K#K.G..G.K#K.v..rK#',
+      '#KKKKKKK#K..t...K#K..t..G#',
+      '#K.e.f.K#KKK11KKK#K.p.q.K#',
+      '#KK?KKKK#K......K#K.m...K#',
+      '#K.y..vD...h..w.K#KKKKKKK#',
+      '#K.t.o.K#K..R...K#K.e.k.K#',
+      '#K.m.p.K#K.t..q.D...a.q.K#',
+      '#KKKKKKK#KKKKKKKK#KKKKKKK#',
+      '##########################',
+    ],
+  },
+
+  // ==========================================================================
+  // E1M5: THE MOONLIT ESTATE (26x21 — NEW! Manor Gardens, Hedge Maze & Gatehouse)
+  // ==========================================================================
+  {
+    id: 'E1M5',
+    shortName: 'ESTATE',
+    name: 'E1M5: THE MOONLIT ESTATE',
+    story: 'The hedge maze is mulched and the outer estate gates stand wide open. Only Grandma\'s Manor—and whatever is wearing her nightgown—remains.',
+    outdoor: true,
+    hasLightning: true,
+    musicMode: 'e1m1',
+    floorTex: 'forest',
+    ceilTex: 'stone',
+    ambient: [0.50, 0.48, 0.70],
+    fog: [12, 8, 22],
+    fogDist: 15.5,
+    startAngle: -Math.PI / 2,
+    bossRequired: false,
+    zones: [
+      // Main Outdoor Manor Grounds (0.0m, open storm sky)
+      { x0: 1, y0: 1, x1: 24, y1: 19, floor: 1, ceil: 0, floorH: 0.0, ceilH: 0 },
+      // South Raised Carriage Overlook (+0.44m) + steps (+0.22m)
+      { x0: 8, y0: 15, x1: 17, y1: 19, floor: 3, ceil: 0, floorH: 0.44, ceilH: 0 },
+      { x0: 10, y0: 14, x1: 15, y1: 14, floor: 3, ceil: 0, floorH: 0.22, ceilH: 0 },
+      // Central Sunken Moonlit Fountain Plaza (-0.22m) with central dais & north/south landings (0.0m)
+      { x0: 8, y0: 6, x1: 17, y1: 13, floor: 1, ceil: 0, floorH: -0.22, ceilH: 0 },
+      { x0: 11, y0: 8, x1: 14, y1: 11, floor: 3, ceil: 0, floorH: 0.0, ceilH: 0 },
+      { x0: 11, y0: 6, x1: 14, y1: 7, floor: 3, ceil: 0, floorH: 0.0, ceilH: 0 },
+      { x0: 10, y0: 13, x1: 15, y1: 13, floor: 3, ceil: 0, floorH: 0.0, ceilH: 0 },
+      // West Claw-Marked Hedge Maze (0.0m, mossy forest floor!) + smooth threshold step to South Overlook (+0.22m)
+      { x0: 1, y0: 7, x1: 7, y1: 19, floor: 0, ceil: 0, floorH: 0.0, ceilH: 0 },
+      { x0: 7, y0: 16, x1: 7, y1: 16, floor: 3, ceil: 0, floorH: 0.22, ceilH: 0 },
+      // NW Stone Guardhouse Armory (+0.22m -> +0.46m, 2.05m vaulted roof)
+      { x0: 1, y0: 1, x1: 7, y1: 6, floor: 3, ceil: 2, floorH: 0.22, ceilH: 2.05 },
+      { x0: 1, y0: 1, x1: 4, y1: 4, floor: 3, ceil: 2, floorH: 0.46, ceilH: 2.05 },
+      // East Stained-Glass Conservatory (+0.24m, soaring 2.35m roof!) + east plaza step (0.0m)
+      { x0: 18, y0: 7, x1: 24, y1: 19, floor: 3, ceil: 2, floorH: 0.24, ceilH: 2.35 },
+      { x0: 17, y0: 6, x1: 18, y1: 6, floor: 3, ceil: 0, floorH: 0.0, ceilH: 0 },
+      // NE Manor Approach Gatehouse (+0.22m -> +0.46m Exit Steps)
+      { x0: 8, y0: 1, x1: 24, y1: 5, floor: 3, ceil: 0, floorH: 0.22, ceilH: 0 },
+      { x0: 19, y0: 6, x1: 24, y1: 6, floor: 3, ceil: 0, floorH: 0.22, ceilH: 0 },
+      { x0: 11, y0: 1, x1: 14, y1: 3, floor: 3, ceil: 0, floorH: 0.46, ceilH: 0 },
+    ],
+    lifts: [
+      // Central Moonlit Fountain Hydraulic Platform (0.0m <-> +0.42m!)
+      { x0: 12, y0: 9, x1: 13, y1: 10, lowH: 0.0, highH: 0.42, speed: 0.34, autoCycle: true, dwell: 3.4 },
+    ],
+    rows: [
+      '##########################',
+      '#SSSSSSS#SSGGXGGSS#SSSSSS#',
+      '#Sr.e.vS#S.t...t.S#S.f.kS#',
+      '#S..o..S#S..v.R..S#S..q.S#',
+      '#S.m.p.S#S..o.o..S#S?SSSS#',
+      '#SS2SSSS#SSS33SSSS#S....S#',
+      '#..t....#....t.......h..S#',
+      '#BB#BB..#..w...w..#SS1SSS#',
+      '#..w.#..#.t.....t.#G.t..G#',
+      '#.#..#..#...i.i...#G..R.G#',
+      '#.#b.#....o..k..o.#G.o..G#',
+      '#.##B#..#...h.h...#G..i.G#',
+      '#..p.#..#.t.....t.#G.w.yG#',
+      '#..T.#..#..w...w..#G.m.pG#',
+      '###..###^^.......^^GGGGGG#',
+      '#..j.m.#..j.....j.#C.a.qC#',
+      '#..w...D.....@....D..h..C#',
+      '#..a.p.#..p..t..q.#C.p.mC#',
+      '#?#BB###..........#C....C#',
+      '#k..e.m#...t...t..#CCCCCC#',
+      '##########################',
+    ],
+  },
+
+  // ==========================================================================
+  // E1M6: GRANDMA'S MANOR — GRAND FINALE (26x21 — Expanded 2-Key Boss Manor!)
+  // ==========================================================================
+  {
+    id: 'E1M6',
+    shortName: 'MANOR',
+    name: 'E1M6: GRANDMA\'S MANOR',
+    story: 'Grandma is safe and the Big Bad Wolf is now a tasteful centerpiece rug!',
+    outdoor: false,
+    hasLightning: false,
+    musicMode: 'e1m3',
     floorTex: 'wood',
     ceilTex: 'wood',
     ambient: [0.56, 0.44, 0.48],
     fog: [18, 7, 13],
-    fogDist: 13.5,
+    fogDist: 14.0,
     startAngle: 0,
     bossRequired: true,
+    bossDoor: '19,18',
     zones: [
-      // Soaring 2.35m Grand Central Foyer & Hall
-      { x0: 6, y0: 1, x1: 14, y1: 11, floor: 2, ceil: 1, floorH: 0.0, ceilH: 2.35 },
-      // Elevated West & East Vestibules / Library Galleries (+0.24m -> +0.46m!)
-      { x0: 1, y0: 1, x1: 5, y1: 8, floor: 2, ceil: 1, floorH: 0.24, ceilH: 2.0 },
-      { x0: 15, y0: 1, x1: 20, y1: 8, floor: 2, ceil: 1, floorH: 0.24, ceilH: 2.0 },
-      { x0: 16, y0: 6, x1: 19, y1: 8, floor: 2, ceil: 1, floorH: 0.46, ceilH: 2.1 },
-      { x0: 17, y0: 8, x1: 17, y1: 9, floor: 2, ceil: 1, floorH: 0.22, ceilH: 2.05 },
-      // Sunken Stone Wine Cellar & Secret Armory (-0.34m sunken floor, low 1.35m vaulted stone ceiling!)
-      { x0: 1, y0: 9, x1: 5, y1: 15, floor: 3, ceil: 2, floorH: -0.26, ceilH: 1.45 },
-      { x0: 1, y0: 9, x1: 5, y1: 9, floor: 3, ceil: 2, floorH: 0.0, ceilH: 1.65 },
-      // GRANDMA'S GRAND PARLOR BOSS ARENA (Soaring 2.65m cathedral rafters + raised +0.28m boss stage!)
-      { x0: 6, y0: 11, x1: 14, y1: 15, floor: 2, ceil: 1, floorH: 0.0, ceilH: 2.65 },
-      { x0: 9, y0: 13, x1: 11, y1: 15, floor: 2, ceil: 1, floorH: 0.28, ceilH: 2.65 },
+      // Soaring 2.45m Grand Central Foyer (x=7..18)
+      { x0: 7, y0: 1, x1: 18, y1: 12, floor: 2, ceil: 1, floorH: 0.0, ceilH: 2.45 },
+      // West Entry Vestibule & Formal Dining Hall (+0.22m, 2.05m ceiling)
+      { x0: 1, y0: 1, x1: 6, y1: 11, floor: 2, ceil: 1, floorH: 0.22, ceilH: 2.05 },
+      // Sunken Stone Wine Cellar & Secret Armory (-0.26m, low 1.56m stone vault!)
+      { x0: 1, y0: 12, x1: 6, y1: 19, floor: 3, ceil: 2, floorH: -0.26, ceilH: 1.56 },
+      { x0: 1, y0: 12, x1: 6, y1: 12, floor: 3, ceil: 2, floorH: 0.0, ceilH: 1.80 },
+      { x0: 6, y0: 16, x1: 6, y1: 16, floor: 3, ceil: 2, floorH: -0.12, ceilH: 1.95 },
+      // East Raised Library & Two-Tier Gallery (+0.24m -> +0.46m, 2.25m ceiling)
+      { x0: 19, y0: 1, x1: 24, y1: 13, floor: 2, ceil: 1, floorH: 0.24, ceilH: 2.25 },
+      { x0: 21, y0: 6, x1: 24, y1: 11, floor: 2, ceil: 1, floorH: 0.46, ceilH: 2.25 },
+      // GRANDMA'S GRAND PARLOR BOSS ARENA (Soaring 2.70m rafters + raised +0.28m boss dais!)
+      { x0: 7, y0: 13, x1: 18, y1: 19, floor: 2, ceil: 1, floorH: 0.0, ceilH: 2.70 },
+      { x0: 11, y0: 15, x1: 14, y1: 18, floor: 2, ceil: 1, floorH: 0.28, ceilH: 2.70 },
       // Grandma's Raised Sanctuary Alcove (+0.24m)
-      { x0: 15, y0: 14, x1: 20, y1: 15, floor: 2, ceil: 1, floorH: 0.24, ceilH: 2.1 },
+      { x0: 19, y0: 14, x1: 24, y1: 19, floor: 2, ceil: 1, floorH: 0.24, ceilH: 2.15 },
+    ],
+    lifts: [
+      // Foyer Grand Service Lift (auto-cycles 0.0m <-> +0.42m overlooking the foyer!)
+      { x0: 12, y0: 5, x1: 13, y1: 5, lowH: 0.0, highH: 0.42, speed: 0.36, autoCycle: true, dwell: 3.2 },
     ],
     rows: [
-      '######################',
-      '#MMWMMMWMMMMMMMWMMWMM#',
-      '#M.@t.D...h...D..t..M#',
-      '#M.p..M..t.t..M..i..M#',
-      '#M.q..M.o...o.M..e..M#',
-      '#MMDMMM...v...MMMDMMM#',
-      '#L....D.......D....LM#',
-      '#L..p.M.m...p.M.a..LM#',
-      '#L..a.M...t...M..r.LM#',
-      '#LL?MMM..R.w..MMMDLLM#',
-      '#Mk.e.M.......M....mM#',
-      '#M.m..MMM33MMMM..h..M#',
-      '#M..o.M.t...t.M..o.eM#',
-      '#M.p..M..m.p..MMMMMMM#',
-      '#M....M...Z...M....gM#',
-      '#M.q..M.t...t.D..t.XM#',
-      '#MMWMMMMMMMMMMMMMMWMM#',
+      '##########################',
+      '#MMWMMMWMMMMMMMMMMWMMMWMM#',
+      '#M.@t.D....h..h....1..t.M#',
+      '#M.p..M..t......t..M.i..M#',
+      '#M.q..M..o......o..M..e.M#',
+      '#MMDMMM.....k......MMMDMM#',
+      '#L....D.....v......D...LM#',
+      '#L..h.M..m......p..M.R.LM#',
+      '#L.b..M.....t......M..rLM#',
+      '#L..p.M..R......w..M.a.LM#',
+      '#LM?MMM............MM?MLM#',
+      '#M.k.eM..o......o..M.f.eM#',
+      '#M..a.MMMMMM33MMMMMM.m.pM#',
+      '#MMDMMM.t........t.MMMMMM#',
+      '#M.m..M..m..p..q...M....M#',
+      '#M..o.M.....Z......M.t..M#',
+      '#M.w..D..o......o..M....M#',
+      '#M.p..M.....t......M..g.M#',
+      '#M.q..M.t........t.D..tXM#',
+      '#M.a.eM..m..p..e...M....M#',
+      '#MMWMMMMMMMMMMMMMMMMMMWMM#',
     ],
   },
+
+  // ==========================================================================
+  // ARENA: BLOOD MOON HORDE COLOSSEUM (19x19 — Endless Wave Survival!)
+  // ==========================================================================
   {
     id: 'ARENA',
+    shortName: 'ARENA',
     name: 'BLOOD MOON HORDE ARENA',
     story: 'How long can Red hold the Blood Moon Colosseum?',
     outdoor: true,
     hasLightning: true,
     isArena: true,
+    musicMode: 'boss',
     floorTex: 'cobble',
     ceilTex: 'stone',
     ambient: [0.52, 0.46, 0.68],
@@ -266,9 +495,7 @@ const RAW_LEVELS = [
     startAngle: -Math.PI / 2,
     bossRequired: false,
     zones: [
-      // Main Blood-Moon Colosseum Courtyard (0.0m, open storm sky!)
       { x0: 1, y0: 1, x1: 17, y1: 17, floor: 1, ceil: 0, floorH: 0.0, ceilH: 0 },
-      // 4 Raised Corner Sniper Bastions (+0.44m) with wide stepped stone ramps (+0.22m)!
       { x0: 1, y0: 1, x1: 5, y1: 5, floor: 3, ceil: 0, floorH: 0.22, ceilH: 0 },
       { x0: 1, y0: 1, x1: 4, y1: 4, floor: 3, ceil: 0, floorH: 0.44, ceilH: 0 },
       { x0: 13, y0: 1, x1: 17, y1: 5, floor: 3, ceil: 0, floorH: 0.22, ceilH: 0 },
@@ -277,18 +504,14 @@ const RAW_LEVELS = [
       { x0: 1, y0: 14, x1: 4, y1: 17, floor: 3, ceil: 0, floorH: 0.44, ceilH: 0 },
       { x0: 13, y0: 13, x1: 17, y1: 17, floor: 3, ceil: 0, floorH: 0.22, ceilH: 0 },
       { x0: 14, y0: 14, x1: 17, y1: 17, floor: 3, ceil: 0, floorH: 0.44, ceilH: 0 },
-      // Sunken Blood Moat Ring around Central Altar (-0.20m)
       { x0: 6, y0: 6, x1: 12, y1: 12, floor: 3, ceil: 0, floorH: -0.20, ceilH: 0 },
-      // Central Moving Sacrificial Altar Lift (starts at 0.0m, rises to +0.46m!)
       { x0: 8, y0: 8, x1: 10, y1: 10, floor: 3, ceil: 0, floorH: 0.0, ceilH: 0 },
-      // Stepped approach bridges into the center ring (always smooth walking!)
       { x0: 9, y0: 6, x1: 9, y1: 7, floor: 3, ceil: 0, floorH: 0.0, ceilH: 0 },
       { x0: 9, y0: 11, x1: 9, y1: 12, floor: 3, ceil: 0, floorH: 0.0, ceilH: 0 },
       { x0: 6, y0: 9, x1: 7, y1: 9, floor: 3, ceil: 0, floorH: 0.0, ceilH: 0 },
       { x0: 11, y0: 9, x1: 12, y1: 9, floor: 3, ceil: 0, floorH: 0.0, ceilH: 0 },
     ],
     lifts: [
-      // Rising & lowering central Sacrificial Altar Platform!
       { x0: 8, y0: 8, x1: 10, y1: 10, lowH: 0.0, highH: 0.44, speed: 0.3, autoCycle: true, dwell: 3.6 },
     ],
     arenaSpawns: [
@@ -481,14 +704,23 @@ export function parseLevel(index) {
     waitTimer: lf.autoCycle ? 1.5 : 0,
   }));
 
+  const requiredKeys = [];
+  for (const k of ['brass', 'silver', 'ruby']) {
+    if (pickups.some((p) => p.type === `key_${k}`)) requiredKeys.push(k);
+  }
+
   return {
     index,
     id: raw.id,
+    shortName: raw.shortName || raw.id,
     name: raw.name,
     story: raw.story,
     outdoor: raw.outdoor,
     hasLightning: !!raw.hasLightning,
     isArena: !!raw.isArena,
+    musicMode: raw.musicMode || 'e1m1',
+    bossDoor: raw.bossDoor || null,
+    requiredKeys,
     arenaSpawns: raw.arenaSpawns || [],
     arenaBarrels: raw.arenaBarrels || [],
     floorTex: raw.floorTex,
@@ -520,5 +752,5 @@ export function parseLevel(index) {
   };
 }
 
-export const CAMPAIGN_COUNT = 3;
+export const CAMPAIGN_COUNT = 6;
 export const LEVEL_COUNT = RAW_LEVELS.length;

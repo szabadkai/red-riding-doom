@@ -7,10 +7,10 @@ A 1990s-inspired **2.5D Gothic Fairy-Tale First-Person Shooter** built in pure H
 ## Features
 - **True 2.5D Multi-Elevation Raycaster (`640×400`)**: Per-tile variable floor heights (stairs, raised overlooks, sunken pits), **real-time moving stone lifts**, variable ceiling heights (cozy cabins to soaring vaulted cathedrals), 3D mouse pitch look, jumping, crouching behind low stone parapets, classic **1993 DOOM column screen-melt wipes**, and pixel-accurate `pixelOccZ` depth sorting.
 - **Old-School 32×32 Retro VGA Aesthetic**: Chunky `32×32` Bayer-quantized textures, `320×64` dithered Blood Moon storm skybox with forked pixel lightning, real-time 4×4 Bayer VGA lighting dithering, animated portals & flickering windows, wet puddle reflections, pixel-snapped 3D wall bullet holes & arterial blood splatters, bouncing 3D gore gibs, and 3D volumetric god-rays.
-- **3 Campaign Stages + Endless Blood Moon Horde Arena**: *E1M1: The Whispering Woods*, *E1M2: Ruins of the Blood Moon*, *E1M3: Grandma's Manor* (2-phase Big Bad Wolf boss), plus a multi-tiered **Horde Arena** with a live rising central altar lift, escalating waves, weapon drops, and persistent best-wave & `S/A/B/C` stage ranks.
+- **6-Chapter Campaign (`E1M1–E1M6`) + Endless Blood Moon Horde Arena**: *E1M1: The Whispering Woods*, *E1M2: The Huntsman's Mill*, *E1M3: Ruins of the Blood Moon*, *E1M4: Catacombs of the Briar*, *E1M5: The Moonlit Estate*, and *E1M6: Grandma's Manor* (expanded finale & 2-phase Big Bad Wolf boss)—plus a multi-tiered **Horde Arena** with a live rising central altar lift, escalating waves, weapon drops, and persistent best-wave & `S/A/B/C` stage ranks.
 - **5 Weapons + Combat Systems**: Woodsman's Hatchet (with Quick-Melee, **2.5× Projectile Parry**, and **Barrel-Bowling Launch**!), Silver Flintlock (`2.0×` Headshot marksman bonus), Huntsman's Double-Barrel Shotgun, Piercing Crimson Crossbow (`IMPALED!`), and Sunfire Lantern (lingering fire pools)—plus **Blood Moon Overdrive (`Q`)**, Cloak Dash, killstreak combos with HP siphon, and classic DOOM monster infighting.
-- **Duke Nukem-Style One-Liners (ElevenLabs-Ready!)**: 45 snarky fairy-tale action quips with live captions, animated talking portrait, dedicated **Taunt (`T`)** key, Web Speech fallback out-of-the-box, and one-command ElevenLabs MP3 voice-pack generation (`scripts/generate_voices.mjs`).
-- **Stage-Adaptive Web Audio Soundtrack & 3D Stereo Spatial SFX**: Synthesized retro gothic-metal / harpsichord tracks per chapter plus dynamic boss metal and 3D stereo-panned enemy/world sound effects.
+- **Dark-Humor Voice Pack (63 Baked ElevenLabs Clips!)**: 63 gallows-humor fairy-tale quips with shuffle-bag non-repetition & anti-spam pacing, live captions, animated talking portrait, dedicated **Taunt (`T`)** key, and automatic music ducking.
+- **Punchy Studio Web Audio Soundtrack & 3D Spatial SFX**: Master DynamicsCompressor, stereo cathedral convolution reverb, tube-overdriven Drop-D gothic metal soundtrack, formant-filtered beast roars, and 3D stereo-panned effects.
 
 ## Controls
 | Input | Action |
@@ -36,7 +36,7 @@ python3 -m http.server 8765
 ```
 
 ## Bake ElevenLabs Voice Clips (Optional)
-All 45 Duke-style Red Riding Hood lines are defined in `src/game/voiceLines.js`. To bake real ElevenLabs MP3 clips into `assets/voices/`:
+All 63 Red Riding Hood lines are defined in `src/game/voiceLines.js` and pre-baked in `assets/voices/`. To regenerate with another ElevenLabs voice:
 ```bash
 ELEVENLABS_API_KEY="your_key" node scripts/generate_voices.mjs
 ```

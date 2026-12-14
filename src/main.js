@@ -197,25 +197,47 @@ class RedRidingDoom {
 
     if (resetCarry) {
       this.player = this._createFreshPlayer();
-      // Fair chapter-start loadout when launching directly into E1M2 or E1M3!
-      if (index === 1) {
-        this.player.weapons.add('shotgun');
-        this.player.weapon = 'shotgun';
-        this.player.ammo.shells = 26;
-        this.player.armor = 25;
-      } else if (index === 2) {
-        this.player.weapons.add('shotgun');
-        this.player.weapons.add('crossbow');
-        this.player.weapon = 'shotgun';
-        this.player.ammo.shells = 30;
-        this.player.ammo.bolts = 28;
-        this.player.armor = 50;
-      } else if (index === 3) {
-        // Blood Moon Horde Arena starting loadout!
+      // Fair chapter-start loadouts when launching directly into later chapters or Horde Arena!
+      if (this.level.isArena) {
         this.player.weapons.add('shotgun');
         this.player.weapon = 'shotgun';
         this.player.ammo.shells = 28;
         this.player.armor = 25;
+      } else if (index === 1) {
+        this.player.weapons.add('shotgun');
+        this.player.weapon = 'shotgun';
+        this.player.ammo.shells = 24;
+        this.player.armor = 20;
+      } else if (index === 2) {
+        this.player.weapons.add('shotgun');
+        this.player.weapon = 'shotgun';
+        this.player.ammo.shells = 26;
+        this.player.armor = 25;
+      } else if (index === 3) {
+        this.player.weapons.add('shotgun');
+        this.player.weapons.add('crossbow');
+        this.player.weapon = 'shotgun';
+        this.player.ammo.shells = 26;
+        this.player.ammo.bolts = 24;
+        this.player.armor = 35;
+      } else if (index === 4) {
+        this.player.weapons.add('shotgun');
+        this.player.weapons.add('crossbow');
+        this.player.weapons.add('lantern');
+        this.player.weapon = 'shotgun';
+        this.player.ammo.shells = 28;
+        this.player.ammo.bolts = 28;
+        this.player.ammo.embers = 6;
+        this.player.armor = 45;
+      } else if (index >= 5) {
+        this.player.weapons.add('shotgun');
+        this.player.weapons.add('crossbow');
+        this.player.weapons.add('lantern');
+        this.player.weapon = 'shotgun';
+        this.player.ammo.shells = 32;
+        this.player.ammo.bolts = 32;
+        this.player.ammo.embers = 8;
+        this.player.armor = 50;
       }
     } else {
       this.player.hp = Math.max(65, this.player.hp);
@@ -244,7 +266,7 @@ class RedRidingDoom {
     if (this.player.ammo.shells < 12) this.player.ammo.shells = 12;
     this.levelStartSnapshot = this._snapshotPlayer();
 
-    this.audio.setMusicMode(index === 0 ? 'e1m1' : index === 1 ? 'e1m2' : index === 2 ? 'e1m3' : 'boss');
+    this.audio.setMusicMode(this.level.musicMode || 'e1m1');
 
     this.enemies = this.level.enemies.map((raw) => createEnemyInstance(raw, diff, this.level));
     this.pickups = this.level.pickups.map((p) => ({ ...p }));
@@ -304,7 +326,7 @@ class RedRidingDoom {
 
     // Seed atmospheric 3D glowing forest fireflies / floating embers!
     this.ambientMotes = [];
-    const moteColor = index === 2 ? packABGR(255, 165, 65) : packABGR(255, 224, 128);
+    const moteColor = (index === 3 || index === 5) ? packABGR(255, 165, 65) : packABGR(255, 224, 128);
     for (let i = 0; i < 42; i++) {
       const rx = 1 + Math.random() * (this.level.w - 2);
       const ry = 1 + Math.random() * (this.level.h - 2);
@@ -325,14 +347,20 @@ class RedRidingDoom {
 
     this._markExplored();
     this.addMessage(`ENTERING ${this.level.name}`, 3.5, '#f2be52');
-    if (index === 0) {
+    if (this.level.isArena) {
+      this.addMessage('HOLD THE COLOSSEUM! Claim the rising central altar & survive the Blood Moon Horde!', 4.8, '#ffbf47');
+    } else if (index === 0) {
       this.addMessage('The dark woods close in. Search the clearings and cabins for the Brass Bridge Key.', 4.5, '#ece0cf');
     } else if (index === 1) {
-      this.addMessage('Unseen horrors wait behind locked stone doors. Find the Silver & Ruby Keys.', 4.5, '#ece0cf');
+      this.addMessage('The Huntsman\'s Mill reeks of wet fur. Grab the Brass Key, then breach the sawmill.', 4.5, '#ece0cf');
     } else if (index === 2) {
-      this.addMessage('Grandma\'s Manor is eerily silent... find the Ruby Key and check the Parlor.', 4.5, '#ff8a96');
+      this.addMessage('Unseen horrors wait behind locked stone doors. Find the Silver & Ruby Keys.', 4.5, '#ece0cf');
     } else if (index === 3) {
-      this.addMessage('HOLD THE COLOSSEUM! Claim the rising central altar & survive the Blood Moon Horde!', 4.8, '#ffbf47');
+      this.addMessage('Three seals guard the Catacombs. Brave the ossuary lift for all 3 Keys.', 4.5, '#ece0cf');
+    } else if (index === 4) {
+      this.addMessage('Storm clouds gather over the Estate. Breach the maze, conservatory & guardhouse.', 4.5, '#ece0cf');
+    } else if (index === 5) {
+      this.addMessage('Grandma\'s Manor is eerily silent... claim the Brass & Ruby Keys for the Parlor.', 4.5, '#ff8a96');
     }
   }
 
@@ -378,7 +406,7 @@ class RedRidingDoom {
       this._loadLevel(this.startStage, true);
       this._setMode('playing');
       this._requestPointerLock();
-      this.voices.say(this.startStage === 3 ? 'arena_wave' : 'level_start', { force: true });
+      this.voices.say(this.level.isArena ? 'arena_wave' : 'level_start', { force: true });
     });
 
     document.getElementById('btn-resume').addEventListener('click', () => {
@@ -429,7 +457,7 @@ class RedRidingDoom {
       this._loadLevel(this.levelIndex + 1, false);
       this._setMode('playing');
       this._requestPointerLock();
-      this.voices.say('level_start', { force: true });
+      this.voices.say('level_start', { chance: 0.7, globalCooldown: 2.0 });
     });
 
     document.getElementById('btn-play-again').addEventListener('click', () => {
@@ -679,12 +707,21 @@ class RedRidingDoom {
 
   _renderStageBadges() {
     const ranks = this._loadBestRanks();
-    const ids = ['E1M1', 'E1M2', 'E1M3', 'ARENA'];
-    const labels = ['E1M1 • WOODS', 'E1M2 • RUINS', 'E1M3 • MANOR', 'HORDE ARENA'];
+    const ids = ['E1M1', 'E1M2', 'E1M3', 'E1M4', 'E1M5', 'E1M6', 'ARENA'];
+    const labels = [
+      'E1M1 • WOODS',
+      'E1M2 • MILL',
+      'E1M3 • RUINS',
+      'E1M4 • CATACOMBS',
+      'E1M5 • ESTATE',
+      'E1M6 • MANOR',
+      'HORDE ARENA',
+    ];
     document.querySelectorAll('.stage-btn').forEach((btn) => {
       const idx = Number(btn.dataset.stage) || 0;
       const id = ids[idx];
       const rec = ranks[id];
+      if (!id) return;
       if (id === 'ARENA') {
         btn.textContent = rec && rec.wave ? `${labels[idx]} [W${rec.wave}]` : labels[idx];
       } else {
@@ -772,7 +809,7 @@ class RedRidingDoom {
     const bz = getFloorHeight(this.level, b.x, b.y);
     this.spawnParticles(b.x, b.y, bz + 0.45, 10, packABGR(255, 185, 65));
     this.showCallout('BARREL LAUNCH!', '#ffbe4f', 0.95);
-    this.voices.say('barrel_launch', { chance: 0.9 });
+    this.voices.say('barrel_launch', { chance: 0.45 });
   }
 
   _updateBarrels(dt) {
@@ -836,7 +873,7 @@ class RedRidingDoom {
       (sl) => !(Math.abs(sl.x - pr.x) < 0.1 && Math.abs(sl.y - pr.y) < 0.1)
     );
     this.audio.playPumpkinSmash();
-    this.voices.say('pumpkin', { chance: 0.65 });
+    this.voices.say('pumpkin', { chance: 0.22 });
     this.addDecal(pr.x, pr.y, 0.26, packABGR(145, 62, 16));
     this.spawnParticles(pr.x, pr.y, pz + 0.28, 12, packABGR(235, 118, 28));
     this.spawnParticles(pr.x, pr.y, pz + 0.34, 8, packABGR(255, 215, 78));
@@ -916,7 +953,17 @@ class RedRidingDoom {
       );
     } else if (level.index === 1) {
       shafts.push(
+        { x: 11.5, y: 8.5, zTop: 3.0, zBot: -0.24, wTop: 0.9, wBot: 2.05, slant: 0.42, r: 215, g: 130, b: 150, alpha: 0.12, flicker: false },
+        { x: 19.5, y: 15.5, zTop: 3.0, zBot: 0.0, wTop: 0.8, wBot: 1.85, slant: 0.38, r: 225, g: 138, b: 152, alpha: 0.12, flicker: false }
+      );
+    } else if (level.index === 2) {
+      shafts.push(
         { x: 7.5, y: 7.5, zTop: 3.0, zBot: -0.22, wTop: 0.9, wBot: 2.1, slant: 0.42, r: 220, g: 120, b: 145, alpha: 0.13, flicker: false }
+      );
+    } else if (level.index === 4) {
+      shafts.push(
+        { x: 12.5, y: 10.0, zTop: 3.1, zBot: -0.22, wTop: 0.95, wBot: 2.2, slant: 0.4, r: 225, g: 125, b: 150, alpha: 0.13, flicker: false },
+        { x: 12.5, y: 3.0, zTop: 3.1, zBot: 0.46, wTop: 0.8, wBot: 1.85, slant: 0.36, r: 235, g: 135, b: 155, alpha: 0.12, flicker: false }
       );
     } else if (level.isArena) {
       shafts.push(
@@ -936,7 +983,7 @@ class RedRidingDoom {
   }
 
   autoSwitchWeapon() {
-    this.voices.say('empty_ammo', { chance: 0.75 });
+    this.voices.say('empty_ammo', { chance: 0.4 });
     const order = ['shotgun', 'crossbow', 'lantern', 'flintlock', 'hatchet'];
     for (const id of order) {
       if (!this.player.weapons.has(id)) continue;
@@ -989,17 +1036,18 @@ class RedRidingDoom {
       return `Survive Blood Moon Horde — Wave ${Math.max(1, this.arenaWave)}`;
     }
     const p = this.player;
-    if (this.levelIndex === 0) {
-      return p.keys.has('brass') ? 'Unlock the Brass Bridge Gate & reach Exit' : 'Find the Brass Key in the Shrine';
+    const req = this.level.requiredKeys || [];
+    for (const k of req) {
+      if (!p.keys.has(k)) {
+        const label = k.charAt(0).toUpperCase() + k.slice(1);
+        return `Find the ${label} Key in ${this.level.shortName}`;
+      }
     }
-    if (this.levelIndex === 1) {
-      if (!p.keys.has('silver')) return 'Find the Silver Key inside the Crypt';
-      if (!p.keys.has('ruby')) return 'Unlock the Silver Cloister for the Ruby Key';
-      return 'Unlock the Ruby Gate & reach the Manor Exit';
+    if (this.level.bossRequired) {
+      if (!this.bossDefeated) return 'Confront & slay the Big Bad Wolf in the Parlor!';
+      return 'Open the Sanctuary & rescue Grandma!';
     }
-    if (!p.keys.has('ruby')) return 'Find the Ruby Key in the East Library';
-    if (!this.bossDefeated) return 'Confront & slay the Big Bad Wolf in the Parlor!';
-    return 'Open the Sanctuary & rescue Grandma!';
+    return 'Unlock the final gate & reach the Exit Portal';
   }
 
   _triggerDash() {
@@ -1038,7 +1086,7 @@ class RedRidingDoom {
       this.hitStopTimer = 0.032;
       this.addFury(18);
       this.showCallout('COUNTER-SHOT! 1.5x', '#ffe066', 1.1);
-      this.voices.say('counter', { chance: 0.85 });
+      this.voices.say('counter', { chance: 0.35 });
     } else if (!isInfight && opts.headshot) {
       const hm = opts.headshotMult || 1.6;
       finalDmg = Math.round(amount * hm);
@@ -1048,14 +1096,13 @@ class RedRidingDoom {
       if (!this.callout || this.callout.timer < 0.75) {
         this.showCallout(`HEADSHOT! ${hm.toFixed(1)}x`, '#ffdf6b', 0.95);
       }
-      this.voices.say('headshot', { chance: 0.55 });
     }
     e.hp -= finalDmg;
     e.alerted = true;
     if (isInfight) {
       if (!e.isBoss && opts.infighter.alive && opts.infighter.type !== e.type) {
         if (e.targetEnemy !== opts.infighter) {
-          this.voices.say('monster_infight', { chance: 0.85 });
+          this.voices.say('monster_infight', { chance: 0.38, catCooldown: 26 });
         }
         e.targetEnemy = opts.infighter;
       }
@@ -1112,11 +1159,13 @@ class RedRidingDoom {
             : this.killStreak === 4 ? 'WOLF SLAYER! +5 HP'
             : `BLOOD MOON RAMPAGE (${this.killStreak}x)! +8 HP`;
           this.showCallout(streakLabel, this.killStreak >= 4 ? '#ff5768' : '#ffe066', 1.25);
-          if (this.killStreak >= 3) this.voices.say('streak', { chance: 0.85 });
+          if (this.killStreak >= 3) this.voices.say('streak', { chance: 0.45 });
         } else if (overkill) {
           this.hitStopTimer = 0.03;
           this.showCallout('OVERKILL!', '#ff4757', 0.95);
-          this.voices.say('overkill', { chance: 0.78 });
+          this.voices.say('overkill', { chance: 0.28 });
+        } else if (opts.headshot) {
+          this.voices.say('headshot', { chance: 0.25 });
         }
       }
 
@@ -1160,7 +1209,7 @@ class RedRidingDoom {
         this.bossDefeated = true;
         this.voices.say('boss_kill', { force: true });
         this.addMessage('THE BIG BAD WOLF IS SLAIN! OPEN THE SANCTUARY DOOR TO RESCUE GRANDMA!', 6.0, '#ffe078');
-        const sanctumDoor = this.level.doors.get('14,15');
+        const sanctumDoor = this.level.bossDoor ? this.level.doors.get(this.level.bossDoor) : null;
         if (sanctumDoor) this._openDoorPair(sanctumDoor, false);
       }
     } else {
@@ -1190,7 +1239,7 @@ class RedRidingDoom {
     this.muzzleLight = Math.max(this.muzzleLight, 1.1);
     this.explosions.push({ x, y, z: ez, timer: 0.42, total: 0.42 });
     this.addDecal(x, y, 0.55, packABGR(22, 16, 18)); // permanent blast scorch mark!
-    this.voices.say('explosion', { chance: 0.65 });
+    this.voices.say('explosion', { chance: 0.25 });
     this.spawnParticles(x, y, ez + 0.45, 22, packABGR(255, 130, 30));
     this.spawnParticles(x, y, ez + 0.55, 14, packABGR(255, 238, 125));
     if (leaveFire) {
@@ -1248,7 +1297,7 @@ class RedRidingDoom {
     }
     this.player.hp -= remaining;
     if (this.player.hp > 0 && this.player.hp <= 38) {
-      this.voices.say('low_hp', { chance: 0.75 });
+      this.voices.say('low_hp', { chance: 0.28, catCooldown: 30 });
     }
     this.painFlash = Math.min(1.0, this.painFlash + 0.62);
     this.addShake(5.5);
@@ -1302,7 +1351,7 @@ class RedRidingDoom {
       if (isDoorTile(cell)) {
         const door = level.doors.get(`${tx},${ty}`);
         if (!door) continue;
-        if (this.level.bossRequired && tx === 14 && ty === 15 && !this.bossDefeated) {
+        if (this.level.bossRequired && this.level.bossDoor && `${tx},${ty}` === this.level.bossDoor && !this.bossDefeated) {
           this.audio.playLocked();
           this.addMessage('DEFEAT THE BIG BAD WOLF FIRST!', 2.4, '#ff5b6a');
           return;
@@ -1339,7 +1388,7 @@ class RedRidingDoom {
         this.player.faceExpr = 'grin';
         this.player.faceTimer = 0.9;
         this.showCallout('SECRET REVEALED!', '#ffe57f', 1.5);
-        this.voices.say('secret', { force: true });
+        this.voices.say('secret', { chance: 0.85, globalCooldown: 4.0 });
         this.addMessage('A SECRET CHAMBER IS REVEALED!', 3.4, '#ffe57f');
         const sz = getFloorHeight(level, tx + 0.5, ty + 0.5);
         this.spawnParticles(tx + 0.5, ty + 0.5, sz + 0.5, 16, packABGR(190, 175, 145));
@@ -1460,7 +1509,7 @@ class RedRidingDoom {
         e.alive && !e.alerted && Math.hypot(e.x - this.player.x, e.y - this.player.y) < 7.5 &&
         this.level.explored[Math.floor(e.y)]?.[Math.floor(e.x)]
       );
-      if (ambushed) this.voices.say('door_ambush', { chance: 0.8 });
+      if (ambushed) this.voices.say('door_ambush', { chance: 0.35, catCooldown: 24 });
     }
   }
 
@@ -1577,7 +1626,7 @@ class RedRidingDoom {
     this.audio.playWaveHorn();
     this.showCallout(`WAVE ${wave} — BLOOD MOON RISES!`, '#ff5266', 1.65);
     this.addMessage(`WAVE ${wave} BEGINS!`, 2.6, '#ff8a96');
-    if (wave >= 2) this.voices.say('arena_wave', { force: true });
+    if (wave >= 2 && wave % 2 === 0) this.voices.say('arena_wave', { chance: 0.75 });
 
     if (wave === 2 && !this.player.weapons.has('crossbow')) {
       this.pickups.push({ id: Date.now() + 1, type: 'weapon_crossbow', x: 9.5, y: 9.5, collected: false });
@@ -1641,19 +1690,19 @@ class RedRidingDoom {
       switch (pk.type) {
         case 'medkit_basket':
           if (player.hp < player.maxHp) {
-            const wasLow = player.hp <= 75;
+            const wasLow = player.hp <= 70;
             player.hp = Math.min(player.maxHp, player.hp + 25);
             msg = 'PICKED UP PICNIC BASKET (+25 HEALTH)';
-            if (wasLow) this.voices.say('medkit_heal', { chance: 0.65 });
+            if (wasLow) this.voices.say('medkit_heal', { chance: 0.22 });
             used = true;
           }
           break;
         case 'apple_potion':
           if (player.hp < player.maxHp) {
-            const wasLow = player.hp <= 75;
+            const wasLow = player.hp <= 65;
             player.hp = Math.min(player.maxHp, player.hp + 12);
             msg = 'ATE HEART APPLE (+12 HEALTH)';
-            if (wasLow) this.voices.say('medkit_heal', { chance: 0.55 });
+            if (wasLow) this.voices.say('medkit_heal', { chance: 0.16 });
             used = true;
           }
           break;
@@ -1688,39 +1737,45 @@ class RedRidingDoom {
             used = true;
           }
           break;
-        case 'weapon_shotgun':
+        case 'weapon_shotgun': {
+          const hadShotgun = player.weapons.has('shotgun');
           player.weapons.add('shotgun');
           player.ammo.shells = Math.min(MAX_AMMO.shells, player.ammo.shells + 10);
-          this._switchWeapon('shotgun');
+          if (!hadShotgun) this._switchWeapon('shotgun');
           msg = 'GOT HUNTSMAN\'S DOUBLE-BARREL SHOTGUN! [3]';
           snd = 'weapon';
           player.faceExpr = 'grin';
           player.faceTimer = 1.0;
-          this.voices.say('weapon_shotgun', { force: true });
+          if (!hadShotgun) this.voices.say('weapon_shotgun', { force: true });
           used = true;
           break;
-        case 'weapon_crossbow':
+        }
+        case 'weapon_crossbow': {
+          const hadCrossbow = player.weapons.has('crossbow');
           player.weapons.add('crossbow');
           player.ammo.bolts = Math.min(MAX_AMMO.bolts, player.ammo.bolts + 24);
-          this._switchWeapon('crossbow');
+          if (!hadCrossbow) this._switchWeapon('crossbow');
           msg = 'GOT CRIMSON REPEATER CROSSBOW! [4]';
           snd = 'weapon';
           player.faceExpr = 'grin';
           player.faceTimer = 1.0;
-          this.voices.say('weapon_crossbow', { force: true });
+          if (!hadCrossbow) this.voices.say('weapon_crossbow', { force: true });
           used = true;
           break;
-        case 'weapon_lantern':
+        }
+        case 'weapon_lantern': {
+          const hadLantern = player.weapons.has('lantern');
           player.weapons.add('lantern');
           player.ammo.embers = Math.min(MAX_AMMO.embers, player.ammo.embers + 8);
-          this._switchWeapon('lantern');
+          if (!hadLantern) this._switchWeapon('lantern');
           msg = 'GOT WOLFBANE SUNFIRE LANTERN! [5]';
           snd = 'weapon';
           player.faceExpr = 'grin';
           player.faceTimer = 1.0;
-          this.voices.say('weapon_lantern', { force: true });
+          if (!hadLantern) this.voices.say('weapon_lantern', { force: true });
           used = true;
           break;
+        }
         case 'key_brass':
           player.keys.add('brass');
           msg = 'PICKED UP THE BRASS BRIDGE KEY!';
@@ -1766,7 +1821,7 @@ class RedRidingDoom {
       if (isDoorTile(cell)) {
         const door = level.doors.get(`${tx},${ty}`);
         if (door && door.open < 0.35) {
-          if (this.level.bossRequired && tx === 14 && ty === 15 && !this.bossDefeated) {
+          if (this.level.bossRequired && this.level.bossDoor && `${tx},${ty}` === this.level.bossDoor && !this.bossDefeated) {
             this.interactPrompt = 'SLAY THE BIG BAD WOLF TO OPEN';
           } else if (door.lock && !player.keys.has(door.lock)) {
             this.interactPrompt = `LOCKED — REQUIRES ${door.lock.toUpperCase()} KEY`;
@@ -1778,7 +1833,7 @@ class RedRidingDoom {
       } else if (cell === 14) {
         this.interactPrompt = this.level.bossRequired && !this.bossDefeated
           ? 'THE BIG BAD WOLF BLOCKS YOUR ESCAPE'
-          : this.levelIndex === LEVEL_COUNT - 1
+          : this.levelIndex >= CAMPAIGN_COUNT - 1
             ? '[E] RESCUE GRANDMA & FINISH'
             : '[E] ENTER NEXT STAGE';
         return;
@@ -1872,10 +1927,7 @@ class RedRidingDoom {
       const dmy = p.dashVy * dt;
       if (isPointWalkable(this, p.x + dmx, p.y, rad, -1, p.z, 0.38)) p.x += dmx;
       if (isPointWalkable(this, p.x, p.y + dmy, rad, -1, p.z, 0.38)) p.y += dmy;
-      // Build 3D Volumetric God-Ray Light Shafts (Stained Glass, Cottage Windows, Torches, Exit Portal & Moonbeams!)
-    this.lightShafts = this._buildLightShafts();
-
-    this._markExplored();
+      this._markExplored();
     } else if (mag > 0.01) {
       mx = (mx / mag) * moveSpeed * dt;
       my = (my / mag) * moveSpeed * dt;
@@ -1903,10 +1955,7 @@ class RedRidingDoom {
         p.bobY *= Math.max(0, 1 - dt * 8);
       }
 
-      // Build 3D Volumetric God-Ray Light Shafts (Stained Glass, Cottage Windows, Torches, Exit Portal & Moonbeams!)
-    this.lightShafts = this._buildLightShafts();
-
-    this._markExplored();
+      this._markExplored();
     } else {
       p.bobMag = Math.max(0, p.bobMag - dt * 6);
       p.bobY *= Math.max(0, 1 - dt * 10);
