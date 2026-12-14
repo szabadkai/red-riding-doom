@@ -1,5 +1,5 @@
 import { loadTextures } from './assets/textures.js?v=9ch';
-import { loadSprites } from './assets/sprites.js?v=9ch';
+import { loadSprites } from './assets/sprites.js?v=b2';
 import { packABGR } from './assets/pixelArt.js';
 import { Raycaster, isDoorTile, isSeeThroughWall } from './engine/raycaster.js';
 import { SoundEngine } from './engine/audio.js';

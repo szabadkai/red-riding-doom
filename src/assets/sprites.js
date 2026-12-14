@@ -581,7 +581,7 @@ export async function loadSprites() {
     pine_tree: 'assets/sprites/prop_pine_tree.png',
     pumpkin: 'assets/sprites/prop_pumpkin.png',
     torch: 'assets/sprites/prop_torch.png',
-    barrel: 'assets/sprites/prop_barrel.png',
+    barrel: 'assets/sprites/prop_barrel.png?v=b2',
     mushroom: 'assets/sprites/prop_mushroom.png',
     pickup_medkit: 'assets/sprites/pickup_medkit.png',
     pickup_apple: 'assets/sprites/pickup_apple.png',
