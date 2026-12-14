@@ -6,7 +6,8 @@
 import { VOICE_LINES } from '../game/voiceLines.js';
 
 export class VoiceEngine {
-  constructor() {
+  constructor(soundEngine = null) {
+    this.soundEngine = soundEngine;
     this.mode = 'on'; // 'on' | 'captions' | 'off'
     this.byCategory = new Map();
     for (const line of VOICE_LINES) {
@@ -139,6 +140,9 @@ export class VoiceEngine {
     this.catCooldowns.set(category, opts.catCooldown ?? (category === 'taunt' ? 2.0 : 6.5));
 
     if (this.mode === 'on') {
+      if (this.soundEngine && typeof this.soundEngine.duckMusic === 'function') {
+        this.soundEngine.duckMusic(Math.min(3.0, estDur * 0.8), 0.56);
+      }
       this._playClipOrSpeech(chosen);
     }
     return true;

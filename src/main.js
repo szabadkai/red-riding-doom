@@ -33,7 +33,7 @@ class RedRidingDoom {
     this.sprites = sprites;
     this.raycaster = new Raycaster(this.textures);
     this.audio = new SoundEngine();
-    this.voices = new VoiceEngine();
+    this.voices = new VoiceEngine(this.audio);
     this.tauntFuryCooldown = 0;
 
     this.mode = 'title';
