@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RED RIDING DOOM — 2.5D Gothic Fairy-Tale Shooter</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="game-shell">
+    <div id="viewport-frame">
+      <canvas id="game-canvas" width="640" height="400"></canvas>
+      <div id="crt-overlay" class="crt-on"></div>
+
+      <!-- Painted 1993 Box-Art Title Screen -->
+      <div id="title-screen" class="overlay title-overlay active">
+        <div class="title-hero-bg"></div>
+        <div class="title-vignette"></div>
+        <div class="title-layout">
+          <div class="title-header">
+            <div class="title-badge">E1M1 – E1M3 • 32×32 RETRO VGA 2.5D ENGINE</div>
+            <h1 class="game-title">
+              <span class="crimson">RED RIDING</span>
+              <span class="doom">DOOM</span>
+            </h1>
+          </div>
+
+          <div class="title-dock">
+            <div class="stage-row" role="radiogroup" aria-label="Chapter Select">
+              <button class="stage-btn selected" data-stage="0">E1M1 • WHISPERING WOODS</button>
+              <button class="stage-btn" data-stage="1">E1M2 • BLOOD MOON RUINS</button>
+              <button class="stage-btn" data-stage="2">E1M3 • GRANDMA'S MANOR</button>
+            </div>
+
+            <div class="difficulty-row" role="radiogroup" aria-label="Difficulty">
+              <button class="diff-btn" data-diff="easy">
+                <span class="diff-name">STORYBOOK</span>
+                <span class="diff-desc">Merciful wolves</span>
+              </button>
+              <button class="diff-btn selected" data-diff="normal">
+                <span class="diff-name">GRIMM WOODS</span>
+                <span class="diff-desc">Classic 1993 bite</span>
+              </button>
+              <button class="diff-btn" data-diff="hard">
+                <span class="diff-name">BLOOD MOON</span>
+                <span class="diff-desc">Relentless nightmare</span>
+              </button>
+            </div>
+
+            <button id="btn-start" class="primary-btn">ENTER THE WOODS</button>
+
+            <div class="controls-strip">
+              <span><kbd>WASD</kbd> Move</span>
+              <span><kbd>Mouse</kbd> 3D Look</span>
+              <span><kbd>Space</kbd> Jump</span>
+              <span><kbd>Shift</kbd>/<kbd>X</kbd> Dash</span>
+              <span><kbd>C</kbd> Crouch</span>
+              <span><kbd>L-Click</kbd>/<kbd>F</kbd> Fire</span>
+              <span><kbd>R-Click</kbd>/<kbd>V</kbd> Quick Axe</span>
+              <span><kbd>E</kbd> Doors/Secrets</span>
+              <span><kbd>1–5</kbd> Weapons</span>
+              <span><kbd>Tab</kbd> Map</span>
+              <span><kbd>R</kbd> Radar</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pause Overlay -->
+      <div id="pause-screen" class="overlay">
+        <div class="modal-card">
+          <h2 class="modal-title crimson">PAUSED</h2>
+          <p class="modal-sub" id="pause-level-label">E1M1: The Whispering Woods</p>
+          <div class="modal-actions">
+            <button id="btn-resume" class="primary-btn">RESUME HUNT</button>
+            <div class="sens-row">
+              <label for="sens-slider">MOUSE SENSITIVITY</label>
+              <input id="sens-slider" type="range" min="0.4" max="2.2" step="0.1" value="1.0" />
+              <span id="sens-val">1.0x</span>
+            </div>
+            <button id="btn-restart-level" class="secondary-btn">RESTART LEVEL</button>
+            <button id="btn-toggle-music" class="secondary-btn">MUSIC: ON</button>
+            <button id="btn-toggle-vga" class="secondary-btn">VGA DITHERING: ON</button>
+            <button id="btn-toggle-crt" class="secondary-btn">CRT SCANLINES: ON</button>
+            <button id="btn-quit-title" class="secondary-btn">TITLE SCREEN</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Level Intermission Overlay -->
+      <div id="intermission-screen" class="overlay">
+        <div class="modal-card intermission-card">
+          <div class="title-badge">STAGE CLEARED</div>
+          <h2 class="modal-title gold" id="inter-title">E1M1 COMPLETE</h2>
+          <p class="modal-sub" id="inter-story">You broke past the Whispering Woods.</p>
+          <div class="stats-table">
+            <div class="stat-row"><span>KILLS</span><span id="stat-kills" class="stat-val">0%</span></div>
+            <div class="stat-row"><span>ITEMS</span><span id="stat-items" class="stat-val">0%</span></div>
+            <div class="stat-row"><span>SECRETS</span><span id="stat-secrets" class="stat-val">0%</span></div>
+            <div class="stat-row"><span>TIME</span><span id="stat-time" class="stat-val">00:00</span></div>
+          </div>
+          <button id="btn-next-level" class="primary-btn">ONWARD TO NEXT STAGE</button>
+        </div>
+      </div>
+
+      <!-- Game Over Overlay -->
+      <div id="gameover-screen" class="overlay">
+        <div class="modal-card">
+          <div class="title-badge danger">DEVOURED BY THE DARK</div>
+          <h2 class="modal-title crimson">RED HAS FALLEN</h2>
+          <p class="modal-sub" id="gameover-reason">The wolves claimed the trail tonight.</p>
+          <div class="modal-actions">
+            <button id="btn-retry" class="primary-btn">TRY LEVEL AGAIN</button>
+            <button id="btn-gameover-title" class="secondary-btn">TITLE SCREEN</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Victory Overlay -->
+      <div id="victory-screen" class="overlay">
+        <div class="modal-card victory-card">
+          <div class="title-badge gold-badge">GRANDMA RESCUED</div>
+          <h2 class="modal-title gold">THE WOLF IS SLAIN!</h2>
+          <p class="modal-sub">
+            The Big Bad Wolf lies broken on the parlor rug. Grandma puts the kettle on while Red reloads her silver blunderbuss—the woods will remember the crimson cloak tonight.
+          </p>
+          <div class="stats-table">
+            <div class="stat-row"><span>TOTAL KILLS</span><span id="vic-kills" class="stat-val">0</span></div>
+            <div class="stat-row"><span>SECRETS FOUND</span><span id="vic-secrets" class="stat-val">0</span></div>
+            <div class="stat-row"><span>TOTAL TIME</span><span id="vic-time" class="stat-val">00:00</span></div>
+          </div>
+          <div class="modal-actions">
+            <button id="btn-play-again" class="primary-btn">PLAY AGAIN</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pointer Lock Hint Pill -->
+      <div id="pointer-hint" class="hidden">Click viewport for 3D look • <kbd>Esc</kbd> pause</div>
+    </div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,574 @@
+// Upgraded Red Riding Hood Arsenal — See-Through Grate Shooting, Shell Casings,
+// Camera Shake, Dynamic Sector-Light Tinting on Weapon Viewmodels!
+
+import { packABGR } from '../assets/pixelArt.js';
+import { isDoorTile, isSeeThroughWall, LOW_WALL_TILE, VIEW_W, VIEW_H } from '../engine/raycaster.js';
+import { getFloorHeight, getCeilHeight } from './levels.js';
+
+export const WEAPON_LIST = [
+  {
+    id: 'hatchet',
+    slot: 1,
+    name: "Woodsman's Hatchet",
+    ammoType: null,
+    ammoCost: 0,
+    cooldown: 0.42,
+    damage: 36,
+    range: 1.85,
+    kind: 'melee',
+    kick: 0.08,
+    shake: 2.0,
+    muzzle: 0,
+  },
+  {
+    id: 'flintlock',
+    slot: 2,
+    name: 'Silver Flintlock',
+    ammoType: 'shells',
+    ammoCost: 1,
+    cooldown: 0.36,
+    damage: 30,
+    pellets: 1,
+    spread: 0.016,
+    kind: 'hitscan',
+    kick: 0.16,
+    shake: 3.5,
+    muzzle: 0.85,
+  },
+  {
+    id: 'shotgun',
+    slot: 3,
+    name: "Huntsman's Shotgun",
+    ammoType: 'shells',
+    ammoCost: 2,
+    cooldown: 0.88,
+    damage: 20,
+    pellets: 8,
+    spread: 0.13,
+    kind: 'hitscan',
+    kick: 0.38,
+    shake: 7.5,
+    muzzle: 1.25,
+  },
+  {
+    id: 'crossbow',
+    slot: 4,
+    name: 'Crimson Crossbow',
+    ammoType: 'bolts',
+    ammoCost: 1,
+    cooldown: 0.18,
+    damage: 26,
+    speed: 16.0,
+    kind: 'projectile',
+    projType: 'bolt',
+    kick: 0.08,
+    shake: 1.6,
+    muzzle: 0.35,
+  },
+  {
+    id: 'lantern',
+    slot: 5,
+    name: 'Sunfire Lantern',
+    ammoType: 'embers',
+    ammoCost: 1,
+    cooldown: 0.78,
+    damage: 90,
+    splashRadius: 2.5,
+    speed: 9.6,
+    kind: 'projectile',
+    projType: 'sunfire',
+    kick: 0.24,
+    shake: 5.5,
+    muzzle: 1.0,
+  },
+];
+
+export function getWeaponDef(id) {
+  return WEAPON_LIST.find((w) => w.id === id) || WEAPON_LIST[1];
+}
+
+/**
+ * True 3D raycast against solid walls, doors, floors, ceilings & waist-high stone parapets
+ * (bullets & bolts shoot clean THROUGH Iron Grates and OVER low stone parapets!).
+ */
+export function castWorldRay(level, doors, ox, oy, angle, maxDist = 22, oz = 0.54, tanPitch = 0) {
+  const dx = Math.cos(angle);
+  const dy = Math.sin(angle);
+  const step = 0.06;
+  for (let d = 0.08; d <= maxDist; d += step) {
+    const x = ox + dx * d;
+    const y = oy + dy * d;
+    const z = oz + d * tanPitch;
+    const mx = Math.floor(x);
+    const my = Math.floor(y);
+    if (my < 0 || mx < 0 || my >= level.h || mx >= level.w) {
+      return { dist: d, x, y, z, hitWall: true };
+    }
+    const floorH = level.floorHGrid[my][mx];
+    const ceilH = level.ceilHGrid[my][mx];
+    if (z <= floorH) {
+      return { dist: d, x: x - dx * step, y: y - dy * step, z: floorH + 0.04, hitWall: true };
+    }
+    if (ceilH > 0 && z >= ceilH) {
+      return { dist: d, x: x - dx * step, y: y - dy * step, z: ceilH - 0.04, hitWall: true };
+    }
+    const cell = level.grid[my][mx];
+    if (cell === 0) continue;
+    if (cell === LOW_WALL_TILE) {
+      // Shooting low hits the stone parapet; aiming above it shoots clean over!
+      if (z < floorH + 0.52) {
+        return { dist: d, x: x - dx * step, y: y - dy * step, z, hitWall: true };
+      }
+      continue;
+    }
+    if (isSeeThroughWall(cell)) continue;
+    if (isDoorTile(cell)) {
+      const door = doors.get(`${mx},${my}`);
+      if (door && door.open > 0.72) continue;
+    }
+    return { dist: d, x: x - dx * step, y: y - dy * step, z, hitWall: true };
+  }
+  return { dist: maxDist, x: ox + dx * maxDist, y: oy + dy * maxDist, z: oz + maxDist * tanPitch, hitWall: false };
+}
+
+export function fireCurrentWeapon(game) {
+  const { player, audio } = game;
+  const wDef = getWeaponDef(player.weapon);
+
+  if (player.weaponCooldown > 0) return false;
+
+  if (wDef.ammoType) {
+    if ((player.ammo[wDef.ammoType] || 0) < wDef.ammoCost) {
+      if (!(wDef.id === 'shotgun' && player.ammo.shells === 1)) {
+        game.autoSwitchWeapon();
+        return false;
+      }
+    }
+    player.ammo[wDef.ammoType] = Math.max(0, player.ammo[wDef.ammoType] - wDef.ammoCost);
+  }
+
+  player.weaponCooldown = wDef.cooldown;
+  player.weaponAnimTimer = wDef.cooldown;
+  player.weaponAnimTotal = wDef.cooldown;
+  player.pitchKick = Math.min(0.48, player.pitchKick + wDef.kick);
+  game.crosshairBloom = Math.min(13, (game.crosshairBloom || 0) + (wDef.id === 'shotgun' ? 10.5 : wDef.kind === 'melee' ? 4 : 5.5));
+  game.addShake(wDef.shake);
+  game.muzzleLight = Math.max(game.muzzleLight, wDef.muzzle);
+  player.faceExpr = 'angry';
+  player.faceTimer = 0.28;
+
+  audio.playWeapon(wDef.id);
+
+  // Spawn ejected brass/silver shell casings + gunsmoke wisps on firearm blasts!
+  const eyeZ = player.eyeZ ?? 0.54;
+  const tanPitch = (player.pitch || 0) * 0.62;
+  if (wDef.id === 'flintlock' || wDef.id === 'shotgun') {
+    const rightX = -Math.sin(player.angle);
+    const rightY = Math.cos(player.angle);
+    const fwdX = Math.cos(player.angle);
+    const fwdY = Math.sin(player.angle);
+    const shells = wDef.id === 'shotgun' ? 2 : 1;
+    for (let i = 0; i < shells; i++) {
+      game.particles.push({
+        x: player.x + fwdX * 0.35 + rightX * 0.14,
+        y: player.y + fwdY * 0.35 + rightY * 0.14,
+        z: eyeZ - 0.14,
+        vx: rightX * (1.2 + Math.random() * 0.9) + fwdX * 0.4,
+        vy: rightY * (1.2 + Math.random() * 0.9) + fwdY * 0.4,
+        vz: 1.5 + Math.random() * 0.8,
+        life: 0.48,
+        size: 2.2,
+        abgr: packABGR(235, 195, 78), // gleaming brass/silver shell!
+      });
+    }
+    // Gunpowder smoke puff in front of barrel
+    for (let s = 0; s < (wDef.id === 'shotgun' ? 5 : 2); s++) {
+      game.particles.push({
+        x: player.x + fwdX * 0.55 + (Math.random() - 0.5) * 0.15,
+        y: player.y + fwdY * 0.55 + (Math.random() - 0.5) * 0.15,
+        z: eyeZ - 0.08 + (Math.random() - 0.5) * 0.08,
+        vx: fwdX * 0.6 + (Math.random() - 0.5) * 0.5,
+        vy: fwdY * 0.6 + (Math.random() - 0.5) * 0.5,
+        vz: 0.4 + Math.random() * 0.4,
+        life: 0.35,
+        size: 3.4,
+        abgr: packABGR(190, 185, 198),
+        float: true,
+      });
+    }
+  }
+
+  // True DOOM Sound Propagation: Gunfire floods ONLY through open floor tiles & currently OPEN doors!
+  // Enemies behind closed doors remain silent & hidden until you open the door!
+  if (wDef.kind !== 'melee') {
+    const level = game.level;
+    const visited = new Uint8Array(level.w * level.h);
+    const sx = Math.floor(player.x);
+    const sy = Math.floor(player.y);
+    const queue = [[sx, sy, 0]];
+    if (sy >= 0 && sy < level.h && sx >= 0 && sx < level.w) {
+      visited[sy * level.w + sx] = 1;
+    }
+    let head = 0;
+    while (head < queue.length) {
+      const [cx, cy, steps] = queue[head++];
+      if (steps >= 11) continue;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = cx + dx;
+        const ny = cy + dy;
+        if (nx < 0 || ny < 0 || nx >= level.w || ny >= level.h) continue;
+        const idx = ny * level.w + nx;
+        if (visited[idx]) continue;
+        const cell = level.grid[ny][nx];
+        if (cell !== 0 && !isSeeThroughWall(cell)) {
+          if (isDoorTile(cell)) {
+            const door = level.doors.get(`${nx},${ny}`);
+            if (!door || door.open < 0.35) continue;
+          } else {
+            continue;
+          }
+        }
+        visited[idx] = 1;
+        queue.push([nx, ny, steps + 1]);
+      }
+    }
+    for (const e of game.enemies) {
+      if (!e.alive || e.alerted) continue;
+      const ex = Math.floor(e.x);
+      const ey = Math.floor(e.y);
+      if (ey >= 0 && ey < level.h && ex >= 0 && ex < level.w && visited[ey * level.w + ex]) {
+        e.alerted = true;
+        e.state = 'chase';
+      }
+    }
+  }
+
+  if (wDef.kind === 'melee') {
+    handleMeleeStrike(game, wDef);
+  } else if (wDef.kind === 'hitscan') {
+    handleHitscan(game, wDef);
+  } else if (wDef.kind === 'projectile') {
+    const dirX = Math.cos(player.angle);
+    const dirY = Math.sin(player.angle);
+    game.projectiles.push({
+      fromPlayer: true,
+      type: wDef.projType,
+      x: player.x + dirX * 0.35,
+      y: player.y + dirY * 0.35,
+      z: eyeZ - 0.08 + tanPitch * 0.35,
+      vx: dirX * wDef.speed,
+      vy: dirY * wDef.speed,
+      vz: wDef.speed * tanPitch,
+      damage: wDef.damage,
+      splashRadius: wDef.splashRadius || 0,
+      life: 3.0,
+    });
+  }
+
+  return true;
+}
+
+function handleMeleeStrike(game, wDef) {
+  const { player, level, enemies, barrels, audio } = game;
+  let hitAnything = false;
+  const pz = player.z || 0;
+
+  for (const e of enemies) {
+    if (!e.alive) continue;
+    if (Math.abs(pz - (e.z || 0)) > 0.9) continue;
+    const dx = e.x - player.x;
+    const dy = e.y - player.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > wDef.range + e.radius) continue;
+    let diff = Math.atan2(dy, dx) - player.angle;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    if (Math.abs(diff) <= 0.6) {
+      game.damageEnemy(e, wDef.damage, dx / Math.max(0.1, dist), dy / Math.max(0.1, dist));
+      hitAnything = true;
+    }
+  }
+
+  for (const b of barrels) {
+    if (!b.alive) continue;
+    if (Math.abs(pz - getFloorHeight(level, b.x, b.y)) > 0.9) continue;
+    const dx = b.x - player.x;
+    const dy = b.y - player.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > wDef.range + 0.35) continue;
+    let diff = Math.atan2(dy, dx) - player.angle;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    if (Math.abs(diff) <= 0.58) {
+      game.damageBarrel(b, wDef.damage);
+      hitAnything = true;
+    }
+  }
+
+  if (hitAnything) {
+    audio.playMeleeHit();
+    game.hitmarkerTimer = 0.18;
+    game.addShake(3.2);
+  }
+}
+
+/**
+ * Instant Quick-Melee Hatchet Chop (Right-Click or V) while holding any firearm!
+ */
+export function triggerQuickMelee(game) {
+  const { player, audio } = game;
+  if (player.quickMeleeTimer > 0) return false;
+  const hatchetDef = WEAPON_LIST[0];
+  player.quickMeleeTimer = 0.38;
+  player.quickMeleeTotal = 0.38;
+  player.pitchKick = Math.min(0.42, player.pitchKick + 0.12);
+  player.faceExpr = 'angry';
+  player.faceTimer = 0.28;
+  audio.playWeapon('hatchet');
+  handleMeleeStrike(game, hatchetDef);
+  return true;
+}
+
+function handleHitscan(game, wDef) {
+  const { player, level, enemies, barrels } = game;
+  const pellets = wDef.pellets || 1;
+  const eyeZ = player.eyeZ ?? 0.54;
+  const baseTanPitch = (player.pitch || 0) * 0.62;
+  const rightX = -Math.sin(player.angle);
+  const rightY = Math.cos(player.angle);
+  let hitTarget = false;
+  let anyHeadshot = false;
+
+  for (let i = 0; i < pellets; i++) {
+    const spreadOffset = (Math.random() - 0.5) * wDef.spread;
+    const vSpread = (Math.random() - 0.5) * (wDef.spread * 0.45);
+    const angle = player.angle + spreadOffset;
+    const tanPitch = baseTanPitch + vSpread;
+    const dirX = Math.cos(angle);
+    const dirY = Math.sin(angle);
+
+    const wallHit = castWorldRay(level, level.doors, player.x, player.y, angle, 22, eyeZ, tanPitch);
+    let bestDist = wallHit.dist;
+    let bestEntity = null;
+    let bestKind = null;
+    let bestAimZ = wallHit.z ?? eyeZ;
+
+    for (const e of enemies) {
+      if (!e.alive) continue;
+      const dx = e.x - player.x;
+      const dy = e.y - player.y;
+      const proj = dx * dirX + dy * dirY;
+      if (proj <= 0.05 || proj >= bestDist) continue;
+      const perpSq = dx * dx + dy * dy - proj * proj;
+      const r = e.radius * 1.18;
+      if (perpSq <= r * r) {
+        // 3D pitch height check with forgiving classic DOOM vertical auto-aim band!
+        const aimZ = eyeZ + proj * tanPitch;
+        const eBot = (e.z || 0) - 0.42;
+        const eTop = (e.z || 0) + (e.scale || 1.0) + 0.48;
+        if (aimZ >= eBot && aimZ <= eTop) {
+          bestDist = proj;
+          bestEntity = e;
+          bestKind = 'enemy';
+          bestAimZ = aimZ;
+        }
+      }
+    }
+
+    for (const b of barrels) {
+      if (!b.alive) continue;
+      const dx = b.x - player.x;
+      const dy = b.y - player.y;
+      const proj = dx * dirX + dy * dirY;
+      if (proj <= 0.05 || proj >= bestDist) continue;
+      const perpSq = dx * dx + dy * dy - proj * proj;
+      if (perpSq <= 0.36 * 0.36) {
+        const aimZ = eyeZ + proj * tanPitch;
+        const bZ = getFloorHeight(level, b.x, b.y);
+        if (aimZ >= bZ - 0.35 && aimZ <= bZ + 1.15) {
+          bestDist = proj;
+          bestEntity = b;
+          bestKind = 'barrel';
+          bestAimZ = aimZ;
+        }
+      }
+    }
+
+    // Blazing 3D silver bullet / buckshot tracer streak!
+    const endX = player.x + dirX * bestDist;
+    const endY = player.y + dirY * bestDist;
+    const endZ = bestKind ? bestAimZ : (wallHit.z ?? eyeZ);
+    if (game.tracers && bestDist > 0.45) {
+      game.tracers.push({
+        x0: player.x + dirX * 0.42 + rightX * 0.04,
+        y0: player.y + dirY * 0.42 + rightY * 0.04,
+        z0: eyeZ - 0.09,
+        x1: endX,
+        y1: endY,
+        z1: endZ,
+        life: wDef.id === 'shotgun' ? 0.085 : 0.11,
+        steps: Math.min(24, Math.max(8, Math.ceil(bestDist * 3.5))),
+        abgr: wDef.id === 'shotgun' ? packABGR(255, 224, 128) : packABGR(220, 240, 255),
+      });
+    }
+
+    if (bestKind === 'enemy') {
+      const headLine = (bestEntity.z || 0) + (bestEntity.scale || 1.0) * 0.66;
+      const isHeadshot = bestAimZ >= headLine && bestAimZ <= (bestEntity.z || 0) + (bestEntity.scale || 1.0) + 0.18;
+      if (isHeadshot) anyHeadshot = true;
+      game.damageEnemy(bestEntity, wDef.damage, dirX, dirY, { headshot: isHeadshot });
+      hitTarget = true;
+    } else if (bestKind === 'barrel') {
+      game.damageBarrel(bestEntity, wDef.damage);
+      hitTarget = true;
+    } else if (wallHit.hitWall) {
+      game.spawnParticles(wallHit.x, wallHit.y, wallHit.z ?? eyeZ, 4, packABGR(255, 220, 125));
+    }
+  }
+
+  if (hitTarget) {
+    game.hitmarkerTimer = anyHeadshot ? 0.24 : 0.16;
+    if (anyHeadshot) {
+      game.headshotHitmarker = 0.26;
+      game.audio.playHeadshot();
+    }
+  }
+}
+
+/**
+ * Check if Red's center crosshair is currently aimed over an alive enemy or explosive barrel
+ * (for subtle dynamic crosshair target highlight!).
+ */
+export function getCrosshairTargetKind(game) {
+  const { player, level, enemies, barrels } = game;
+  const dirX = Math.cos(player.angle);
+  const dirY = Math.sin(player.angle);
+  const eyeZ = player.eyeZ ?? 0.54;
+  const tanPitch = (player.pitch || 0) * 0.62;
+  const wallHit = castWorldRay(level, level.doors, player.x, player.y, player.angle, 16, eyeZ, tanPitch);
+  const maxD = wallHit.dist;
+
+  for (const e of enemies) {
+    if (!e.alive) continue;
+    const dx = e.x - player.x;
+    const dy = e.y - player.y;
+    const proj = dx * dirX + dy * dirY;
+    if (proj <= 0.1 || proj >= maxD) continue;
+    const perpSq = dx * dx + dy * dy - proj * proj;
+    const r = e.radius * 1.1;
+    if (perpSq <= r * r) {
+      const aimZ = eyeZ + proj * tanPitch;
+      if (aimZ >= (e.z || 0) - 0.3 && aimZ <= (e.z || 0) + (e.scale || 1) + 0.35) {
+        return aimZ >= (e.z || 0) + (e.scale || 1) * 0.66 ? 'head' : 'enemy';
+      }
+    }
+  }
+  for (const b of barrels) {
+    if (!b.alive) continue;
+    const dx = b.x - player.x;
+    const dy = b.y - player.y;
+    const proj = dx * dirX + dy * dirY;
+    if (proj <= 0.1 || proj >= maxD) continue;
+    const perpSq = dx * dx + dy * dy - proj * proj;
+    if (perpSq <= 0.35 * 0.35) return 'barrel';
+  }
+  return null;
+}
+
+/**
+ * Draw Red Riding Hood's bespoke first-person weapon viewmodel with classic DOOM figure-8 bobbing
+ * and subtle dynamic warm torch/muzzle tinting!
+ */
+export function renderWeaponViewmodel(ctx, game) {
+  const { player, sprites, time, raycaster } = game;
+
+  // If Quick-Melee Hatchet Chop is active while holding a gun, render the fast cleave sweep!
+  const isQuickMelee = player.quickMeleeTimer > 0 && player.weapon !== 'hatchet';
+  const wId = isQuickMelee ? 'hatchet' : player.weapon;
+  const frames = sprites.weapons[wId];
+  if (!frames) return;
+
+  let surf = frames.idle;
+  const t = isQuickMelee ? player.quickMeleeTimer : player.weaponAnimTimer;
+  const tot = isQuickMelee ? (player.quickMeleeTotal || 0.38) : (player.weaponAnimTotal || 0.4);
+  let swingX = 0;
+  let swingY = 0;
+  let swingRot = 0;
+
+  if (t > 0) {
+    const progress = 1 - t / tot;
+    if (wId === 'hatchet') {
+      // Smooth dynamic Hexen-style overhead raise -> fierce downward-left cleave -> follow-through!
+      if (progress < 0.22) {
+        surf = frames.windup;
+        const p = progress / 0.22;
+        swingX = p * 22;
+        swingY = -p * 18;
+        swingRot = p * 0.14;
+      } else if (progress < 0.56) {
+        surf = frames.fire;
+        const p = (progress - 0.22) / 0.34;
+        swingX = 22 - p * 125;
+        swingY = -18 + Math.sin(p * Math.PI) * 28 + p * 30;
+        swingRot = 0.14 - p * 0.72;
+      } else {
+        surf = frames.recoil;
+        const p = (progress - 0.56) / 0.44;
+        swingX = -103 * (1 - p);
+        swingY = 12 * (1 - p);
+        swingRot = -0.58 * (1 - p);
+      }
+    } else if (wId === 'shotgun') {
+      if (progress < 0.14) surf = frames.fire;
+      else if (progress < 0.34) surf = frames.recoil;
+      else if (progress < 0.68) surf = frames.reload1;
+      else if (progress < 0.92) surf = frames.reload2;
+      else surf = frames.idle;
+    } else {
+      if (progress < 0.24) surf = frames.fire;
+      else if (progress < 0.58) surf = frames.recoil;
+      else surf = frames.idle;
+    }
+  } else if (wId === 'lantern') {
+    surf = Math.floor(time * 5) % 2 === 0 ? frames.idle : frames.idle2;
+  }
+
+  // Classic DOOM figure-8 walk sway + strafe banking + 3D jump/fall inertia & landing weight!
+  const airDip = Math.max(-12, Math.min(14, -(player.vz || 0) * 2.8)) + (player.landDip || 0) * 105;
+  const dashSway = (player.dashTimer > 0 ? (player.dashStrafe || 0) * 18 : 0);
+  const bobX = Math.cos(player.bobPhase) * player.bobMag * 10 + (player.strafeSway || 0) * 14 + dashSway;
+  const bobY = Math.abs(Math.sin(player.bobPhase)) * player.bobMag * 7 + airDip;
+  const switchDrop = isQuickMelee ? 0 : (player.weaponSwitchOffset * player.weaponSwitchOffset) * 78;
+
+  // Per-weapon authentic DOOM/Hexen lower-third framing for 640x332 viewport!
+  const layout = {
+    flintlock: { scale: 0.90, dx: 0, dy: 16 },
+    shotgun: { scale: 0.92, dx: 0, dy: 16 },
+    crossbow: { scale: 0.92, dx: 0, dy: 18 },
+    hatchet: { scale: 0.92, dx: 232, dy: 12 },
+    lantern: { scale: 0.86, dx: 112, dy: 16 },
+  }[wId] || { scale: 0.90, dx: 0, dy: 16 };
+
+  const drawW = Math.round(surf.w * layout.scale);
+  const drawH = Math.round(surf.h * layout.scale);
+  const x = Math.round((VIEW_W - drawW) / 2 + layout.dx + bobX + swingX);
+  const y = Math.round(VIEW_H - drawH + layout.dy + bobY + switchDrop + swingY);
+
+  const light = [1, 1, 1];
+  raycaster.sampleLight(player.x, player.y, light);
+  const bright = Math.min(1.25, Math.max(0.55, (light[0] + light[1] + light[2]) / 3 + game.muzzleLight * 0.35));
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.filter = `brightness(${bright.toFixed(2)})`;
+  if (Math.abs(swingRot) > 0.01) {
+    const pivX = x + drawW * 0.65;
+    const pivY = y + drawH * 0.9;
+    ctx.translate(pivX, pivY);
+    ctx.rotate(swingRot);
+    ctx.drawImage(surf.canvas, -drawW * 0.65, -drawH * 0.9, drawW, drawH);
+  } else {
+    ctx.drawImage(surf.canvas, x, y, drawW, drawH);
+  }
+  ctx.restore();
+}

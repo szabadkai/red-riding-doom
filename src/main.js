@@ -1,0 +1,1769 @@
+import { loadTextures } from './assets/textures.js';
+import { loadSprites } from './assets/sprites.js';
+import { packABGR } from './assets/pixelArt.js';
+import { Raycaster, isDoorTile, isSeeThroughWall } from './engine/raycaster.js';
+import { SoundEngine } from './engine/audio.js';
+import { parseLevel, LEVEL_COUNT, getFloorHeight, getCeilHeight } from './game/levels.js';
+import { WEAPON_LIST, fireCurrentWeapon, triggerQuickMelee, renderWeaponViewmodel, getCrosshairTargetKind } from './game/weapons.js';
+import {
+  createEnemyInstance,
+  updateEnemies,
+  getEnemySprite,
+  updateProjectiles,
+  isPointWalkable,
+} from './game/enemies.js';
+import { renderHudAndOverlays } from './game/hud.js';
+
+const DIFFICULTIES = {
+  easy: { name: 'Storybook', enemyHp: 0.75, enemyDamage: 0.65, enemySpeed: 0.88, ammoMult: 1.5 },
+  normal: { name: 'Grimm Woods', enemyHp: 1.0, enemyDamage: 1.0, enemySpeed: 1.0, ammoMult: 1.0 },
+  hard: { name: 'Blood Moon', enemyHp: 1.3, enemyDamage: 1.35, enemySpeed: 1.18, ammoMult: 0.9 },
+};
+
+const MAX_AMMO = { shells: 60, bolts: 90, embers: 24 };
+
+class RedRidingDoom {
+  constructor(textures, sprites) {
+    this.canvas = document.getElementById('game-canvas');
+    this.ctx = this.canvas.getContext('2d');
+    this.ctx.imageSmoothingEnabled = false;
+
+    this.textures = textures;
+    this.sprites = sprites;
+    this.raycaster = new Raycaster(this.textures);
+    this.audio = new SoundEngine();
+
+    this.mode = 'title';
+    this.difficulty = 'normal';
+    this.startStage = 0;
+    this.mouseSens = 1.0;
+    this.levelIndex = 0;
+    this.time = 0;
+    this.levelTime = 0;
+    this.totalTime = 0;
+    this.totalKills = 0;
+    this.totalSecrets = 0;
+
+    this.keysDown = new Set();
+    this.mouseDown = false;
+    this.pointerLocked = false;
+    this.crtEnabled = true;
+    this.vgaDither = true;
+    this.showAutomap = false;
+    this.showRadar = false;
+
+    // Combat juice & atmosphere state
+    this.muzzleLight = 0;
+    this.painFlash = 0;
+    this.pickupFlash = 0;
+    this.dashFlash = 0;
+    this.hitmarkerTimer = 0;
+    this.headshotHitmarker = 0;
+    this.crosshairBloom = 0;
+    this.crosshairTarget = null;
+    this.killStreak = 0;
+    this.killStreakTimer = 0;
+    this.bestStreak = 0;
+    this.hitStopTimer = 0;
+    this.callout = null;
+    this.weaponToast = null;
+    this.lastDamageAngle = null;
+    this.shakeAmt = 0;
+    this.lightning = 0;
+    this.nextLightningTimer = 9 + Math.random() * 8;
+    this.stepAccum = 0;
+
+    this.interactPrompt = '';
+    this.messages = [];
+    this.particles = [];
+    this.tracers = [];
+    this.lightShafts = [];
+    this.weatherDrops = [];
+    this.ambientMotes = [];
+    this.decals = [];
+    this.explosions = [];
+    this.projectiles = [];
+    this.enemies = [];
+    this.pickups = [];
+    this.barrels = [];
+    this.level = null;
+    this.player = null;
+    this.levelStartSnapshot = null;
+    this.bossDefeated = false;
+    this.secretsFound = 0;
+    this.itemsCollected = 0;
+    this.totalItems = 0;
+    this.kills = 0;
+
+    this._bindUI();
+    this._bindInput();
+
+    this.player = this._createFreshPlayer();
+    this._loadLevel(0, false);
+
+    this._lastTs = performance.now();
+    requestAnimationFrame((ts) => this._loop(ts));
+  }
+
+  _createFreshPlayer() {
+    return {
+      x: 2.5,
+      y: 2.5,
+      z: 0,
+      vz: 0,
+      eyeZ: 0.56,
+      pitch: 0,
+      crouch: 0,
+      landDip: 0,
+      onGround: true,
+      dashTimer: 0,
+      dashCooldown: 0,
+      dashVx: 0,
+      dashVy: 0,
+      dashStrafe: 0,
+      angle: Math.PI / 2,
+      hp: 100,
+      maxHp: 100,
+      armor: 0,
+      maxArmor: 100,
+      weapons: new Set(['hatchet', 'flintlock']),
+      weapon: 'flintlock',
+      ammo: { shells: 24, bolts: 0, embers: 0 },
+      keys: new Set(),
+      bobPhase: 0,
+      bobMag: 0,
+      bobY: 0,
+      strafeSway: 0,
+      pitchKick: 0,
+      weaponCooldown: 0,
+      weaponAnimTimer: 0,
+      weaponAnimTotal: 0.4,
+      quickMeleeTimer: 0,
+      quickMeleeTotal: 0.38,
+      weaponSwitchOffset: 0,
+      faceExpr: 'center',
+      faceTimer: 0,
+    };
+  }
+
+  _snapshotPlayer() {
+    return {
+      hp: Math.max(60, this.player.hp),
+      armor: this.player.armor,
+      weapons: new Set(this.player.weapons),
+      weapon: this.player.weapon,
+      ammo: { ...this.player.ammo },
+    };
+  }
+
+  _restorePlayerSnapshot(snap) {
+    const fresh = this._createFreshPlayer();
+    if (snap) {
+      fresh.hp = snap.hp;
+      fresh.armor = snap.armor;
+      fresh.weapons = new Set(snap.weapons);
+      fresh.weapon = snap.weapon;
+      fresh.ammo = { ...snap.ammo };
+    }
+    this.player = fresh;
+  }
+
+  _loadLevel(index, resetCarry = false) {
+    this.levelIndex = index;
+    const diff = DIFFICULTIES[this.difficulty];
+    this.level = parseLevel(index);
+
+    if (resetCarry) {
+      this.player = this._createFreshPlayer();
+      // Fair chapter-start loadout when launching directly into E1M2 or E1M3!
+      if (index === 1) {
+        this.player.weapons.add('shotgun');
+        this.player.weapon = 'shotgun';
+        this.player.ammo.shells = 26;
+        this.player.armor = 25;
+      } else if (index === 2) {
+        this.player.weapons.add('shotgun');
+        this.player.weapons.add('crossbow');
+        this.player.weapon = 'shotgun';
+        this.player.ammo.shells = 30;
+        this.player.ammo.bolts = 28;
+        this.player.armor = 50;
+      }
+    } else {
+      this.player.hp = Math.max(65, this.player.hp);
+      this.player.keys = new Set();
+    }
+    this.player.x = this.level.startX;
+    this.player.y = this.level.startY;
+    const startZ = getFloorHeight(this.level, this.level.startX, this.level.startY);
+    this.player.z = startZ;
+    this.player.vz = 0;
+    this.player.eyeZ = startZ + 0.56;
+    this.player.pitch = 0;
+    this.player.crouch = 0;
+    this.player.landDip = 0;
+    this.player.onGround = true;
+    this.player.dashTimer = 0;
+    this.player.dashCooldown = 0;
+    this.player.angle = this.level.startAngle;
+    this.player.weaponCooldown = 0;
+    this.player.weaponAnimTimer = 0;
+    this.player.weaponSwitchOffset = 0;
+    this.player.pitchKick = 0;
+    this.player.faceExpr = 'center';
+    this.player.faceTimer = 0;
+
+    if (this.player.ammo.shells < 12) this.player.ammo.shells = 12;
+    this.levelStartSnapshot = this._snapshotPlayer();
+
+    this.audio.setMusicMode(index === 0 ? 'e1m1' : index === 1 ? 'e1m2' : 'e1m3');
+
+    this.enemies = this.level.enemies.map((raw) => createEnemyInstance(raw, diff, this.level));
+    this.pickups = this.level.pickups.map((p) => ({ ...p }));
+    this.barrels = this.level.barrels.map((b) => ({ ...b }));
+    this.projectiles = [];
+    this.particles = [];
+    this.tracers = [];
+    this.decals = [];
+    this.explosions = [];
+    this.messages = [];
+    this.levelTime = 0;
+    this.secretsFound = 0;
+    this.kills = 0;
+    this.itemsCollected = 0;
+    this.totalItems = this.pickups.length;
+    this.bossDefeated = !this.level.bossRequired;
+    this.showAutomap = false;
+    this.painFlash = 0;
+    this.pickupFlash = 0;
+    this.dashFlash = 0;
+    this.crosshairBloom = 0;
+    this.headshotHitmarker = 0;
+    this.killStreak = 0;
+    this.killStreakTimer = 0;
+    this.muzzleLight = 0;
+    this.shakeAmt = 0;
+    this.lightning = 0;
+    this.lastDamageAngle = null;
+
+    // Seed outdoor 3D rain streaks + drifting autumn crimson leaves (only outdoors under open sky!)
+    this.weatherDrops = [];
+    if (this.level.outdoor) {
+      const rainCol = packABGR(148, 174, 224);
+      const leafCol = packABGR(196, 38, 54);
+      for (let i = 0; i < 64; i++) {
+        const isLeaf = i >= 48;
+        this.weatherDrops.push({
+          x: this.player.x + (Math.random() - 0.5) * 12,
+          y: this.player.y + (Math.random() - 0.5) * 12,
+          z: 0.4 + Math.random() * 2.6,
+          vz: isLeaf ? -(0.45 + Math.random() * 0.35) : -(4.4 + Math.random() * 1.8),
+          phase: Math.random() * Math.PI * 2,
+          streak: !isLeaf,
+          size: isLeaf ? 2.4 : 1.4,
+          abgr: isLeaf ? leafCol : rainCol,
+        });
+      }
+    }
+
+    // Seed atmospheric 3D glowing forest fireflies / floating embers!
+    this.ambientMotes = [];
+    const moteColor = index === 2 ? packABGR(255, 165, 65) : packABGR(255, 224, 128);
+    for (let i = 0; i < 42; i++) {
+      const rx = 1 + Math.random() * (this.level.w - 2);
+      const ry = 1 + Math.random() * (this.level.h - 2);
+      if (this.level.grid[Math.floor(ry)][Math.floor(rx)] === 0) {
+        const floorZ = getFloorHeight(this.level, rx, ry);
+        this.ambientMotes.push({
+          x: rx,
+          y: ry,
+          z: floorZ + 0.25 + Math.random() * 0.72,
+          phase: Math.random() * Math.PI * 2,
+          abgr: moteColor,
+        });
+      }
+    }
+
+    // Build 3D Volumetric God-Ray Light Shafts (Stained Glass, Cottage Windows, Torches, Exit Portal & Moonbeams!)
+    this.lightShafts = this._buildLightShafts();
+
+    this._markExplored();
+    this.addMessage(`ENTERING ${this.level.name}`, 3.5, '#f2be52');
+    if (index === 0) {
+      this.addMessage('The dark woods close in. Search the clearings and cabins for the Brass Bridge Key.', 4.5, '#ece0cf');
+    } else if (index === 1) {
+      this.addMessage('Unseen horrors wait behind locked stone doors. Find the Silver & Ruby Keys.', 4.5, '#ece0cf');
+    } else if (index === 2) {
+      this.addMessage('Grandma\'s Manor is eerily silent... find the Ruby Key and check the Parlor.', 4.5, '#ff8a96');
+    }
+  }
+
+  _bindUI() {
+    const diffBtns = document.querySelectorAll('.diff-btn');
+    diffBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        diffBtns.forEach((b) => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        this.difficulty = btn.dataset.diff;
+      });
+    });
+
+    const stageBtns = document.querySelectorAll('.stage-btn');
+    stageBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        stageBtns.forEach((b) => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        this.startStage = Number(btn.dataset.stage) || 0;
+        this._loadLevel(this.startStage, true);
+      });
+    });
+
+    const sensSlider = document.getElementById('sens-slider');
+    const sensVal = document.getElementById('sens-val');
+    if (sensSlider) {
+      sensSlider.addEventListener('input', () => {
+        this.mouseSens = Number(sensSlider.value) || 1.0;
+        if (sensVal) sensVal.textContent = `${this.mouseSens.toFixed(1)}x`;
+      });
+    }
+
+    document.getElementById('btn-start').addEventListener('click', () => {
+      this.audio.unlock();
+      this.audio.startMusic();
+      this.totalKills = 0;
+      this.totalSecrets = 0;
+      this.totalTime = 0;
+      this.bestStreak = 0;
+      this._loadLevel(this.startStage, true);
+      this._setMode('playing');
+      this._requestPointerLock();
+    });
+
+    document.getElementById('btn-resume').addEventListener('click', () => {
+      this._setMode('playing');
+      this._requestPointerLock();
+    });
+
+    document.getElementById('btn-restart-level').addEventListener('click', () => {
+      this._restorePlayerSnapshot(this.levelStartSnapshot);
+      this._loadLevel(this.levelIndex, false);
+      this._setMode('playing');
+      this._requestPointerLock();
+    });
+
+    document.getElementById('btn-toggle-music').addEventListener('click', () => this._toggleMusic());
+    document.getElementById('btn-toggle-crt').addEventListener('click', () => this._toggleCRT());
+    const vgaBtn = document.getElementById('btn-toggle-vga');
+    if (vgaBtn) vgaBtn.addEventListener('click', () => this._toggleVGA());
+
+    const toTitle = () => {
+      this._exitPointerLock();
+      this._loadLevel(0, true);
+      this._setMode('title');
+    };
+    document.getElementById('btn-quit-title').addEventListener('click', toTitle);
+    document.getElementById('btn-gameover-title').addEventListener('click', toTitle);
+
+    document.getElementById('btn-retry').addEventListener('click', () => {
+      this._restorePlayerSnapshot(this.levelStartSnapshot);
+      this._loadLevel(this.levelIndex, false);
+      this._setMode('playing');
+      this._requestPointerLock();
+    });
+
+    document.getElementById('btn-next-level').addEventListener('click', () => {
+      this._loadLevel(this.levelIndex + 1, false);
+      this._setMode('playing');
+      this._requestPointerLock();
+    });
+
+    document.getElementById('btn-play-again').addEventListener('click', () => {
+      this.totalKills = 0;
+      this.totalSecrets = 0;
+      this.totalTime = 0;
+      this._loadLevel(0, true);
+      this._setMode('playing');
+      this._requestPointerLock();
+    });
+  }
+
+  _bindInput() {
+    window.addEventListener('keydown', (e) => {
+      const code = e.code;
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab', 'PageUp', 'PageDown'].includes(code)) {
+        e.preventDefault();
+      }
+      this.keysDown.add(code);
+
+      if (this.mode === 'playing') {
+        if (code === 'Escape' || code === 'KeyP') {
+          this._setMode('paused');
+          this._exitPointerLock();
+          return;
+        }
+        if (code === 'Tab') { this.showAutomap = !this.showAutomap; return; }
+        if (code === 'KeyR') { this.showRadar = !this.showRadar; this.addMessage(`RADAR ${this.showRadar ? 'ON' : 'OFF'}`, 1.5, '#f2be52'); return; }
+        if (code === 'KeyV') { this.audio.unlock(); triggerQuickMelee(this); return; }
+        if (code === 'KeyE') { this._interact(); return; }
+        if (code === 'KeyM') { this._toggleMusic(); return; }
+        if (code === 'KeyG') { this._toggleCRT(); return; }
+        if (code === 'Home') { this.player.pitch = 0; return; }
+        if (code === 'Digit1') this._switchWeapon('hatchet');
+        if (code === 'Digit2') this._switchWeapon('flintlock');
+        if (code === 'Digit3') this._switchWeapon('shotgun');
+        if (code === 'Digit4') this._switchWeapon('crossbow');
+        if (code === 'Digit5') this._switchWeapon('lantern');
+        if (code === 'Space') {
+          if (this.player.onGround) {
+            this.player.vz = 4.65;
+            this.player.onGround = false;
+            this.audio.playJump();
+          }
+          return;
+        }
+        if ((code === 'KeyX' || code === 'ShiftLeft' || code === 'ShiftRight') && !e.repeat) {
+          this._triggerDash();
+        }
+        if (code === 'KeyF') {
+          this.audio.unlock();
+          fireCurrentWeapon(this);
+        }
+      } else if (this.mode === 'paused') {
+        if (code === 'Escape' || code === 'KeyP') {
+          this._setMode('playing');
+          this._requestPointerLock();
+        }
+      }
+    });
+
+    window.addEventListener('keyup', (e) => this.keysDown.delete(e.code));
+
+    this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    this.canvas.addEventListener('mousedown', (e) => {
+      if (this.mode !== 'playing') return;
+      this.audio.unlock();
+      if (!this.pointerLocked) this._requestPointerLock();
+      if (e.button === 0) {
+        this.mouseDown = true;
+        fireCurrentWeapon(this);
+      } else if (e.button === 2) {
+        triggerQuickMelee(this);
+      }
+    });
+
+    window.addEventListener('mouseup', (e) => {
+      if (e.button === 0) this.mouseDown = false;
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (this.mode !== 'playing' || !this.pointerLocked) return;
+      this.player.angle += e.movementX * 0.0032 * this.mouseSens;
+      this.player.pitch = Math.max(-0.52, Math.min(0.52, this.player.pitch - e.movementY * 0.0024 * this.mouseSens));
+    });
+
+    window.addEventListener('wheel', (e) => {
+      if (this.mode !== 'playing') return;
+      const owned = WEAPON_LIST.filter((w) => this.player.weapons.has(w.id));
+      if (owned.length <= 1) return;
+      const idx = owned.findIndex((w) => w.id === this.player.weapon);
+      const next = (idx + (e.deltaY > 0 ? 1 : -1) + owned.length) % owned.length;
+      this._switchWeapon(owned[next].id);
+    }, { passive: true });
+
+    document.addEventListener('pointerlockchange', () => {
+      this.pointerLocked = document.pointerLockElement === this.canvas;
+      this._updatePointerHint();
+    });
+  }
+
+  _requestPointerLock() {
+    try {
+      if (this.canvas.requestPointerLock) {
+        const res = this.canvas.requestPointerLock();
+        if (res && typeof res.catch === 'function') res.catch(() => {});
+      }
+    } catch (_) {}
+  }
+
+  _exitPointerLock() {
+    try {
+      if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
+    } catch (_) {}
+  }
+
+  _setMode(mode) {
+    this.mode = mode;
+    this.mouseDown = false;
+    this.keysDown.clear();
+
+    const screens = {
+      title: 'title-screen',
+      paused: 'pause-screen',
+      intermission: 'intermission-screen',
+      gameover: 'gameover-screen',
+      victory: 'victory-screen',
+    };
+    for (const [key, id] of Object.entries(screens)) {
+      document.getElementById(id).classList.toggle('active', mode === key);
+    }
+
+    if (mode === 'paused') {
+      document.getElementById('pause-level-label').textContent = `${this.level.name} — ${this.getCurrentObjective()}`;
+    }
+    this._updatePointerHint();
+  }
+
+  _updatePointerHint() {
+    const hint = document.getElementById('pointer-hint');
+    if (this.mode === 'playing' && !this.pointerLocked) {
+      hint.classList.remove('hidden');
+    } else {
+      hint.classList.add('hidden');
+    }
+  }
+
+  _toggleMusic() {
+    const next = !this.audio.musicEnabled;
+    this.audio.setMusicEnabled(next);
+    document.getElementById('btn-toggle-music').textContent = `MUSIC: ${next ? 'ON' : 'OFF'}`;
+    if (this.mode === 'playing') this.addMessage(`MUSIC ${next ? 'ON' : 'MUTED'}`, 1.8, '#d9c2a3');
+  }
+
+  _toggleCRT() {
+    this.crtEnabled = !this.crtEnabled;
+    document.getElementById('crt-overlay').classList.toggle('crt-on', this.crtEnabled);
+    document.getElementById('btn-toggle-crt').textContent = `CRT SCANLINES: ${this.crtEnabled ? 'ON' : 'OFF'}`;
+  }
+
+  _toggleVGA() {
+    this.vgaDither = !this.vgaDither;
+    const btn = document.getElementById('btn-toggle-vga');
+    if (btn) btn.textContent = `VGA DITHERING: ${this.vgaDither ? 'ON' : 'OFF'}`;
+  }
+
+  _buildLightShafts() {
+    const shafts = [];
+    const { level } = this;
+    const dirs = [[0, 1], [0, -1], [1, 0], [-1, 0]];
+
+    for (let y = 0; y < level.h; y++) {
+      for (let x = 0; x < level.w; x++) {
+        const c = level.grid[y][x];
+        if (c !== 4 && c !== 6 && c !== 14) continue;
+        // Anchor shaft in each open adjacent floor cell so walls/doors occlude it naturally!
+        for (const [dx, dy] of dirs) {
+          const nx = x + dx, ny = y + dy;
+          if (ny < 0 || nx < 0 || ny >= level.h || nx >= level.w) continue;
+          if (level.grid[ny][nx] !== 0) continue;
+          const floorZ = level.floorHGrid[ny][nx];
+          const ceilZ = level.ceilHGrid[ny][nx];
+          const topZ = ceilZ > 0 ? Math.min(ceilZ - 0.05, floorZ + 1.85) : floorZ + 1.55;
+          const sx = x + 0.5 + dx * 0.58;
+          const sy = y + 0.5 + dy * 0.58;
+          if (c === 6) {
+            // Dramatic crimson-violet stained glass cathedral god-ray!
+            shafts.push({ x: sx, y: sy, zTop: topZ, zBot: floorZ, wTop: 0.45, wBot: 1.25, slant: 0.28, r: 235, g: 75, b: 145, alpha: 0.22, flicker: false });
+          } else if (c === 4) {
+            // Warm golden candlelit window shaft!
+            shafts.push({ x: sx, y: sy, zTop: topZ, zBot: floorZ, wTop: 0.42, wBot: 1.15, slant: 0.22, r: 255, g: 175, b: 78, alpha: 0.16, flicker: true });
+          } else if (c === 14) {
+            // Radiant sanctuary exit portal beacon!
+            shafts.push({ x: sx, y: sy, zTop: topZ + 0.35, zBot: floorZ, wTop: 0.55, wBot: 1.35, slant: 0.0, r: 255, g: 135, b: 72, alpha: 0.26, flicker: true });
+          }
+          break;
+        }
+      }
+    }
+
+    // Subtle atmospheric firelight columns over torches / braziers
+    for (const pr of level.props) {
+      if (pr.type !== 'torch') continue;
+      const floorZ = getFloorHeight(level, pr.x, pr.y);
+      const ceilZ = getCeilHeight(level, pr.x, pr.y);
+      shafts.push({
+        x: pr.x,
+        y: pr.y,
+        zTop: ceilZ > 0 ? Math.min(ceilZ, floorZ + 1.75) : floorZ + 1.45,
+        zBot: floorZ + 0.25,
+        wTop: 0.72,
+        wBot: 0.42,
+        slant: 0.0,
+        r: 255,
+        g: 145,
+        b: 52,
+        alpha: 0.11,
+        flicker: true,
+      });
+    }
+
+    // Atmospheric Blood-Moon clearing skybeams in outdoor stages!
+    if (level.index === 0) {
+      shafts.push(
+        { x: 6.5, y: 8.5, zTop: 2.9, zBot: 0.0, wTop: 0.85, wBot: 1.95, slant: 0.42, r: 210, g: 135, b: 150, alpha: 0.11, flicker: false },
+        { x: 15.5, y: 4.5, zTop: 2.9, zBot: -0.26, wTop: 0.75, wBot: 1.75, slant: 0.38, r: 225, g: 145, b: 155, alpha: 0.12, flicker: false }
+      );
+    } else if (level.index === 1) {
+      shafts.push(
+        { x: 7.5, y: 7.5, zTop: 3.0, zBot: -0.22, wTop: 0.9, wBot: 2.1, slant: 0.42, r: 220, g: 120, b: 145, alpha: 0.13, flicker: false }
+      );
+    }
+    return shafts;
+  }
+
+  _switchWeapon(id) {
+    if (!this.player.weapons.has(id) || this.player.weapon === id) return;
+    this.player.weapon = id;
+    this.player.weaponSwitchOffset = 1.0;
+    this.player.weaponCooldown = Math.max(this.player.weaponCooldown, 0.16);
+    const def = WEAPON_LIST.find((w) => w.id === id);
+    if (def) this.weaponToast = { text: `[${def.slot}] ${def.name.toUpperCase()}`, timer: 1.5 };
+  }
+
+  autoSwitchWeapon() {
+    const order = ['shotgun', 'crossbow', 'lantern', 'flintlock', 'hatchet'];
+    for (const id of order) {
+      if (!this.player.weapons.has(id)) continue;
+      const def = WEAPON_LIST.find((w) => w.id === id);
+      if (!def.ammoType || (this.player.ammo[def.ammoType] || 0) > 0) {
+        this._switchWeapon(id);
+        return;
+      }
+    }
+  }
+
+  addShake(amount) {
+    this.shakeAmt = Math.min(12, Math.max(this.shakeAmt, amount));
+  }
+
+  addDecal(x, y, radius, abgr) {
+    this.decals.push({ x, y, rSq: radius * radius, abgr });
+    if (this.decals.length > 90) this.decals.shift();
+  }
+
+  showCallout(text, color = '#ffe066', duration = 1.1) {
+    this.callout = { text, color, timer: duration };
+  }
+
+  addMessage(text, duration = 2.8, color = '#f5d98a') {
+    this.messages.push({ text, timer: duration, color });
+    if (this.messages.length > 4) this.messages.shift();
+  }
+
+  spawnParticles(x, y, z, count, abgr) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 0.7 + Math.random() * 2.8;
+      this.particles.push({
+        x,
+        y,
+        z: z + (Math.random() - 0.5) * 0.25,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        vz: 0.5 + Math.random() * 1.9,
+        life: 0.28 + Math.random() * 0.34,
+        size: 2.0 + Math.random() * 2.2,
+        abgr,
+      });
+    }
+  }
+
+  getCurrentObjective() {
+    const p = this.player;
+    if (this.levelIndex === 0) {
+      return p.keys.has('brass') ? 'Unlock the Brass Bridge Gate & reach Exit' : 'Find the Brass Key in the Shrine';
+    }
+    if (this.levelIndex === 1) {
+      if (!p.keys.has('silver')) return 'Find the Silver Key inside the Crypt';
+      if (!p.keys.has('ruby')) return 'Unlock the Silver Cloister for the Ruby Key';
+      return 'Unlock the Ruby Gate & reach the Manor Exit';
+    }
+    if (!p.keys.has('ruby')) return 'Find the Ruby Key in the East Library';
+    if (!this.bossDefeated) return 'Confront & slay the Big Bad Wolf in the Parlor!';
+    return 'Open the Sanctuary & rescue Grandma!';
+  }
+
+  _triggerDash() {
+    const p = this.player;
+    if (p.dashCooldown > 0 || p.dashTimer > 0) return;
+    let forward = 0, strafe = 0;
+    if (this.keysDown.has('KeyW') || this.keysDown.has('ArrowUp')) forward += 1;
+    if (this.keysDown.has('KeyS') || this.keysDown.has('ArrowDown')) forward -= 1;
+    if (this.keysDown.has('KeyD')) strafe += 1;
+    if (this.keysDown.has('KeyA')) strafe -= 1;
+    if (forward === 0 && strafe === 0) forward = 1;
+
+    const cos = Math.cos(p.angle);
+    const sin = Math.sin(p.angle);
+    let dx = cos * forward - sin * strafe;
+    let dy = sin * forward + cos * strafe;
+    const len = Math.hypot(dx, dy) || 1;
+    p.dashVx = (dx / len) * 10.8;
+    p.dashVy = (dy / len) * 10.8;
+    p.dashStrafe = strafe;
+    p.dashTimer = 0.15;
+    p.dashCooldown = 1.35;
+    this.dashFlash = 0.65;
+    this.audio.playDash();
+  }
+
+  damageEnemy(e, amount, dirX = 0, dirY = 0, opts = {}) {
+    if (!e.alive) return;
+    const isInfight = !!opts.infighter;
+    // Counter-Shot Critical Bonus when blasting a pouncing/mid-air enemy, OR 3D Headshot!
+    let finalDmg = amount;
+    if (!isInfight && e.state === 'pounce') {
+      finalDmg = Math.round(amount * 1.5);
+      e.state = 'hurt';
+      e.stateTimer = 0.24;
+      this.hitStopTimer = 0.032;
+      this.showCallout('COUNTER-SHOT! 1.5x', '#ffe066', 1.1);
+    } else if (!isInfight && opts.headshot) {
+      finalDmg = Math.round(amount * 1.6);
+      if (!this.callout || this.callout.timer < 0.75) {
+        this.showCallout('HEADSHOT! 1.6x', '#ffdf6b', 0.95);
+      }
+    }
+    e.hp -= finalDmg;
+    e.alerted = true;
+    if (isInfight) {
+      if (!e.isBoss && opts.infighter.alive && opts.infighter.type !== e.type) {
+        e.targetEnemy = opts.infighter;
+      }
+    } else {
+      e.targetEnemy = null;
+    }
+
+    const hitZ = (e.z ?? getFloorHeight(this.level, e.x, e.y)) + (e.scale || 1) * (opts.headshot ? 0.82 : 0.5);
+    this.spawnParticles(e.x, e.y, hitZ, opts.headshot ? 13 : 8, packABGR(215, 22, 40));
+    if (opts.headshot) {
+      this.spawnParticles(e.x, e.y, hitZ, 5, packABGR(255, 225, 110));
+    }
+    this.addDecal(
+      e.x + (Math.random() - 0.5) * 0.35,
+      e.y + (Math.random() - 0.5) * 0.35,
+      0.16 + Math.random() * 0.12,
+      packABGR(115, 10, 22)
+    );
+
+    const len = Math.hypot(dirX, dirY) || 1;
+    const kb = e.isBoss ? 0.05 : (e.state === 'hurt' ? 0.28 : 0.18);
+    const nx = e.x + (dirX / len) * kb;
+    const ny = e.y + (dirY / len) * kb;
+    if (isPointWalkable(this, nx, ny, e.radius, e.id, e.z ?? 0, 0.34)) {
+      e.x = nx;
+      e.y = ny;
+    }
+
+    if (e.hp <= 0) {
+      const overkill = e.hp < -32 && !e.isBoss;
+      e.alive = false;
+      e.state = 'dying';
+      e.stateTimer = 0.38;
+      this.kills++;
+      this.totalKills++;
+      this.audio.playEnemyDeath(e.isBoss);
+      this.addShake(e.isBoss ? 11 : overkill ? 6.0 : 3.5);
+
+      // Killstreak Combo & Crimson Bloodlust Siphon on player kills!
+      if (!isInfight) {
+        this.killStreak++;
+        this.killStreakTimer = 4.6;
+        if (this.killStreak > this.bestStreak) this.bestStreak = this.killStreak;
+        if (this.killStreak >= 2) {
+          this.audio.playKillstreak(this.killStreak);
+          const siphon = this.killStreak >= 5 ? 8 : this.killStreak >= 3 ? 5 : 0;
+          if (siphon > 0 && this.player.hp < this.player.maxHp) {
+            this.player.hp = Math.min(this.player.maxHp, this.player.hp + siphon);
+            this.pickupFlash = Math.max(this.pickupFlash, 0.35);
+          }
+          const streakLabel = this.killStreak === 2 ? 'DOUBLE KILL!'
+            : this.killStreak === 3 ? 'TRIPLE KILL! +5 HP'
+            : this.killStreak === 4 ? 'WOLF SLAYER! +5 HP'
+            : `BLOOD MOON RAMPAGE (${this.killStreak}x)! +8 HP`;
+          this.showCallout(streakLabel, this.killStreak >= 4 ? '#ff5768' : '#ffe066', 1.25);
+        } else if (overkill) {
+          this.hitStopTimer = 0.03;
+          this.showCallout('OVERKILL!', '#ff4757', 0.95);
+        }
+      }
+
+      // Violent DOOM gore splatter (massive gib spray on shotgun overkill / headshots!)
+      this.spawnParticles(e.x, e.y, hitZ, e.isBoss ? 36 : overkill ? 28 : 16, packABGR(210, 18, 34));
+      this.addDecal(e.x, e.y, e.isBoss ? 0.54 : overkill ? 0.44 : 0.34, packABGR(96, 8, 18));
+      this.player.faceExpr = 'grin';
+      this.player.faceTimer = 0.65;
+
+      if (e.drop) {
+        this.pickups.push({
+          id: Date.now() + Math.random(),
+          type: e.drop,
+          x: e.x,
+          y: e.y,
+          collected: false,
+        });
+      }
+
+      if (e.isBoss) {
+        this.bossDefeated = true;
+        this.addMessage('THE BIG BAD WOLF IS SLAIN! OPEN THE SANCTUARY DOOR TO RESCUE GRANDMA!', 6.0, '#ffe078');
+        const sanctumDoor = this.level.doors.get('14,15');
+        if (sanctumDoor) this._openDoorPair(sanctumDoor, false);
+      }
+    } else {
+      this.audio.playEnemyHurt();
+      if (Math.random() < e.painChance && e.state !== 'windup') {
+        e.state = 'hurt';
+        e.stateTimer = 0.16;
+      }
+    }
+  }
+
+  damageBarrel(b, amount) {
+    if (!b.alive) return;
+    b.hp -= amount;
+    const bz = getFloorHeight(this.level, b.x, b.y);
+    this.spawnParticles(b.x, b.y, bz + 0.44, 5, packABGR(255, 165, 50));
+    if (b.hp <= 0) {
+      b.alive = false;
+      this.triggerExplosion(b.x, b.y, 2.8, 100, bz);
+    }
+  }
+
+  triggerExplosion(x, y, radius, damage, z = null) {
+    const ez = z !== null ? z : getFloorHeight(this.level, x, y);
+    this.audio.playExplosion();
+    this.addShake(10.5);
+    this.muzzleLight = Math.max(this.muzzleLight, 1.1);
+    this.explosions.push({ x, y, z: ez, timer: 0.42, total: 0.42 });
+    this.addDecal(x, y, 0.55, packABGR(22, 16, 18)); // permanent blast scorch mark!
+    this.spawnParticles(x, y, ez + 0.45, 22, packABGR(255, 130, 30));
+    this.spawnParticles(x, y, ez + 0.55, 14, packABGR(255, 238, 125));
+
+    for (const e of this.enemies) {
+      if (!e.alive) continue;
+      const d = Math.hypot(e.x - x, e.y - y, ((e.z ?? 0) - ez) * 0.7);
+      if (d < radius) {
+        const dmg = Math.round(damage * (1 - d / (radius * 1.25)));
+        this.damageEnemy(e, dmg, e.x - x, e.y - y);
+      }
+    }
+
+    for (const b of this.barrels) {
+      if (!b.alive) continue;
+      const d = Math.hypot(b.x - x, b.y - y);
+      if (d < radius) {
+        b.hp = 0;
+        b.alive = false;
+        setTimeout(() => {
+          if (this.mode === 'playing') this.triggerExplosion(b.x, b.y, 2.5, 85);
+        }, 120);
+      }
+    }
+
+    const pd = Math.hypot(this.player.x - x, this.player.y - y, ((this.player.z || 0) - ez) * 0.7);
+    if (pd < radius * 0.85) {
+      const dmg = Math.round(damage * 0.35 * (1 - pd / radius));
+      if (dmg > 2) this.damagePlayer(dmg, x, y, 'Blast Fire');
+    }
+  }
+
+  damagePlayer(amount, srcX, srcY, sourceName = 'a Wolf') {
+    if (this.mode !== 'playing') return;
+    let remaining = amount;
+    if (this.player.armor > 0) {
+      const absorbed = Math.min(this.player.armor, Math.ceil(remaining * 0.55));
+      this.player.armor -= absorbed;
+      remaining -= absorbed;
+    }
+    this.player.hp -= remaining;
+    this.painFlash = Math.min(1.0, this.painFlash + 0.62);
+    this.addShake(5.5);
+    this.audio.playPlayerHurt();
+
+    const angleToSrc = Math.atan2(srcY - this.player.y, srcX - this.player.x);
+    this.lastDamageAngle = angleToSrc;
+    let diff = angleToSrc - this.player.angle;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    this.player.faceExpr = diff < 0 ? 'ouch_left' : 'ouch_right';
+    this.player.faceTimer = 0.45;
+
+    if (this.player.hp <= 0) {
+      this.player.hp = 0;
+      document.getElementById('gameover-reason').textContent = `Red was slain by ${sourceName} in ${this.level.name}.`;
+      this._setMode('gameover');
+      this._exitPointerLock();
+    }
+  }
+
+  _openDoorPair(door, unlockMsg = false) {
+    const mate = door.partner ? this.level.doors.get(door.partner) : null;
+    const list = mate ? [door, mate] : [door];
+    const lockName = door.lock;
+
+    for (const d of list) {
+      d.state = 'opening';
+      if (d.lock) d.lock = null;
+    }
+    this.audio.playDoor(true);
+    if (unlockMsg && lockName) {
+      this.addMessage(`UNLOCKED WITH THE ${lockName.toUpperCase()} KEY!`, 2.4, '#ffe078');
+    }
+  }
+
+  _interact() {
+    const { player, level } = this;
+    const dirX = Math.cos(player.angle);
+    const dirY = Math.sin(player.angle);
+
+    for (const dist of [0.65, 1.05, 1.45, 1.85]) {
+      const tx = Math.floor(player.x + dirX * dist);
+      const ty = Math.floor(player.y + dirY * dist);
+      if (ty < 0 || tx < 0 || ty >= level.h || tx >= level.w) continue;
+      const cell = level.grid[ty][tx];
+
+      if (isDoorTile(cell)) {
+        const door = level.doors.get(`${tx},${ty}`);
+        if (!door) continue;
+        if (this.level.bossRequired && tx === 14 && ty === 15 && !this.bossDefeated) {
+          this.audio.playLocked();
+          this.addMessage('DEFEAT THE BIG BAD WOLF FIRST!', 2.4, '#ff5b6a');
+          return;
+        }
+        if (door.lock && !player.keys.has(door.lock)) {
+          this.audio.playLocked();
+          this.addMessage(`LOCKED — YOU NEED THE ${door.lock.toUpperCase()} KEY!`, 2.5, '#ff6e7e');
+          return;
+        }
+        if (door.state === 'closed' || door.state === 'closing') {
+          this._openDoorPair(door, !!door.lock);
+        } else if (door.state === 'open') {
+          // Allow manually closing an open door if nobody is blocking it!
+          const mate = door.partner ? level.doors.get(door.partner) : null;
+          const list = mate ? [door, mate] : [door];
+          const blocked = list.some((d) =>
+            Math.hypot(player.x - (d.x + 0.5), player.y - (d.y + 0.5)) < 0.92 ||
+            this.enemies.some((e) => e.alive && Math.hypot(e.x - (d.x + 0.5), e.y - (d.y + 0.5)) < 0.92)
+          );
+          if (!blocked) {
+            for (const d of list) d.state = 'closing';
+            this.audio.playDoor(false);
+          }
+        }
+        return;
+      }
+
+      if (cell === 15) {
+        level.grid[ty][tx] = 0;
+        this.secretsFound++;
+        this.totalSecrets++;
+        this.audio.playPickup('secret');
+        this.pickupFlash = 0.7;
+        this.player.faceExpr = 'grin';
+        this.player.faceTimer = 0.9;
+        this.showCallout('SECRET REVEALED!', '#ffe57f', 1.5);
+        this.addMessage('A SECRET CHAMBER IS REVEALED!', 3.4, '#ffe57f');
+        const sz = getFloorHeight(level, tx + 0.5, ty + 0.5);
+        this.spawnParticles(tx + 0.5, ty + 0.5, sz + 0.5, 16, packABGR(190, 175, 145));
+        // Build 3D Volumetric God-Ray Light Shafts (Stained Glass, Cottage Windows, Torches, Exit Portal & Moonbeams!)
+    this.lightShafts = this._buildLightShafts();
+
+    this._markExplored();
+        return;
+      }
+
+      if (cell === 14) {
+        if (this.level.bossRequired && !this.bossDefeated) {
+          this.audio.playLocked();
+          this.addMessage('THE BIG BAD WOLF STILL LIVES!', 2.4, '#ff5b6a');
+          return;
+        }
+        this._completeLevel();
+        return;
+      }
+    }
+  }
+
+  _completeLevel() {
+    this.audio.playPickup('secret');
+    this.totalTime += this.levelTime;
+    this._exitPointerLock();
+
+    if (this.levelIndex + 1 >= LEVEL_COUNT) {
+      document.getElementById('vic-kills').textContent = String(this.totalKills);
+      document.getElementById('vic-secrets').textContent = String(this.totalSecrets);
+      document.getElementById('vic-time').textContent = this._formatTime(this.totalTime);
+      this._setMode('victory');
+      return;
+    }
+
+    const totalEnemies = Math.max(1, this.enemies.length);
+    const killPct = Math.round((this.kills / totalEnemies) * 100);
+    const itemPct = this.totalItems > 0 ? Math.round((this.itemsCollected / this.totalItems) * 100) : 100;
+    const secPct = this.level.totalSecrets > 0
+      ? Math.round((this.secretsFound / this.level.totalSecrets) * 100)
+      : 100;
+
+    document.getElementById('inter-title').textContent = `${this.level.id} COMPLETE`;
+    document.getElementById('inter-story').textContent = this.level.story;
+    document.getElementById('stat-kills').textContent = `${killPct}% (${this.kills}/${totalEnemies})`;
+    document.getElementById('stat-items').textContent = `${itemPct}%`;
+    document.getElementById('stat-secrets').textContent = `${secPct}% (${this.secretsFound}/${this.level.totalSecrets})`;
+    document.getElementById('stat-time').textContent = this._formatTime(this.levelTime);
+    this._setMode('intermission');
+  }
+
+  _formatTime(sec) {
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  _updateDoors(dt) {
+    let anyJustRevealed = false;
+    for (const door of this.level.doors.values()) {
+      if (door.state === 'opening') {
+        door.open += dt * 1.95;
+        if (!door.everOpened && door.open >= 0.3) {
+          door.everOpened = true;
+          anyJustRevealed = true;
+        }
+        if (door.open >= 1) {
+          door.open = 1;
+          door.state = 'open';
+          door.timer = 6.5;
+        }
+      } else if (door.state === 'open') {
+        door.timer -= dt;
+        const mate = door.partner ? this.level.doors.get(door.partner) : null;
+        const pair = mate ? [door, mate] : [door];
+        const blocked = pair.some((d) =>
+          Math.hypot(this.player.x - (d.x + 0.5), this.player.y - (d.y + 0.5)) < 0.98 ||
+          this.enemies.some((e) => e.alive && Math.hypot(e.x - (d.x + 0.5), e.y - (d.y + 0.5)) < 0.98)
+        );
+        if (door.timer <= 0 && !blocked) {
+          for (const d of pair) d.state = 'closing';
+          this.audio.playDoor(false);
+        }
+      } else if (door.state === 'closing') {
+        const mate = door.partner ? this.level.doors.get(door.partner) : null;
+        const pair = mate ? [door, mate] : [door];
+        const blocked = pair.some((d) =>
+          Math.hypot(this.player.x - (d.x + 0.5), this.player.y - (d.y + 0.5)) < 0.95 ||
+          this.enemies.some((e) => e.alive && Math.hypot(e.x - (d.x + 0.5), e.y - (d.y + 0.5)) < 0.95)
+        );
+        if (blocked) {
+          for (const d of pair) d.state = 'opening';
+          this.audio.playDoor(true);
+          continue;
+        }
+        door.open -= dt * 1.45;
+        if (door.open <= 0) {
+          door.open = 0;
+          door.state = 'closed';
+        }
+      }
+    }
+    if (anyJustRevealed) {
+      // Build 3D Volumetric God-Ray Light Shafts (Stained Glass, Cottage Windows, Torches, Exit Portal & Moonbeams!)
+    this.lightShafts = this._buildLightShafts();
+
+    this._markExplored();
+    }
+  }
+
+  _updatePickups() {
+    const { player } = this;
+    const ammoMult = DIFFICULTIES[this.difficulty].ammoMult;
+
+    for (const pk of this.pickups) {
+      if (pk.collected) continue;
+      if (Math.hypot(pk.x - player.x, pk.y - player.y) > 0.68) continue;
+      const pkZ = getFloorHeight(this.level, pk.x, pk.y);
+      if (Math.abs((player.z || 0) - pkZ) > 0.95) continue;
+
+      let used = false;
+      let msg = '';
+      let snd = 'item';
+
+      switch (pk.type) {
+        case 'medkit_basket':
+          if (player.hp < player.maxHp) {
+            player.hp = Math.min(player.maxHp, player.hp + 25);
+            msg = 'PICKED UP PICNIC BASKET (+25 HEALTH)';
+            used = true;
+          }
+          break;
+        case 'apple_potion':
+          if (player.hp < player.maxHp) {
+            player.hp = Math.min(player.maxHp, player.hp + 12);
+            msg = 'ATE HEART APPLE (+12 HEALTH)';
+            used = true;
+          }
+          break;
+        case 'armor_cloak':
+          if (player.armor < player.maxArmor) {
+            player.armor = Math.min(player.maxArmor, player.armor + 50);
+            msg = 'DONNED SILVER-LINED CRIMSON CLOAK (+50 ARMOR)';
+            used = true;
+          }
+          break;
+        case 'ammo_shells':
+          if (player.ammo.shells < MAX_AMMO.shells) {
+            const amt = Math.round(8 * ammoMult);
+            player.ammo.shells = Math.min(MAX_AMMO.shells, player.ammo.shells + amt);
+            msg = `SILVER BUCKSHOT (+${amt} SHOT)`;
+            used = true;
+          }
+          break;
+        case 'ammo_bolts':
+          if (player.ammo.bolts < MAX_AMMO.bolts) {
+            const amt = Math.round(14 * ammoMult);
+            player.ammo.bolts = Math.min(MAX_AMMO.bolts, player.ammo.bolts + amt);
+            msg = `SILVER CROSSBOW QUIVER (+${amt} BOLTS)`;
+            used = true;
+          }
+          break;
+        case 'ammo_embers':
+          if (player.ammo.embers < MAX_AMMO.embers) {
+            const amt = Math.round(4 * ammoMult);
+            player.ammo.embers = Math.min(MAX_AMMO.embers, player.ammo.embers + amt);
+            msg = `SUNFIRE EMBER FLASK (+${amt} EMBERS)`;
+            used = true;
+          }
+          break;
+        case 'weapon_shotgun':
+          player.weapons.add('shotgun');
+          player.ammo.shells = Math.min(MAX_AMMO.shells, player.ammo.shells + 10);
+          this._switchWeapon('shotgun');
+          msg = 'GOT HUNTSMAN\'S DOUBLE-BARREL SHOTGUN! [3]';
+          snd = 'weapon';
+          player.faceExpr = 'grin';
+          player.faceTimer = 1.0;
+          used = true;
+          break;
+        case 'weapon_crossbow':
+          player.weapons.add('crossbow');
+          player.ammo.bolts = Math.min(MAX_AMMO.bolts, player.ammo.bolts + 24);
+          this._switchWeapon('crossbow');
+          msg = 'GOT CRIMSON REPEATER CROSSBOW! [4]';
+          snd = 'weapon';
+          player.faceExpr = 'grin';
+          player.faceTimer = 1.0;
+          used = true;
+          break;
+        case 'weapon_lantern':
+          player.weapons.add('lantern');
+          player.ammo.embers = Math.min(MAX_AMMO.embers, player.ammo.embers + 8);
+          this._switchWeapon('lantern');
+          msg = 'GOT WOLFBANE SUNFIRE LANTERN! [5]';
+          snd = 'weapon';
+          player.faceExpr = 'grin';
+          player.faceTimer = 1.0;
+          used = true;
+          break;
+        case 'key_brass':
+          player.keys.add('brass');
+          msg = 'PICKED UP THE BRASS BRIDGE KEY!';
+          snd = 'key';
+          used = true;
+          break;
+        case 'key_silver':
+          player.keys.add('silver');
+          msg = 'PICKED UP THE SILVER CRYPT KEY!';
+          snd = 'key';
+          used = true;
+          break;
+        case 'key_ruby':
+          player.keys.add('ruby');
+          msg = 'PICKED UP THE RUBY MANOR KEY!';
+          snd = 'key';
+          used = true;
+          break;
+      }
+
+      if (used) {
+        pk.collected = true;
+        this.itemsCollected++;
+        this.pickupFlash = 0.65;
+        this.audio.playPickup(snd);
+        this.addMessage(msg, 2.8, snd === 'weapon' || snd === 'key' ? '#ffe078' : '#e8dec8');
+      }
+    }
+  }
+
+  _updateInteractPrompt() {
+    const { player, level } = this;
+    const dirX = Math.cos(player.angle);
+    const dirY = Math.sin(player.angle);
+    this.interactPrompt = '';
+
+    for (const dist of [0.65, 1.05, 1.45, 1.85]) {
+      const tx = Math.floor(player.x + dirX * dist);
+      const ty = Math.floor(player.y + dirY * dist);
+      if (ty < 0 || tx < 0 || ty >= level.h || tx >= level.w) continue;
+      const cell = level.grid[ty][tx];
+
+      if (isDoorTile(cell)) {
+        const door = level.doors.get(`${tx},${ty}`);
+        if (door && door.open < 0.35) {
+          if (this.level.bossRequired && tx === 14 && ty === 15 && !this.bossDefeated) {
+            this.interactPrompt = 'SLAY THE BIG BAD WOLF TO OPEN';
+          } else if (door.lock && !player.keys.has(door.lock)) {
+            this.interactPrompt = `LOCKED — REQUIRES ${door.lock.toUpperCase()} KEY`;
+          } else {
+            this.interactPrompt = '[E] OPEN DOOR';
+          }
+          return;
+        }
+      } else if (cell === 14) {
+        this.interactPrompt = this.level.bossRequired && !this.bossDefeated
+          ? 'THE BIG BAD WOLF BLOCKS YOUR ESCAPE'
+          : this.levelIndex === LEVEL_COUNT - 1
+            ? '[E] RESCUE GRANDMA & FINISH'
+            : '[E] ENTER NEXT STAGE';
+        return;
+      } else if (cell === 15) {
+        this.interactPrompt = '[E] PUSH CRACKED RUNE WALL';
+        return;
+      }
+    }
+  }
+
+  /**
+   * True Line-of-Sight Automap & Radar exploration:
+   * Reveals ONLY tiles visible without passing through solid walls or CLOSED doors!
+   * You never know what lies behind a closed door until you open it.
+   */
+  _markExplored() {
+    const { player, level } = this;
+    const ox = player.x;
+    const oy = player.y;
+    const sx = Math.floor(ox);
+    const sy = Math.floor(oy);
+    if (sy >= 0 && sy < level.h && sx >= 0 && sx < level.w) {
+      level.explored[sy][sx] = 1;
+    }
+
+    const rays = 64;
+    const maxDist = 7.5;
+    const step = 0.22;
+    for (let i = 0; i < rays; i++) {
+      const a = (i / rays) * Math.PI * 2;
+      const dx = Math.cos(a);
+      const dy = Math.sin(a);
+      for (let d = step; d <= maxDist; d += step) {
+        const mx = Math.floor(ox + dx * d);
+        const my = Math.floor(oy + dy * d);
+        if (my < 0 || mx < 0 || my >= level.h || mx >= level.w) break;
+        level.explored[my][mx] = 1;
+        const cell = level.grid[my][mx];
+        if (cell === 0 || isSeeThroughWall(cell)) continue;
+        if (isDoorTile(cell)) {
+          const door = level.doors.get(`${mx},${my}`);
+          if (door && door.open > 0.35) continue;
+        }
+        // Solid wall or closed door blocks vision — never reveal tiles behind it!
+        break;
+      }
+    }
+  }
+
+  _updatePlayer(dt) {
+    const p = this.player;
+    const turnSpeed = 2.45;
+    if (this.keysDown.has('ArrowLeft') || this.keysDown.has('KeyQ')) p.angle -= turnSpeed * dt;
+    if (this.keysDown.has('ArrowRight')) p.angle += turnSpeed * dt;
+
+    // Keyboard vertical pitch look (PageUp/U look up, PageDown/J look down)
+    const pitchSpeed = 1.45;
+    if (this.keysDown.has('PageUp') || this.keysDown.has('KeyU')) {
+      p.pitch = Math.min(0.52, p.pitch + pitchSpeed * dt);
+    }
+    if (this.keysDown.has('PageDown') || this.keysDown.has('KeyJ')) {
+      p.pitch = Math.max(-0.52, p.pitch - pitchSpeed * dt);
+    }
+
+    // Crouch (hold C or Left Ctrl — ducks Red cleanly behind low stone parapets!)
+    const wantCrouch = this.keysDown.has('KeyC') || this.keysDown.has('ControlLeft');
+    const targetCrouch = wantCrouch ? 1 : 0;
+    p.crouch += (targetCrouch - p.crouch) * Math.min(1, dt * 14);
+
+    const cos = Math.cos(p.angle);
+    const sin = Math.sin(p.angle);
+    let forward = 0, strafe = 0;
+    if (this.keysDown.has('KeyW') || this.keysDown.has('ArrowUp')) forward += 1;
+    if (this.keysDown.has('KeyS') || this.keysDown.has('ArrowDown')) forward -= 1;
+    if (this.keysDown.has('KeyD')) strafe += 1;
+    if (this.keysDown.has('KeyA')) strafe -= 1;
+
+    let mx = cos * forward - sin * strafe;
+    let my = sin * forward + cos * strafe;
+    const mag = Math.hypot(mx, my);
+    const sprinting = !wantCrouch && (this.keysDown.has('ShiftLeft') || this.keysDown.has('ShiftRight'));
+    const moveSpeed = wantCrouch ? 2.15 : (sprinting ? 4.9 : 3.5);
+
+    // Crimson Cloak Dash burst!
+    if (p.dashCooldown > 0) p.dashCooldown = Math.max(0, p.dashCooldown - dt);
+    if (p.dashTimer > 0) {
+      p.dashTimer = Math.max(0, p.dashTimer - dt);
+      const rad = 0.27;
+      const dmx = p.dashVx * dt;
+      const dmy = p.dashVy * dt;
+      if (isPointWalkable(this, p.x + dmx, p.y, rad, -1, p.z, 0.38)) p.x += dmx;
+      if (isPointWalkable(this, p.x, p.y + dmy, rad, -1, p.z, 0.38)) p.y += dmy;
+      // Build 3D Volumetric God-Ray Light Shafts (Stained Glass, Cottage Windows, Torches, Exit Portal & Moonbeams!)
+    this.lightShafts = this._buildLightShafts();
+
+    this._markExplored();
+    } else if (mag > 0.01) {
+      mx = (mx / mag) * moveSpeed * dt;
+      my = (my / mag) * moveSpeed * dt;
+
+      const rad = 0.27;
+      if (isPointWalkable(this, p.x + mx, p.y, rad, -1, p.z, 0.34)) p.x += mx;
+      if (isPointWalkable(this, p.x, p.y + my, rad, -1, p.z, 0.34)) p.y += my;
+
+      if (p.onGround) {
+        p.bobPhase += dt * (sprinting ? 12.8 : wantCrouch ? 6.8 : 9.4);
+        p.bobMag = Math.min(1, p.bobMag + dt * 7);
+        p.bobY = Math.sin(p.bobPhase * 2) * (wantCrouch ? 0.32 : 0.58);
+
+        // Surface-matched footsteps!
+        this.stepAccum += moveSpeed * dt;
+        if (this.stepAccum >= 1.45) {
+          this.stepAccum = 0;
+          const tx = Math.floor(p.x), ty = Math.floor(p.y);
+          const fCode = this.level.floorGrid?.[ty]?.[tx] || 0;
+          const surf = fCode === 2 ? 'wood' : fCode === 1 || fCode === 3 ? 'stone' : this.level.floorTex;
+          this.audio.playFootstep(surf);
+        }
+      } else {
+        p.bobMag = Math.max(0, p.bobMag - dt * 5);
+        p.bobY *= Math.max(0, 1 - dt * 8);
+      }
+
+      // Build 3D Volumetric God-Ray Light Shafts (Stained Glass, Cottage Windows, Torches, Exit Portal & Moonbeams!)
+    this.lightShafts = this._buildLightShafts();
+
+    this._markExplored();
+    } else {
+      p.bobMag = Math.max(0, p.bobMag - dt * 6);
+      p.bobY *= Math.max(0, 1 - dt * 10);
+    }
+
+    // True 3D Vertical Physics: Gravity, Jumping, Falling off Ledges & Smooth Stair Climbing!
+    const groundZ = getFloorHeight(this.level, p.x, p.y);
+    const ceilZ = getCeilHeight(this.level, p.x, p.y);
+
+    if (!p.onGround || p.z > groundZ + 0.03) {
+      p.onGround = false;
+      p.vz -= 13.8 * dt;
+      p.z += p.vz * dt;
+      // Headroom check under cabin roofs / arches / ceilings
+      if (ceilZ > 0) {
+        const headroom = 0.72 - p.crouch * 0.22;
+        if (p.z + headroom > ceilZ) {
+          p.z = ceilZ - headroom;
+          if (p.vz > 0) p.vz = 0;
+        }
+      }
+      if (p.z <= groundZ) {
+        const impact = Math.abs(p.vz);
+        p.z = groundZ;
+        p.vz = 0;
+        p.onGround = true;
+        if (impact > 1.7) {
+          p.landDip = Math.min(0.16, impact * 0.026);
+          this.audio.playLand(Math.min(1, impact / 6));
+        }
+      }
+    } else {
+      // Smooth stair step-up / step-down easing
+      p.z += (groundZ - p.z) * Math.min(1, dt * 15);
+      if (Math.abs(groundZ - p.z) < 0.004) p.z = groundZ;
+      p.vz = 0;
+      p.onGround = true;
+    }
+
+    if (p.landDip > 0) p.landDip = Math.max(0, p.landDip - dt * 0.92);
+    p.eyeZ = p.z + (0.56 - p.crouch * 0.25) - p.landDip;
+
+    if ((this.mouseDown || this.keysDown.has('KeyF')) && p.weaponCooldown <= 0) {
+      fireCurrentWeapon(this);
+    }
+
+    // Smooth strafe banking sway on weapon viewmodel
+    p.strafeSway += (strafe - p.strafeSway) * Math.min(1, dt * 10);
+
+    if (p.weaponCooldown > 0) p.weaponCooldown = Math.max(0, p.weaponCooldown - dt);
+    if (p.weaponAnimTimer > 0) p.weaponAnimTimer = Math.max(0, p.weaponAnimTimer - dt);
+    if (p.quickMeleeTimer > 0) p.quickMeleeTimer = Math.max(0, p.quickMeleeTimer - dt);
+    if (p.weaponSwitchOffset > 0) p.weaponSwitchOffset = Math.max(0, p.weaponSwitchOffset - dt * 6.5);
+    if (p.pitchKick > 0) p.pitchKick = Math.max(0, p.pitchKick - dt * 1.9);
+    if (p.faceTimer > 0) {
+      p.faceTimer = Math.max(0, p.faceTimer - dt);
+      if (p.faceTimer === 0) p.faceExpr = 'center';
+    }
+  }
+
+  _updateEffects(dt) {
+    if (this.muzzleLight > 0) this.muzzleLight = Math.max(0, this.muzzleLight - dt * 6.4);
+    if (this.painFlash > 0) this.painFlash = Math.max(0, this.painFlash - dt * 2.4);
+    if (this.pickupFlash > 0) this.pickupFlash = Math.max(0, this.pickupFlash - dt * 2.8);
+    if (this.dashFlash > 0) this.dashFlash = Math.max(0, this.dashFlash - dt * 3.8);
+    if (this.hitmarkerTimer > 0) this.hitmarkerTimer = Math.max(0, this.hitmarkerTimer - dt);
+    if (this.headshotHitmarker > 0) this.headshotHitmarker = Math.max(0, this.headshotHitmarker - dt);
+    if (this.crosshairBloom > 0) this.crosshairBloom = Math.max(0, this.crosshairBloom - dt * 32);
+    if (this.killStreakTimer > 0) {
+      this.killStreakTimer = Math.max(0, this.killStreakTimer - dt);
+      if (this.killStreakTimer === 0) this.killStreak = 0;
+    }
+    if (this.callout && this.callout.timer > 0) this.callout.timer = Math.max(0, this.callout.timer - dt);
+    if (this.weaponToast && this.weaponToast.timer > 0) this.weaponToast.timer = Math.max(0, this.weaponToast.timer - dt);
+    if (this.shakeAmt > 0) this.shakeAmt = Math.max(0, this.shakeAmt - dt * 28);
+
+    // Update 3D hitscan bullet tracers
+    for (let i = this.tracers.length - 1; i >= 0; i--) {
+      this.tracers[i].life -= dt;
+      if (this.tracers[i].life <= 0) this.tracers.splice(i, 1);
+    }
+
+    // Update outdoor 3D rain streaks & swirling autumn crimson leaves!
+    for (let i = 0; i < this.weatherDrops.length; i++) {
+      const wd = this.weatherDrops[i];
+      wd.z += wd.vz * dt;
+      if (!wd.streak) {
+        wd.x += Math.sin(this.time * 2.1 + wd.phase) * 0.45 * dt;
+        wd.y += Math.cos(this.time * 1.7 + wd.phase) * 0.45 * dt;
+      } else {
+        wd.x -= 0.4 * dt;
+      }
+      const gnd = getFloorHeight(this.level, wd.x, wd.y);
+      const distSq = (wd.x - this.player.x) ** 2 + (wd.y - this.player.y) ** 2;
+      if (wd.z <= gnd + 0.02 || distSq > 64) {
+        const a = Math.random() * Math.PI * 2;
+        const r = 1.0 + Math.random() * 6.5;
+        wd.x = this.player.x + Math.cos(a) * r;
+        wd.y = this.player.y + Math.sin(a) * r;
+        wd.z = getFloorHeight(this.level, wd.x, wd.y) + 1.9 + Math.random() * 1.4;
+      }
+    }
+
+    // Damaged explosive barrel warning hiss sparks!
+    for (const b of this.barrels) {
+      if (b.alive && b.hp < 25 && Math.random() < dt * 16) {
+        const bz = getFloorHeight(this.level, b.x, b.y);
+        this.particles.push({
+          x: b.x + (Math.random() - 0.5) * 0.22,
+          y: b.y + (Math.random() - 0.5) * 0.22,
+          z: bz + 0.72,
+          vx: (Math.random() - 0.5) * 0.6,
+          vy: (Math.random() - 0.5) * 0.6,
+          vz: 0.9 + Math.random() * 0.8,
+          life: 0.22,
+          size: 2.2,
+          abgr: packABGR(255, 110, 35),
+        });
+      }
+    }
+
+    // Distant storm lightning in outdoor woodland/ruins stages!
+    if (this.level.hasLightning) {
+      if (this.lightning > 0) {
+        this.lightning = Math.max(0, this.lightning - dt * 3.8);
+      } else {
+        this.nextLightningTimer -= dt;
+        if (this.nextLightningTimer <= 0) {
+          this.lightning = 0.9;
+          this.nextLightningTimer = 11 + Math.random() * 14;
+          if (this.mode === 'playing') this.audio.playThunder();
+        }
+      }
+    }
+
+    for (let i = this.messages.length - 1; i >= 0; i--) {
+      this.messages[i].timer -= dt;
+      if (this.messages[i].timer <= 0) this.messages.splice(i, 1);
+    }
+
+    for (let i = this.explosions.length - 1; i >= 0; i--) {
+      this.explosions[i].timer -= dt;
+      if (this.explosions[i].timer <= 0) this.explosions.splice(i, 1);
+    }
+
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const pt = this.particles[i];
+      pt.life -= dt;
+      if (pt.life <= 0) { this.particles.splice(i, 1); continue; }
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      if (pt.float) {
+        pt.z += pt.vz * dt;
+      } else {
+        const gnd = getFloorHeight(this.level, pt.x, pt.y) + 0.04;
+        pt.z = Math.max(gnd, pt.z + pt.vz * dt);
+        pt.vz -= 5.2 * dt;
+      }
+    }
+  }
+
+  _buildDynamicLights() {
+    const lights = [];
+    const collectedIds = new Set();
+    for (const pk of this.pickups) if (pk.collected) collectedIds.add(pk.id);
+
+    // Static flickering torches, candlelit cottage windows, stained glass, keys, exit portal
+    for (let i = 0; i < this.level.staticLights.length; i++) {
+      const sl = this.level.staticLights[i];
+      if (sl.pickupId && collectedIds.has(sl.pickupId)) continue;
+      const flick = sl.flicker
+        ? 1 + Math.sin(this.time * 13.5 + sl.x * 3.7 + sl.y * 5.1) * sl.flicker * 0.65
+            + Math.sin(this.time * 27.0 + sl.y * 2.3) * sl.flicker * 0.35
+        : 1;
+      lights.push({
+        x: sl.x, y: sl.y, r: sl.r, g: sl.g, b: sl.b,
+        radius: sl.radius, intensity: sl.intensity * flick,
+      });
+    }
+
+    // Red's held Sunfire Lantern casts a live warm walking torchlight around her!
+    if (this.player.weapon === 'lantern') {
+      lights.push({
+        x: this.player.x + Math.cos(this.player.angle) * 0.3,
+        y: this.player.y + Math.sin(this.player.angle) * 0.3,
+        r: 1.35, g: 0.78, b: 0.25,
+        radius: 5.5, intensity: 0.95 + Math.sin(this.time * 11) * 0.1,
+      });
+    }
+
+    // Dynamic Muzzle Flash Point Light!
+    if (this.muzzleLight > 0.02) {
+      lights.push({
+        x: this.player.x + Math.cos(this.player.angle) * 0.45,
+        y: this.player.y + Math.sin(this.player.angle) * 0.45,
+        r: 1.5, g: 0.95, b: 0.42,
+        radius: 6.5, intensity: this.muzzleLight * 1.4,
+      });
+    }
+
+    // Dynamic Flying Projectile Point Lights!
+    for (const p of this.projectiles) {
+      const col = p.type === 'bolt' ? [0.65, 0.95, 1.3]
+        : p.type === 'bone' ? [1.3, 0.25, 0.4]
+        : p.type === 'wisp' ? [0.45, 1.35, 0.55]
+        : p.type === 'tracer' ? [1.35, 1.05, 0.45]
+        : [1.4, 0.72, 0.22];
+      lights.push({ x: p.x, y: p.y, r: col[0], g: col[1], b: col[2], radius: 3.8, intensity: 0.95 });
+    }
+
+    // Dynamic Explosion Point Lights!
+    for (const ex of this.explosions) {
+      lights.push({
+        x: ex.x, y: ex.y, r: 1.6, g: 0.85, b: 0.28,
+        radius: 6.8, intensity: (ex.timer / ex.total) * 1.8,
+      });
+    }
+
+    return lights;
+  }
+
+  _gatherSprites() {
+    const out = [];
+    const level = this.level;
+    const torchFrame = Math.floor(this.time * 8) % 2;
+    const projFrame = Math.floor(this.time * 11) % 2;
+
+    for (const pr of level.props) {
+      const surf = pr.type === 'torch'
+        ? (torchFrame === 0 ? this.sprites.props.torch0 : this.sprites.props.torch1)
+        : this.sprites.props[pr.type];
+      if (!surf) continue;
+      const gz = getFloorHeight(level, pr.x, pr.y);
+      out.push({
+        x: pr.x,
+        y: pr.y,
+        z: gz,
+        groundZ: gz,
+        surface: surf,
+        scale: pr.type === 'pine_tree' ? 1.48 : pr.type === 'pumpkin' || pr.type === 'mushroom' ? 0.58 : 0.98,
+        shadow: true,
+        fullbright: pr.type === 'torch' || pr.type === 'pumpkin',
+        bloom: pr.type === 'torch' ? 'rgba(255, 145, 36, 0.36)'
+          : pr.type === 'pumpkin' ? 'rgba(255, 155, 42, 0.26)' : null,
+        bloomY: pr.type === 'torch' ? 0.24 : 0.55,
+        bloomR: pr.type === 'torch' ? 0.55 : 0.45,
+      });
+    }
+
+    for (const b of this.barrels) {
+      if (!b.alive) continue;
+      const gz = getFloorHeight(level, b.x, b.y);
+      out.push({
+        x: b.x, y: b.y, z: gz, groundZ: gz,
+        surface: this.sprites.props.barrel, scale: 0.78, shadow: true, fullbright: false,
+      });
+    }
+
+    for (const pk of this.pickups) {
+      if (pk.collected) continue;
+      const surf = this.sprites.pickups[pk.type];
+      if (!surf) continue;
+      const gz = getFloorHeight(level, pk.x, pk.y);
+      const isKeyOrWeapon = pk.type.startsWith('key_') || pk.type.startsWith('weapon_');
+      const bob = isKeyOrWeapon ? 0.05 + Math.sin(this.time * 4.5 + pk.x) * 0.05 : 0;
+      out.push({
+        x: pk.x,
+        y: pk.y,
+        z: gz + bob,
+        groundZ: gz,
+        surface: surf,
+        scale: pk.type.startsWith('weapon_') ? 0.8 : 0.66,
+        shadow: true,
+        fullbright: isKeyOrWeapon || pk.type === 'ammo_embers',
+        bloom: pk.type === 'key_brass' ? 'rgba(255, 200, 64, 0.28)'
+          : pk.type === 'key_silver' ? 'rgba(180, 220, 255, 0.28)'
+          : pk.type === 'key_ruby' ? 'rgba(255, 48, 72, 0.32)'
+          : pk.type.startsWith('weapon_') ? 'rgba(255, 215, 110, 0.24)' : null,
+      });
+    }
+
+    for (const e of this.enemies) {
+      const surf = getEnemySprite(e, this.sprites);
+      const gz = getFloorHeight(level, e.x, e.y);
+      const hoverLift = e.alive && e.hover ? 0.18 + Math.sin(this.time * 4.6 + e.id) * 0.08 : 0;
+
+      out.push({
+        x: e.x,
+        y: e.y,
+        z: (e.z ?? gz) + hoverLift,
+        groundZ: gz,
+        surface: surf,
+        scale: e.scale,
+        shadow: e.alive,
+        hurtFlash: e.state === 'hurt',
+        fullbright: e.state === 'attack' || e.state === 'pounce',
+        bloom: e.alive && (e.state === 'windup' || e.state === 'attack' || e.frenzied || (e.isBoss && e.bossPhase === 2))
+          ? (e.type === 'reaper' ? 'rgba(90, 255, 110, 0.26)' : 'rgba(255, 58, 52, 0.26)') : null,
+        hpBar: e.alive && e.elite && e.hp < e.maxHp ? { ratio: e.hp / e.maxHp, name: e.name } : null,
+      });
+    }
+
+    for (const p of this.projectiles) {
+      const key = (p.type === 'bolt' || p.type === 'tracer') ? `${p.type}0` : `${p.type}${projFrame}`;
+      const surf = this.sprites.projectiles[key] || this.sprites.projectiles.fireball0;
+      const sc = p.type === 'sunfire' ? 0.72 : p.type === 'tracer' ? 0.38 : 0.56;
+      const centerZ = p.z ?? (getFloorHeight(level, p.x, p.y) + 0.52);
+      out.push({
+        x: p.x, y: p.y,
+        z: centerZ - sc * 0.5,
+        surface: surf,
+        scale: sc,
+        fullbright: true,
+        bloom: p.type === 'wisp' ? 'rgba(90, 255, 105, 0.42)'
+          : p.type === 'bolt' ? 'rgba(155, 225, 255, 0.36)'
+          : 'rgba(255, 130, 36, 0.42)',
+        bloomY: 0.5, bloomR: 0.7,
+      });
+    }
+
+    for (const ex of this.explosions) {
+      const prog = 1 - ex.timer / ex.total;
+      const idx = prog < 0.35 ? 0 : prog < 0.7 ? 1 : 2;
+      const ez = ex.z ?? getFloorHeight(level, ex.x, ex.y);
+      out.push({
+        x: ex.x, y: ex.y, z: ez,
+        surface: this.sprites.projectiles[`explosion${idx}`],
+        scale: 1.52, fullbright: true,
+        bloom: 'rgba(255, 145, 36, 0.55)', bloomY: 0.5, bloomR: 0.8,
+      });
+    }
+
+    return out;
+  }
+
+  _gatherParticles() {
+    // Combine combat particles + gently drifting fireflies / hearth embers + outdoor sky-only rain & leaves!
+    const all = this.particles.slice();
+    for (let i = 0; i < this.ambientMotes.length; i++) {
+      const m = this.ambientMotes[i];
+      all.push({
+        x: m.x + Math.sin(this.time * 0.9 + m.phase) * 0.25,
+        y: m.y + Math.cos(this.time * 0.7 + m.phase) * 0.25,
+        z: m.z + Math.sin(this.time * 1.4 + m.phase) * 0.14,
+        size: 1.4,
+        abgr: m.abgr,
+      });
+    }
+    const ceilHGrid = this.level.ceilHGrid;
+    const grid = this.level.grid;
+    for (let i = 0; i < this.weatherDrops.length; i++) {
+      const wd = this.weatherDrops[i];
+      const mx = Math.floor(wd.x);
+      const my = Math.floor(wd.y);
+      if (my < 0 || mx < 0 || my >= this.level.h || mx >= this.level.w) continue;
+      // Never rain indoors under cabins, watchtowers, or shrines!
+      if (grid[my][mx] !== 0 || ceilHGrid[my][mx] > 0) continue;
+      all.push(wd);
+    }
+    return all;
+  }
+
+  _loop(ts) {
+    const dt = Math.min(0.05, (ts - this._lastTs) / 1000);
+    this._lastTs = ts;
+    this.time += dt;
+
+    if (this.mode === 'title') {
+      this.player.angle = this.level.startAngle + Math.sin(this.time * 0.25) * 0.35;
+      this.player.pitch = -0.04 + Math.sin(this.time * 0.4) * 0.04;
+    } else if (this.mode === 'playing') {
+      if (this.hitStopTimer > 0) {
+        this.hitStopTimer = Math.max(0, this.hitStopTimer - dt);
+      } else {
+        this.levelTime += dt;
+        this._updatePlayer(dt);
+        this._updateDoors(dt);
+        this._updatePickups();
+        this._updateInteractPrompt();
+        updateEnemies(this, dt);
+        updateProjectiles(this, dt);
+        this._updateEffects(dt);
+        this.crosshairTarget = getCrosshairTargetKind(this);
+      }
+    }
+
+    const shakeX = this.shakeAmt > 0.1 ? (Math.random() - 0.5) * this.shakeAmt : 0;
+    const shakeY = this.shakeAmt > 0.1 ? (Math.random() - 0.5) * this.shakeAmt * 0.7 : 0;
+
+    this.raycaster.render(this.ctx, {
+      player: this.player,
+      level: this.level,
+      doors: this.level.doors,
+      spritesToDraw: this._gatherSprites(),
+      particles: this._gatherParticles(),
+      tracers: this.tracers,
+      lightShafts: this.lightShafts,
+      decals: this.decals,
+      lights: this._buildDynamicLights(),
+      time: this.time,
+      lightning: this.lightning,
+      vgaDither: this.vgaDither,
+      shakeX,
+      shakeY,
+    });
+
+    if (this.mode !== 'title') {
+      renderWeaponViewmodel(this.ctx, this);
+    }
+    renderHudAndOverlays(this.ctx, this);
+
+    requestAnimationFrame((nextTs) => this._loop(nextTs));
+  }
+}
+
+window.addEventListener('DOMContentLoaded', async () => {
+  const [textures, sprites] = await Promise.all([loadTextures(), loadSprites()]);
+  window.__redRidingDoom = new RedRidingDoom(textures, sprites);
+});

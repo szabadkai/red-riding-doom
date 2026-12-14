@@ -1,0 +1,33 @@
+# RED RIDING DOOM
+
+A 1990s-inspired **2.5D Gothic Fairy-Tale First-Person Shooter** built in pure HTML5 Canvas, vanilla ES modules, and Web Audio—no frameworks, no build step.
+
+**Play Live:** https://szabadkai.github.io/red-riding-doom/
+
+## Features
+- **True 2.5D Multi-Elevation Raycaster (`640×400`)**: Per-tile variable floor heights (stairs, raised overlooks, sunken pits), variable ceiling heights (cozy cabins to soaring vaulted cathedrals), 3D mouse pitch look, jumping, crouching behind low stone parapets, and pixel-accurate `pixelOccZ` depth sorting.
+- **Old-School 32×32 Retro VGA Aesthetic**: Chunky `32×32` Bayer-quantized textures, `320×64` dithered Blood Moon storm skybox, real-time 4×4 Bayer VGA lighting dithering, animated portals & flickering windows, wet puddle reflections, and 3D volumetric god-rays.
+- **3 Full Stages & 2-Phase Boss**: *E1M1: The Whispering Woods*, *E1M2: Ruins of the Blood Moon*, and *E1M3: Grandma's Manor* culminating in the 2-phase Big Bad Wolf boss fight.
+- **5 Weapons + Combat Systems**: Woodsman's Hatchet (+ instant Quick-Melee), Silver Flintlock, Huntsman's Double-Barrel Shotgun, Crimson Repeater Crossbow, and Sunfire Lantern—with 3D headshots (`1.6x`), silver bullet tracers, Cloak Dash, killstreak combos with HP siphon, and classic DOOM monster infighting.
+- **Stage-Adaptive Web Audio Soundtrack & SFX**: Synthesized retro gothic-metal / harpsichord tracks per chapter plus dynamic boss metal.
+
+## Controls
+| Input | Action |
+| --- | --- |
+| `W A S D` / Arrows | Move / Strafe |
+| `Mouse` (or `U`/`J`, `PageUp`/`PageDown`, `Home`) | 3D Look (Yaw + Pitch) |
+| `Left-Click` / `F` | Fire Weapon |
+| `Right-Click` / `V` | Quick-Melee Hatchet Chop |
+| `Space` | Jump |
+| `Shift` / `X` | Crimson Cloak Dash (hold `Shift` to Sprint) |
+| `C` / `Left Ctrl` | Crouch behind low cover |
+| `E` | Open Doors / Push Secret Walls / Exit |
+| `1–5` / Scroll | Switch Weapons |
+| `Tab` / `R` | Automap / Corner Radar |
+| `Esc` / `P` | Pause (Sensitivity, VGA Dither, CRT & Music toggles) |
+
+## Run Locally
+```bash
+python3 -m http.server 8765
+# Open http://localhost:8765/
+```

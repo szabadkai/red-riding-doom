@@ -1,0 +1,562 @@
+// Sculpted Gothic Stone & Tarnished Brass DOOM Status Bar HUD (560 x 64)
+// Features Red Riding Hood's painted 56x56 animated portrait, directional hit arcs,
+// boss bar, classic floating messages, and toggleable Automap!
+
+import { VIEW_W, VIEW_H, HUD_H, isDoorTile, isSeeThroughWall } from '../engine/raycaster.js';
+import { getWeaponDef } from './weapons.js';
+
+function getPortraitTier(hp) {
+  if (hp <= 0) return 'dead';
+  if (hp > 75) return 'healthy';
+  if (hp > 48) return 'scratched';
+  if (hp > 22) return 'hurt';
+  return 'critical';
+}
+
+// Pre-baked stone & brass HUD slab texture so the status bar has tactile carved stonework!
+let hudBackdrop = null;
+function getHudBackdrop() {
+  if (hudBackdrop) return hudBackdrop;
+  const c = document.createElement('canvas');
+  c.width = VIEW_W;
+  c.height = HUD_H;
+  const g = c.getContext('2d');
+
+  // Dark carved slate-stone gradient slab
+  const grad = g.createLinearGradient(0, 0, 0, HUD_H);
+  grad.addColorStop(0, '#3a2f3a');
+  grad.addColorStop(0.08, '#261e28');
+  grad.addColorStop(0.9, '#19131c');
+  grad.addColorStop(1, '#0d0910');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, VIEW_W, HUD_H);
+
+  // Stone speckle & mortar bevel seams
+  for (let i = 0; i < 650; i++) {
+    const x = (i * 73) % VIEW_W;
+    const y = (i * 29) % HUD_H;
+    g.fillStyle = i % 2 === 0 ? 'rgba(255,235,215,0.04)' : 'rgba(0,0,0,0.18)';
+    g.fillRect(x, y, 2, 2);
+  }
+  // Tarnished gold/brass upper lip & rivets
+  g.fillStyle = '#9c7432';
+  g.fillRect(0, 0, VIEW_W, 2);
+  g.fillStyle = '#e6bd64';
+  g.fillRect(0, 0, VIEW_W, 1);
+  g.fillStyle = '#402818';
+  g.fillRect(0, 2, VIEW_W, 1);
+
+  const panels = [
+    { x: 6, w: 98 },   // AMMO
+    { x: 110, w: 104 }, // HEALTH
+    { x: 220, w: 66 }, // ARMS
+    { x: 292, w: 56 }, // RED PORTRAIT FRAME!
+    { x: 354, w: 102 }, // CLOAK ARMOR
+    { x: 462, w: 64 }, // KEYS
+    { x: 532, w: 102 }, // STAGE / RESERVES
+  ];
+
+  for (const p of panels) {
+    // Deep recessed obsidian display cavity
+    g.fillStyle = '#0e0a12';
+    g.fillRect(p.x, 6, p.w, HUD_H - 12);
+    // Top-left recessed inner shadow, bottom-right highlight
+    g.strokeStyle = '#5a3f46';
+    g.lineWidth = 1;
+    g.strokeRect(p.x + 0.5, 6.5, p.w - 1, HUD_H - 13);
+    g.fillStyle = '#07040a';
+    g.fillRect(p.x + 1, 7, p.w - 2, 2);
+    // Brass corner rivets
+    g.fillStyle = '#c49642';
+    g.fillRect(p.x - 1, 5, 2, 2);
+    g.fillRect(p.x + p.w - 1, 5, 2, 2);
+    g.fillRect(p.x - 1, HUD_H - 7, 2, 2);
+    g.fillRect(p.x + p.w - 1, HUD_H - 7, 2, 2);
+  }
+
+  hudBackdrop = c;
+  return c;
+}
+
+export function renderHudAndOverlays(ctx, game) {
+  const { player, level, sprites, time } = game;
+
+  // ------------------------------------------------------------------
+  // 1. SCREEN FLASHES & DIRECTIONAL DAMAGE VIGNETTE
+  // ------------------------------------------------------------------
+  if (game.painFlash > 0.01) {
+    const a = Math.min(0.58, game.painFlash * 0.58);
+    const rg = ctx.createRadialGradient(VIEW_W / 2, VIEW_H / 2, VIEW_H * 0.25, VIEW_W / 2, VIEW_H / 2, VIEW_W * 0.6);
+    rg.addColorStop(0, `rgba(180, 12, 28, ${a * 0.35})`);
+    rg.addColorStop(1, `rgba(215, 16, 36, ${a})`);
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  }
+  if (game.pickupFlash > 0.01) {
+    ctx.fillStyle = `rgba(255, 212, 102, ${Math.min(0.24, game.pickupFlash * 0.24)})`;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  }
+  // Crimson Cloak Dash edge wind-flash!
+  if (game.dashFlash > 0.02) {
+    const a = Math.min(0.32, game.dashFlash * 0.32);
+    const rg = ctx.createRadialGradient(VIEW_W / 2, VIEW_H / 2, VIEW_H * 0.32, VIEW_W / 2, VIEW_H / 2, VIEW_W * 0.62);
+    rg.addColorStop(0, 'rgba(220, 28, 56, 0)');
+    rg.addColorStop(1, `rgba(235, 36, 62, ${a})`);
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  }
+  // Subtle Low-HP heartbeat pulse below 25% health!
+  if (game.mode === 'playing' && player.hp > 0 && player.hp <= 25) {
+    const pulse = (0.5 + 0.5 * Math.sin(time * 7.5)) * 0.26 * (1 - player.hp / 26);
+    const rg = ctx.createRadialGradient(VIEW_W / 2, VIEW_H / 2, VIEW_H * 0.28, VIEW_W / 2, VIEW_H / 2, VIEW_W * 0.62);
+    rg.addColorStop(0, 'rgba(160, 8, 22, 0)');
+    rg.addColorStop(1, `rgba(195, 14, 34, ${pulse.toFixed(3)})`);
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  }
+
+  // ------------------------------------------------------------------
+  // 2. DYNAMIC CROSSHAIR (Recoil Bloom + Weakpoint Target Highlight!), HITMARKER & DAMAGE ARC
+  // ------------------------------------------------------------------
+  const cx = Math.floor(VIEW_W / 2);
+  const cy = Math.floor(VIEW_H / 2);
+
+  if (game.mode === 'playing') {
+    const gap = Math.round(3 + (game.crosshairBloom || 0) * 0.55);
+    const tgt = game.crosshairTarget;
+    ctx.fillStyle = tgt === 'head'
+      ? 'rgba(255, 224, 96, 0.95)'
+      : tgt
+        ? 'rgba(255, 118, 102, 0.9)'
+        : 'rgba(255, 244, 224, 0.8)';
+    ctx.fillRect(cx - gap - 4, cy, 4, 1);
+    ctx.fillRect(cx + gap + 1, cy, 4, 1);
+    ctx.fillRect(cx, cy - gap - 4, 1, 4);
+    ctx.fillRect(cx, cy + gap + 1, 1, 4);
+    ctx.fillStyle = tgt === 'head' ? '#ffe566' : 'rgba(224, 41, 61, 0.9)';
+    ctx.fillRect(cx, cy, 1, 1);
+
+    if (game.hitmarkerTimer > 0) {
+      const isCrit = game.headshotHitmarker > 0;
+      ctx.strokeStyle = isCrit ? '#ffe166' : '#ff384b';
+      ctx.lineWidth = isCrit ? 2.0 : 1.5;
+      const r0 = isCrit ? 9 : 7;
+      ctx.beginPath();
+      ctx.moveTo(cx - r0, cy - r0); ctx.lineTo(cx - 3, cy - 3);
+      ctx.moveTo(cx + r0, cy - r0); ctx.lineTo(cx + 3, cy - 3);
+      ctx.moveTo(cx - r0, cy + r0); ctx.lineTo(cx - 3, cy + 3);
+      ctx.moveTo(cx + r0, cy + r0); ctx.lineTo(cx + 3, cy + 3);
+      ctx.stroke();
+    }
+
+    // Directional hit arc around crosshair when damaged!
+    if (game.painFlash > 0.05 && game.lastDamageAngle !== null) {
+      let rel = game.lastDamageAngle - player.angle - Math.PI / 2;
+      ctx.save();
+      ctx.strokeStyle = `rgba(255, 42, 60, ${Math.min(0.9, game.painFlash)})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 24, rel - 0.45, rel + 0.45);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // 3. CONTEXTUAL INTERACTION PROMPT
+  // ------------------------------------------------------------------
+  if (game.mode === 'playing' && game.interactPrompt) {
+    ctx.font = 'bold 11px "Courier New", monospace';
+    ctx.textAlign = 'center';
+    const w = ctx.measureText(game.interactPrompt).width + 18;
+    ctx.fillStyle = 'rgba(12, 6, 14, 0.84)';
+    ctx.fillRect(cx - w / 2, VIEW_H - 56, w, 18);
+    ctx.strokeStyle = '#e0ac48';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(cx - w / 2 + 0.5, VIEW_H - 55.5, w - 1, 17);
+    ctx.fillStyle = '#ffeaad';
+    ctx.fillText(game.interactPrompt, cx, VIEW_H - 43);
+  }
+
+  // ------------------------------------------------------------------
+  // 4. BOSS HEALTH BAR (Big Bad Wolf)
+  // ------------------------------------------------------------------
+  const activeBoss = game.enemies.find((e) => e.isBoss && e.alive && e.alerted);
+  if (game.mode === 'playing' && activeBoss) {
+    const bw = 280;
+    const bx = Math.floor((VIEW_W - bw) / 2);
+    const by = 10;
+    ctx.fillStyle = 'rgba(14, 6, 12, 0.88)';
+    ctx.fillRect(bx - 6, by - 4, bw + 12, 26);
+    ctx.strokeStyle = '#d63244';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(bx - 5.5, by - 3.5, bw + 11, 25);
+
+    ctx.font = 'bold 9px "Courier New", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffda7a';
+    const label = activeBoss.bossPhase === 1
+      ? 'THE BIG BAD WOLF ("GRANDMA")'
+      : 'THE BIG BAD WOLF — LYCAN SOVEREIGN';
+    ctx.fillText(label, VIEW_W / 2, by + 6);
+
+    ctx.fillStyle = '#290c14';
+    ctx.fillRect(bx, by + 11, bw, 8);
+    const ratio = Math.max(0, activeBoss.hp / activeBoss.maxHp);
+    ctx.fillStyle = activeBoss.bossPhase === 2 ? '#ff243d' : '#d61d34';
+    ctx.fillRect(bx, by + 11, Math.round(bw * ratio), 8);
+    ctx.fillStyle = '#ff949e';
+    ctx.fillRect(bx, by + 11, Math.round(bw * ratio), 2);
+  }
+
+  // ------------------------------------------------------------------
+  // 5. CLASSIC DOOM MESSAGE TICKER
+  // ------------------------------------------------------------------
+  if (game.mode === 'playing' && !game.showAutomap && game.messages.length > 0) {
+    ctx.font = 'bold 11px "Courier New", monospace';
+    ctx.textAlign = 'left';
+    let my = activeBoss ? 48 : 18;
+    for (const m of game.messages.slice(-2)) {
+      const tw = ctx.measureText(m.text).width + 12;
+      ctx.fillStyle = 'rgba(10, 5, 12, 0.72)';
+      ctx.fillRect(8, my - 11, tw, 15);
+      ctx.fillStyle = m.color || '#f5d98a';
+      ctx.fillText(m.text, 14, my);
+      my += 18;
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // 5b. CENTER COMBAT CALLOUTS (COUNTER-SHOT!, OVERKILL!) + WEAPON TOAST
+  // ------------------------------------------------------------------
+  if (game.mode === 'playing' && game.callout && game.callout.timer > 0) {
+    const a = Math.min(1, game.callout.timer * 2.2);
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.font = 'bold 14px "Courier New", monospace';
+    ctx.textAlign = 'center';
+    const cyCall = Math.floor(VIEW_H * 0.34 - (1 - a) * 10);
+    ctx.fillStyle = '#0e050b';
+    ctx.fillText(game.callout.text, cx + 1, cyCall + 1);
+    ctx.fillStyle = game.callout.color || '#ffe170';
+    ctx.fillText(game.callout.text, cx, cyCall);
+    ctx.restore();
+  }
+
+  if (game.mode === 'playing' && game.weaponToast && game.weaponToast.timer > 0) {
+    const a = Math.min(1, game.weaponToast.timer * 2);
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.font = 'bold 10px "Courier New", monospace';
+    ctx.textAlign = 'center';
+    const label = game.weaponToast.text;
+    const w = ctx.measureText(label).width + 14;
+    ctx.fillStyle = 'rgba(12, 6, 14, 0.72)';
+    ctx.fillRect(cx - w / 2, VIEW_H - 22, w, 15);
+    ctx.fillStyle = '#f5ca64';
+    ctx.fillText(label, cx, VIEW_H - 11);
+    ctx.restore();
+  }
+
+  // Compact Bottom-Left Movement Status: Cloak Dash Ready/Recharge Bar + CROUCH Badge!
+  if (game.mode === 'playing' && !game.showAutomap) {
+    const dashReady = Math.max(0, 1 - (player.dashCooldown || 0) / 1.35);
+    const bx = 8;
+    const by = VIEW_H - 18;
+    ctx.fillStyle = 'rgba(12, 6, 14, 0.72)';
+    ctx.fillRect(bx, by, 68, 12);
+    ctx.fillStyle = '#2a1622';
+    ctx.fillRect(bx + 32, by + 4, 32, 4);
+    ctx.fillStyle = dashReady >= 0.99 ? '#f2c14e' : '#c92a40';
+    ctx.fillRect(bx + 32, by + 4, Math.round(32 * dashReady), 4);
+    ctx.font = 'bold 8.5px "Courier New", monospace';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = dashReady >= 0.99 ? '#ffe394' : '#9c8a96';
+    ctx.fillText('DASH', bx + 4, by + 9);
+
+    if (player.crouch > 0.35) {
+      ctx.fillStyle = 'rgba(12, 6, 14, 0.76)';
+      ctx.fillRect(bx + 72, by, 48, 12);
+      ctx.fillStyle = '#d4e6fa';
+      ctx.fillText('CROUCH', bx + 77, by + 9);
+    }
+
+    // Active Killstreak Combo Meter (top-right, cleanly below radar if open!)
+    if (game.killStreak >= 2 && game.killStreakTimer > 0) {
+      const ky = game.showRadar ? 96 : 30;
+      const kLabel = `${game.killStreak}x STREAK`;
+      ctx.font = 'bold 10px "Courier New", monospace';
+      ctx.textAlign = 'right';
+      const kw = ctx.measureText(kLabel).width + 14;
+      ctx.fillStyle = 'rgba(20, 6, 14, 0.82)';
+      ctx.fillRect(VIEW_W - kw - 10, ky, kw, 18);
+      ctx.strokeStyle = game.killStreak >= 4 ? '#ff384e' : '#f2be52';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(VIEW_W - kw - 9.5, ky + 0.5, kw - 1, 17);
+      ctx.fillStyle = game.killStreak >= 4 ? '#ff7080' : '#ffe278';
+      ctx.fillText(kLabel, VIEW_W - 16, ky + 11);
+      // Decay timer bar underneath
+      const kRatio = Math.max(0, game.killStreakTimer / 4.6);
+      ctx.fillStyle = game.killStreak >= 4 ? '#ff384e' : '#f2be52';
+      ctx.fillRect(VIEW_W - kw - 8, ky + 15, Math.round((kw - 4) * kRatio), 2);
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // 6. CLASSIC DOOM AUTOMAP (Tab) OR SLEEK CORNER RADAR (R)
+  // ------------------------------------------------------------------
+  if (game.mode === 'playing' && game.showAutomap) {
+    renderAutomap(ctx, game);
+  } else if (game.mode === 'playing' && game.showRadar) {
+    renderCornerRadar(ctx, game);
+  }
+
+  // ------------------------------------------------------------------
+  // 7. SCULPTED GOTHIC STONE & BRASS DOOM STATUS BAR (560 x 64)
+  // ------------------------------------------------------------------
+  const y0 = VIEW_H;
+  ctx.drawImage(getHudBackdrop(), 0, y0);
+
+  const wDef = getWeaponDef(player.weapon);
+  const curAmmo = wDef.ammoType ? (player.ammo[wDef.ammoType] || 0) : '∞';
+
+  const drawGlowNum = (text, x, y, color) => {
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 24px "Courier New", monospace';
+    ctx.fillStyle = 'rgba(0,0,0,0.8)';
+    ctx.fillText(text, x + 1, y + 2);
+    ctx.fillStyle = color;
+    ctx.fillText(text, x, y);
+  };
+
+  // AMMO (pulses urgently when low!)
+  const lowAmmo = wDef.ammoType && curAmmo <= 4 && curAmmo > 0;
+  const ammoPulse = lowAmmo && Math.floor(time * 7) % 2 === 0 ? '#ffe066' : (curAmmo === 0 ? '#6e333c' : '#f03046');
+  drawGlowNum(String(curAmmo), 55, y0 + 36, ammoPulse);
+  ctx.font = 'bold 9.5px "Courier New", monospace';
+  ctx.fillStyle = '#ccb6a4';
+  ctx.fillText(wDef.ammoType ? wDef.ammoType.toUpperCase() : 'MELEE', 55, y0 + 53);
+
+  // HEALTH
+  drawGlowNum(`${Math.max(0, Math.ceil(player.hp))}%`, 162, y0 + 36, player.hp <= 25 ? '#ff384e' : '#f03046');
+  ctx.font = 'bold 9.5px "Courier New", monospace';
+  ctx.fillStyle = '#ccb6a4';
+  ctx.fillText('HEALTH', 162, y0 + 53);
+
+  // ARMS (1-5)
+  ctx.font = 'bold 9.5px "Courier New", monospace';
+  ctx.fillStyle = '#ccb6a4';
+  ctx.fillText('ARMS', 253, y0 + 19);
+  const slots = [
+    { num: '1', id: 'hatchet', x: 233, y: y0 + 36 },
+    { num: '2', id: 'flintlock', x: 253, y: y0 + 36 },
+    { num: '3', id: 'shotgun', x: 273, y: y0 + 36 },
+    { num: '4', id: 'crossbow', x: 242, y: y0 + 53 },
+    { num: '5', id: 'lantern', x: 264, y: y0 + 53 },
+  ];
+  ctx.font = 'bold 14px "Courier New", monospace';
+  for (const s of slots) {
+    const owned = player.weapons.has(s.id);
+    const active = player.weapon === s.id;
+    ctx.fillStyle = active ? '#ffe275' : owned ? '#e04658' : '#3d3340';
+    ctx.fillText(s.num, s.x, s.y);
+  }
+
+  // ANIMATED BESPOKE RED RIDING HOOD PORTRAIT (52x52 crisp!)
+  const tier = getPortraitTier(player.hp);
+  let expr = player.faceExpr || 'center';
+  if (player.faceTimer <= 0 && tier !== 'dead') {
+    const cycle = Math.floor(time * 0.72) % 4;
+    expr = cycle === 1 ? 'left' : cycle === 3 ? 'right' : 'center';
+  }
+  const portrait = sprites.portraits[tier][expr] || sprites.portraits[tier].center;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(portrait.canvas, 294, y0 + 8, 52, 52);
+
+  // CLOAK ARMOR
+  drawGlowNum(`${Math.ceil(player.armor)}%`, 405, y0 + 36, player.armor > 0 ? '#87ccff' : '#6c6473');
+  ctx.font = 'bold 9.5px "Courier New", monospace';
+  ctx.fillStyle = '#ccb6a4';
+  ctx.fillText('CLOAK', 405, y0 + 53);
+
+  // KEYS
+  ctx.font = 'bold 8.5px "Courier New", monospace';
+  ctx.fillStyle = '#ccb6a4';
+  ctx.fillText('KEYS', 494, y0 + 18);
+  const keyDefs = [
+    { key: 'brass', y: y0 + 24, col: '#f2c249', label: 'BR' },
+    { key: 'silver', y: y0 + 36, col: '#d4e6fa', label: 'SL' },
+    { key: 'ruby', y: y0 + 48, col: '#ff3850', label: 'RB' },
+  ];
+  for (const kd of keyDefs) {
+    const has = player.keys.has(kd.key);
+    ctx.fillStyle = has ? kd.col : '#2a222d';
+    ctx.fillRect(472, kd.y, 17, 7);
+    if (has) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(474, kd.y + 1, 5, 2);
+    }
+    ctx.fillStyle = has ? kd.col : '#4d4152';
+    ctx.textAlign = 'left';
+    ctx.fillText(kd.label, 495, kd.y + 7);
+  }
+
+  // STAGE & RESERVES
+  ctx.textAlign = 'left';
+  ctx.font = 'bold 11px "Courier New", monospace';
+  ctx.fillStyle = '#f2be52';
+  ctx.fillText(level.id, 542, y0 + 20);
+  ctx.font = 'bold 9.5px "Courier New", monospace';
+  ctx.fillStyle = '#b5a3b0';
+  ctx.fillText(`SHL ${String(player.ammo.shells).padStart(2, '0')}`, 542, y0 + 34);
+  ctx.fillText(`BLT ${String(player.ammo.bolts).padStart(2, '0')}`, 542, y0 + 46);
+  ctx.fillText(`EMB ${String(player.ammo.embers).padStart(2, '0')}`, 542, y0 + 57);
+}
+
+function renderAutomap(ctx, game) {
+  const { level, player } = game;
+  const tile = 11;
+  const mapW = level.w * tile;
+  const mapH = level.h * tile;
+  const ox = Math.floor((VIEW_W - mapW) / 2);
+  const oy = Math.floor((VIEW_H - mapH) / 2) + 4;
+
+  const objText = game.getCurrentObjective ? game.getCurrentObjective() : '';
+  const footerText = `KILLS ${game.kills}/${game.enemies.length} • SECRETS ${game.secretsFound}/${level.totalSecrets} • ${objText}`;
+  ctx.save();
+  ctx.font = 'bold 9px "Courier New", monospace';
+  const boxW = Math.max(mapW + 28, Math.ceil(ctx.measureText(footerText).width) + 26);
+  const boxX = Math.floor((VIEW_W - boxW) / 2);
+  ctx.fillStyle = 'rgba(10, 7, 14, 0.9)';
+  ctx.fillRect(boxX, oy - 24, boxW, mapH + 46);
+  ctx.strokeStyle = '#c42e40';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(boxX + 0.5, oy - 23.5, boxW - 1, mapH + 45);
+
+  ctx.font = 'bold 10px "Courier New", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#f2be52';
+  ctx.fillText(`${level.name} — AUTOMAP (TAB)`, VIEW_W / 2, oy - 10);
+
+  for (let y = 0; y < level.h; y++) {
+    for (let x = 0; x < level.w; x++) {
+      if (!level.explored[y][x]) continue;
+      const cell = level.grid[y][x];
+      const rx = ox + x * tile;
+      const ry = oy + y * tile;
+      if (cell === 0) {
+        const fh = level.floorHGrid?.[y]?.[x] || 0;
+        ctx.fillStyle = fh > 0.3 ? '#342840' : fh > 0.05 ? '#271e33' : fh < -0.1 ? '#110d18' : '#1b1524';
+        ctx.fillRect(rx, ry, tile, tile);
+      } else if (isDoorTile(cell)) {
+        ctx.fillStyle =
+          cell === 11 ? '#f0be46' :
+          cell === 12 ? '#d4e6fa' :
+          cell === 13 ? '#ff384e' : '#a67648';
+        ctx.fillRect(rx + 1, ry + 1, tile - 2, tile - 2);
+      } else if (isSeeThroughWall(cell)) {
+        ctx.fillStyle = cell === 17 ? '#80887e' : '#68768c';
+        ctx.fillRect(rx + 2, ry + 2, tile - 4, tile - 4);
+      } else if (cell === 14) {
+        ctx.fillStyle = '#3be082';
+        ctx.fillRect(rx, ry, tile, tile);
+      } else {
+        ctx.fillStyle = '#732e3d';
+        ctx.fillRect(rx, ry, tile, tile);
+      }
+    }
+  }
+
+  for (const pk of game.pickups) {
+    if (pk.collected) continue;
+    const mx = Math.floor(pk.x);
+    const my = Math.floor(pk.y);
+    if (!level.explored[my] || !level.explored[my][mx]) continue;
+    if (pk.type.startsWith('key_')) {
+      ctx.fillStyle = pk.type === 'key_brass' ? '#f0be46' : pk.type === 'key_silver' ? '#ffffff' : '#ff384e';
+      ctx.fillRect(ox + pk.x * tile - 2.5, oy + pk.y * tile - 2.5, 5, 5);
+    }
+  }
+
+  const px = ox + player.x * tile;
+  const py = oy + player.y * tile;
+  const dx = Math.cos(player.angle);
+  const dy = Math.sin(player.angle);
+  ctx.strokeStyle = '#ff384b';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(px - dx * 5, py - dy * 5);
+  ctx.lineTo(px + dx * 7, py + dy * 7);
+  ctx.stroke();
+  ctx.fillStyle = '#ffe88a';
+  ctx.fillRect(px - 2, py - 2, 4, 4);
+
+  // Automap Footer: Objective + Live Kills / Secrets!
+  ctx.font = 'bold 9px "Courier New", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#e8d7c5';
+  ctx.fillText(footerText, VIEW_W / 2, oy + mapH + 14);
+  ctx.restore();
+}
+
+function renderCornerRadar(ctx, game) {
+  const { level, player } = game;
+  const size = 76;
+  const ox = VIEW_W - size - 10;
+  const oy = 10;
+  const radiusTiles = 6.5;
+  const scale = (size / 2) / radiusTiles;
+  const cx = ox + size / 2;
+  const cy = oy + size / 2;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(ox, oy, size, size);
+  ctx.fillStyle = 'rgba(10, 6, 14, 0.78)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(218, 162, 68, 0.6)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.clip();
+
+  // Draw explored tiles around player rotated so player always faces UP!
+  const cos = Math.cos(-player.angle - Math.PI / 2);
+  const sin = Math.sin(-player.angle - Math.PI / 2);
+  const toScreen = (wx, wy) => {
+    const dx = wx - player.x;
+    const dy = wy - player.y;
+    return [cx + (dx * cos - dy * sin) * scale, cy + (dx * sin + dy * cos) * scale];
+  };
+
+  for (let y = Math.max(0, Math.floor(player.y - radiusTiles)); y <= Math.min(level.h - 1, Math.ceil(player.y + radiusTiles)); y++) {
+    for (let x = Math.max(0, Math.floor(player.x - radiusTiles)); x <= Math.min(level.w - 1, Math.ceil(player.x + radiusTiles)); x++) {
+      if (!level.explored[y][x]) continue;
+      const cell = level.grid[y][x];
+      if (cell === 0) continue;
+      const [sx, sy] = toScreen(x + 0.5, y + 0.5);
+      ctx.fillStyle = isDoorTile(cell) ? '#e8b53a' : cell === 14 ? '#3be082' : isSeeThroughWall(cell) ? '#728096' : '#7a3140';
+      ctx.fillRect(sx - scale * 0.45, sy - scale * 0.45, scale * 0.9, scale * 0.9);
+    }
+  }
+
+  // Alerted enemy blips (only shown if inside explored line-of-sight areas — never behind closed doors!)
+  for (const e of game.enemies) {
+    if (!e.alive || !e.alerted) continue;
+    const ex = Math.floor(e.x), ey = Math.floor(e.y);
+    if (!level.explored[ey] || !level.explored[ey][ex]) continue;
+    if (Math.hypot(e.x - player.x, e.y - player.y) > radiusTiles) continue;
+    const [sx, sy] = toScreen(e.x, e.y);
+    ctx.fillStyle = e.isBoss ? '#ffda47' : '#ff3347';
+    ctx.fillRect(sx - 2, sy - 2, 4, 4);
+  }
+
+  // Player center arrow pointing UP
+  ctx.fillStyle = '#ffe88a';
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - 4);
+  ctx.lineTo(cx - 3, cy + 3);
+  ctx.lineTo(cx + 3, cy + 3);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
