@@ -370,6 +370,18 @@ function drawProjectile(ctx, kind, frame) {
     ellipsePx(ctx, 48, 48, r + 6, 12, 'rgba(255, 74, 18, 0.5)');
     ellipsePx(ctx, 48, 48, r, 7, '#ff9824');
     ellipsePx(ctx, 48, 48, r - 7, 3, '#fff4b0');
+  } else if (kind === 'flechette_vial') {
+    // Hexen-style lobbed bubbling emerald-amber alchemical flechette!
+    ellipsePx(ctx, 48, 48, 16, 16, 'rgba(78, 240, 118, 0.44)');
+    shadedSphere(ctx, 48, 52, 12, 12, [[22, 88, 36], [56, 178, 72], [116, 245, 118]], 148);
+    px(ctx, 44, 34, 8, 8, '#a66232');
+    ellipsePx(ctx, 48, 31, frame === 0 ? 5 : 3, frame === 0 ? 5 : 3, '#ffd24d');
+  } else if (kind === 'axe_wave') {
+    // Tome of Power spectral crimson throwing-axe wave!
+    const r = frame === 0 ? 22 : 19;
+    ellipsePx(ctx, 48, 48, r + 6, 10, 'rgba(255, 38, 68, 0.52)');
+    ellipsePx(ctx, 48, 48, r, 6, '#ff687c');
+    ellipsePx(ctx, 48, 48, r - 6, 3, '#fff0c8');
   } else if (kind === 'explosion') {
     const r = frame === 0 ? 22 : frame === 1 ? 36 : 42;
     const c1 = frame === 2 ? '#592020' : '#db2d18';
@@ -681,9 +693,18 @@ export async function loadSprites() {
     torch: 'assets/sprites/prop_torch.png',
     barrel: 'assets/sprites/prop_barrel.png?v=b2',
     mushroom: 'assets/sprites/prop_mushroom.png',
+    urn: 'assets/sprites/prop_urn.png',
     pickup_medkit: 'assets/sprites/pickup_medkit.png',
     pickup_apple: 'assets/sprites/pickup_apple.png',
     pickup_cloak: 'assets/sprites/pickup_cloak.png',
+    pickup_soulsphere: 'assets/sprites/pickup_soulsphere.png',
+    pickup_berserk: 'assets/sprites/pickup_berserk.png',
+    pickup_treasure: 'assets/sprites/pickup_treasure.png',
+    art_flask: 'assets/sprites/art_flask.png',
+    art_repulsion: 'assets/sprites/art_repulsion.png',
+    art_flechette: 'assets/sprites/art_flechette.png',
+    art_ward: 'assets/sprites/art_ward.png',
+    art_tome: 'assets/sprites/art_tome.png',
     pickup_shells: 'assets/sprites/pickup_shells.png',
     pickup_bolts: 'assets/sprites/pickup_bolts.png',
     pickup_embers: 'assets/sprites/pickup_embers.png',
@@ -752,12 +773,21 @@ export async function loadSprites() {
     weapon_crankgun: fromImgOrFallback(imgs.pickup_wpn_crankgun, 96, (c) => drawWeaponPickup(c, 'shotgun')),
     weapon_mortar: fromImgOrFallback(imgs.pickup_wpn_mortar, 96, (c) => drawWeaponPickup(c, 'lantern')),
     weapon_grimoire: fromImgOrFallback(imgs.pickup_wpn_grimoire, 84, (c) => drawWeaponPickup(c, 'lantern')),
+    soulsphere: fromImgOrFallback(imgs.pickup_soulsphere, 84, drawHeartApple),
+    berserk: fromImgOrFallback(imgs.pickup_berserk, 80, drawAmmoEmbers),
+    treasure: fromImgOrFallback(imgs.pickup_treasure, 76, drawPicnicBasket),
+    art_flask: fromImgOrFallback(imgs.art_flask, 76, drawHeartApple),
+    art_repulsion: fromImgOrFallback(imgs.art_repulsion, 76, drawArmorCloak),
+    art_flechette: fromImgOrFallback(imgs.art_flechette, 76, drawAmmoEmbers),
+    art_ward: fromImgOrFallback(imgs.art_ward, 80, drawArmorCloak),
+    art_tome: fromImgOrFallback(imgs.art_tome, 84, drawAmmoEmbers),
   };
 
   const pineSurface = fromImgOrFallback(imgs.pine_tree, 120, drawMushroom);
   const pumpkinSurface = fromImgOrFallback(imgs.pumpkin, 96, drawPumpkin);
   const barrelSurface = fromImgOrFallback(imgs.barrel, 96, drawBarrel);
   const mushroomSurface = fromImgOrFallback(imgs.mushroom, 76, drawMushroom);
+  const urnSurface = fromImgOrFallback(imgs.urn, 92, drawBarrel);
   const grandmaSurface = fromImgOrFallback(imgs.grandma_npc, 112, drawGrandmaNpc);
 
   const makeTorchFrame = (flipFlame) => imgs.torch
@@ -784,6 +814,7 @@ export async function loadSprites() {
     pine_tree: pineSurface,
     mushroom: mushroomSurface,
     barrel: barrelSurface,
+    urn: urnSurface,
     grandma_npc: grandmaSurface,
   };
 
@@ -808,6 +839,10 @@ export async function loadSprites() {
     frost1: makePropSurface(96, (c) => drawProjectile(c, 'frost', 1), false),
     cinder0: makePropSurface(96, (c) => drawProjectile(c, 'cinder', 0), false),
     cinder1: makePropSurface(96, (c) => drawProjectile(c, 'cinder', 1), false),
+    flechette_vial0: makePropSurface(96, (c) => drawProjectile(c, 'flechette_vial', 0), false),
+    flechette_vial1: makePropSurface(96, (c) => drawProjectile(c, 'flechette_vial', 1), false),
+    axe_wave0: makePropSurface(96, (c) => drawProjectile(c, 'axe_wave', 0), false),
+    axe_wave1: makePropSurface(96, (c) => drawProjectile(c, 'axe_wave', 1), false),
     explosion0: makePropSurface(96, (c) => drawProjectile(c, 'explosion', 0), false),
     explosion1: makePropSurface(96, (c) => drawProjectile(c, 'explosion', 1), false),
     explosion2: makePropSurface(96, (c) => drawProjectile(c, 'explosion', 2), false),

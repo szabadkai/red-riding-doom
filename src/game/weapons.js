@@ -2,7 +2,7 @@
 // Camera Shake, Dynamic Sector-Light Tinting on Weapon Viewmodels!
 
 import { packABGR } from '../assets/pixelArt.js';
-import { isDoorTile, isSeeThroughWall, LOW_WALL_TILE, SWITCH_OFF_TILE, VIEW_W, VIEW_H } from '../engine/raycaster.js';
+import { isDoorTile, isSeeThroughWall, LOW_WALL_TILE, SWITCH_OFF_TILE, PUSHWALL_TILE, VIEW_W, VIEW_H } from '../engine/raycaster.js';
 import { getFloorHeight, getCeilHeight } from './levels.js';
 
 export const WEAPON_LIST = [
@@ -172,6 +172,11 @@ export function castWorldRay(level, doors, ox, oy, angle, maxDist = 22, oz = 0.5
       }
       continue;
     }
+    if (cell === PUSHWALL_TILE) {
+      const pw = level.pushwalls?.get(`${mx},${my}`);
+      if (pw && pw.progress > 0.72) continue;
+      return { dist: d, x: x - dx * step, y: y - dy * step, z, hitWall: true };
+    }
     if (isSeeThroughWall(cell)) continue;
     if (isDoorTile(cell)) {
       const door = doors.get(`${mx},${my}`);
@@ -193,6 +198,7 @@ export function fireCurrentWeapon(game) {
 
   if (player.weaponCooldown > 0) return false;
   const inOverdrive = (game.overdriveTimer || 0) > 0;
+  const inTome = (game.tomeTimer || 0) > 0;
 
   if (wDef.ammoType && !inOverdrive) {
     if ((player.ammo[wDef.ammoType] || 0) < wDef.ammoCost) {
@@ -303,28 +309,92 @@ export function fireCurrentWeapon(game) {
 
   if (wDef.kind === 'melee') {
     handleMeleeStrike(game, wDef);
+    // HERETIC TOME OF POWER [1]: Hatchet launches a piercing crimson spectral axe-wave!
+    if (inTome) {
+      const dirX = Math.cos(player.angle);
+      const dirY = Math.sin(player.angle);
+      game.projectiles.push({
+        fromPlayer: true,
+        type: 'axe_wave',
+        x: player.x + dirX * 0.4,
+        y: player.y + dirY * 0.4,
+        z: eyeZ - 0.08,
+        vx: dirX * 14.2,
+        vy: dirY * 14.2,
+        vz: 14.2 * tanPitch,
+        damage: 58,
+        pierceAll: true,
+        splashRadius: 0,
+        life: 1.5,
+      });
+    }
   } else if (wDef.kind === 'hitscan') {
-    handleHitscan(game, wDef);
+    handleHitscan(game, wDef, inTome);
   } else if (wDef.kind === 'projectile') {
     const dirX = Math.cos(player.angle);
     const dirY = Math.sin(player.angle);
-    game.projectiles.push({
-      fromPlayer: true,
-      type: wDef.projType,
-      x: player.x + dirX * 0.35,
-      y: player.y + dirY * 0.35,
-      z: eyeZ - 0.08 + tanPitch * 0.35,
-      vx: dirX * wDef.speed,
-      vy: dirY * wDef.speed,
-      vz: wDef.speed * tanPitch + (wDef.lobVz || 0),
-      gravity: wDef.gravity || 0,
-      bounces: wDef.bounces || 0,
-      bfgChain: !!wDef.bfgChain,
-      zapTimer: 0.14,
-      damage: wDef.damage,
-      splashRadius: wDef.splashRadius || 0,
-      life: wDef.bounces ? 2.1 : 3.2,
-    });
+    if (inTome && wDef.id === 'crossbow') {
+      // TOME OF POWER [4]: Triple fan of piercing high-velocity silver bolts!
+      for (const off of [-0.09, 0, 0.09]) {
+        const a = player.angle + off;
+        game.projectiles.push({
+          fromPlayer: true,
+          type: 'bolt',
+          x: player.x + Math.cos(a) * 0.35,
+          y: player.y + Math.sin(a) * 0.35,
+          z: eyeZ - 0.08 + tanPitch * 0.35,
+          vx: Math.cos(a) * (wDef.speed * 1.15),
+          vy: Math.sin(a) * (wDef.speed * 1.15),
+          vz: wDef.speed * 1.15 * tanPitch,
+          pierceAll: true,
+          damage: Math.round(wDef.damage * 1.25),
+          splashRadius: 0,
+          life: 3.0,
+        });
+      }
+    } else if (inTome && wDef.id === 'grimoire') {
+      // TOME OF POWER [8]: Twin Blood Moon Orbs with amplified 10m chain-lightning wrath!
+      for (const off of [-0.11, 0.11]) {
+        const a = player.angle + off;
+        game.projectiles.push({
+          fromPlayer: true,
+          type: 'moon_orb',
+          x: player.x + Math.cos(a) * 0.38,
+          y: player.y + Math.sin(a) * 0.38,
+          z: eyeZ - 0.08 + tanPitch * 0.35,
+          vx: Math.cos(a) * (wDef.speed * 1.1),
+          vy: Math.sin(a) * (wDef.speed * 1.1),
+          vz: wDef.speed * 1.1 * tanPitch,
+          bfgChain: true,
+          tomeBoost: true,
+          zapTimer: 0.12,
+          damage: Math.round(wDef.damage * 1.25),
+          splashRadius: wDef.splashRadius + 0.8,
+          life: 3.4,
+        });
+      }
+    } else {
+      game.projectiles.push({
+        fromPlayer: true,
+        type: wDef.projType,
+        x: player.x + dirX * 0.35,
+        y: player.y + dirY * 0.35,
+        z: eyeZ - 0.08 + tanPitch * 0.35,
+        vx: dirX * wDef.speed,
+        vy: dirY * wDef.speed,
+        vz: wDef.speed * tanPitch + (wDef.lobVz || 0),
+        gravity: wDef.gravity || 0,
+        bounces: wDef.bounces || 0,
+        bfgChain: !!wDef.bfgChain,
+        tomeBoost: inTome,
+        homingPlayer: inTome && wDef.id === 'lantern',
+        clusterBombs: inTome && (wDef.id === 'mortar' || wDef.id === 'lantern') ? 3 : 0,
+        zapTimer: 0.14,
+        damage: inTome ? Math.round(wDef.damage * 1.35) : wDef.damage,
+        splashRadius: inTome ? (wDef.splashRadius || 0) * 1.2 : (wDef.splashRadius || 0),
+        life: wDef.bounces ? 2.1 : 3.2,
+      });
+    }
   }
 
   return true;
@@ -378,6 +448,7 @@ function handleMeleeStrike(game, wDef) {
     if (game.voices) game.voices.say('parry', { chance: 0.7 });
   }
 
+  const inBerserk = (game.berserkTimer || 0) > 0;
   for (const e of enemies) {
     if (Math.abs(pz - (e.z || 0)) > 0.9) continue;
     const dx = e.x - player.x;
@@ -389,7 +460,25 @@ function handleMeleeStrike(game, wDef) {
     while (diff < -Math.PI) diff += Math.PI * 2;
     if (Math.abs(diff) <= 0.6) {
       if (e.alive) {
-        game.damageEnemy(e, wDef.damage, dx / Math.max(0.1, dist), dy / Math.max(0.1, dist), { kbMult: 2.3, armorPierce: true });
+        // Wolf3D Stealth Backstab (3x!) on unalerted monsters OR DOOM Berserk (4x!) super-cleave!
+        const isBackstab = !e.alerted && !e.isBoss;
+        let dmg = wDef.damage;
+        if (inBerserk) dmg = Math.round(dmg * 4.0);
+        if (isBackstab) dmg = Math.round(dmg * 3.0);
+        game.damageEnemy(e, dmg, dx / Math.max(0.1, dist), dy / Math.max(0.1, dist), {
+          kbMult: inBerserk ? 4.2 : 2.3,
+          armorPierce: true,
+          backstab: isBackstab,
+        });
+        if (isBackstab) {
+          game.hitStopTimer = 0.045;
+          game.addFury(26);
+          game.showCallout('BACKSTAB! 3x', '#ffe275', 1.3);
+          audio.playHeadshot();
+        } else if (inBerserk) {
+          game.hitStopTimer = 0.036;
+          game.addShake(6.5);
+        }
         hitAnything = true;
       } else if (!hitAnything) {
         // Classic Blood / Duke 3D dark-humor corpse chop!
@@ -418,18 +507,19 @@ function handleMeleeStrike(game, wDef) {
     }
   }
 
-  // Smashable Glowing Jack-o'-Lanterns!
+  // Smashable Glowing Jack-o'-Lanterns & Hexen Cracked Crypt Urns!
   for (const pr of level.props) {
-    if (pr.type !== 'pumpkin' || pr.broken) continue;
+    if ((pr.type !== 'pumpkin' && pr.type !== 'urn') || pr.broken) continue;
     const dx = pr.x - player.x;
     const dy = pr.y - player.y;
     const dist = Math.hypot(dx, dy);
-    if (dist > wDef.range + 0.3) continue;
+    if (dist > wDef.range + 0.32) continue;
     let diff = Math.atan2(dy, dx) - player.angle;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
     if (Math.abs(diff) <= 0.62) {
-      game.smashPumpkin(pr);
+      if (pr.type === 'urn' && typeof game.smashUrn === 'function') game.smashUrn(pr);
+      else game.smashPumpkin(pr);
       hitAnything = true;
     }
   }
@@ -458,19 +548,21 @@ export function triggerQuickMelee(game) {
   return true;
 }
 
-function handleHitscan(game, wDef) {
+function handleHitscan(game, wDef, inTome = false) {
   const { player, level, enemies, barrels } = game;
-  const pellets = wDef.pellets || 1;
+  const pellets = (inTome && wDef.id === 'shotgun') ? 12 : (wDef.pellets || 1);
   const eyeZ = player.eyeZ ?? 0.54;
   const baseTanPitch = (player.pitch || 0) * 0.62;
   const rightX = -Math.sin(player.angle);
   const rightY = Math.cos(player.angle);
   let hitTarget = false;
   let anyHeadshot = false;
+  const isTomeRail = inTome && wDef.id === 'flintlock';
+  const isTomeIncendiary = inTome && (wDef.id === 'shotgun' || wDef.id === 'crankgun');
 
   for (let i = 0; i < pellets; i++) {
-    const spreadOffset = (Math.random() - 0.5) * wDef.spread;
-    const vSpread = (Math.random() - 0.5) * (wDef.spread * 0.45);
+    const spreadOffset = (Math.random() - 0.5) * (isTomeRail ? 0.004 : wDef.spread);
+    const vSpread = (Math.random() - 0.5) * ((isTomeRail ? 0.004 : wDef.spread) * 0.45);
     const angle = player.angle + spreadOffset;
     const tanPitch = baseTanPitch + vSpread;
     const dirX = Math.cos(angle);
@@ -481,6 +573,44 @@ function handleHitscan(game, wDef) {
     let bestEntity = null;
     let bestKind = null;
     let bestAimZ = wallHit.z ?? eyeZ;
+
+    // TOME OF POWER [2] Silver Rail-Shot: pierces EVERY enemy along the beam!
+    if (isTomeRail) {
+      for (const e of enemies) {
+        if (!e.alive) continue;
+        const dx = e.x - player.x;
+        const dy = e.y - player.y;
+        const proj = dx * dirX + dy * dirY;
+        if (proj <= 0.05 || proj >= wallHit.dist) continue;
+        const perpSq = dx * dx + dy * dy - proj * proj;
+        const r = e.radius * 1.25;
+        if (perpSq <= r * r) {
+          const aimZ = eyeZ + proj * tanPitch;
+          if (aimZ >= (e.z || 0) - 0.42 && aimZ <= (e.z || 0) + (e.scale || 1) + 0.48) {
+            const headLine = (e.z || 0) + (e.scale || 1.0) * 0.66;
+            const isHeadshot = aimZ >= headLine;
+            if (isHeadshot) anyHeadshot = true;
+            game.damageEnemy(e, Math.round(wDef.damage * 2.2), dirX, dirY, { headshot: isHeadshot, headshotMult: 2.0, armorPierce: true });
+            game.spawnParticles(e.x, e.y, aimZ, 12, packABGR(255, 224, 120));
+            hitTarget = true;
+          }
+        }
+      }
+      if (game.tracers) {
+        game.tracers.push({
+          x0: player.x + dirX * 0.42 + rightX * 0.04,
+          y0: player.y + dirY * 0.42 + rightY * 0.04,
+          z0: eyeZ - 0.09,
+          x1: wallHit.x, y1: wallHit.y, z1: wallHit.z ?? eyeZ,
+          life: 0.2, steps: Math.min(32, Math.max(12, Math.ceil(wallHit.dist * 4))),
+          abgr: packABGR(255, 232, 118),
+        });
+      }
+      if (wallHit.solidWall && level.grid[wallHit.my]?.[wallHit.mx] === SWITCH_OFF_TILE && typeof game.activateSwitch === 'function') {
+        game.activateSwitch(wallHit.mx, wallHit.my);
+      }
+      continue;
+    }
 
     for (const e of enemies) {
       if (!e.alive) continue;
@@ -524,19 +654,19 @@ function handleHitscan(game, wDef) {
     }
 
     for (const pr of level.props) {
-      if (pr.type !== 'pumpkin' || pr.broken) continue;
+      if ((pr.type !== 'pumpkin' && pr.type !== 'urn') || pr.broken) continue;
       const dx = pr.x - player.x;
       const dy = pr.y - player.y;
       const proj = dx * dirX + dy * dirY;
       if (proj <= 0.05 || proj >= bestDist) continue;
       const perpSq = dx * dx + dy * dy - proj * proj;
-      if (perpSq <= 0.28 * 0.28) {
+      if (perpSq <= 0.32 * 0.32) {
         const aimZ = eyeZ + proj * tanPitch;
         const pZ = getFloorHeight(level, pr.x, pr.y);
-        if (aimZ >= pZ - 0.2 && aimZ <= pZ + 0.72) {
+        if (aimZ >= pZ - 0.2 && aimZ <= pZ + 0.92) {
           bestDist = proj;
           bestEntity = pr;
-          bestKind = 'pumpkin';
+          bestKind = pr.type;
           bestAimZ = aimZ;
         }
       }
@@ -556,7 +686,8 @@ function handleHitscan(game, wDef) {
         z1: endZ,
         life: wDef.id === 'shotgun' ? 0.085 : 0.11,
         steps: Math.min(24, Math.max(8, Math.ceil(bestDist * 3.5))),
-        abgr: (game.overdriveTimer > 0) ? packABGR(255, 110, 95)
+        abgr: isTomeIncendiary ? packABGR(255, 148, 42)
+          : (game.overdriveTimer > 0) ? packABGR(255, 110, 95)
           : wDef.id === 'shotgun' ? packABGR(255, 224, 128) : packABGR(220, 240, 255),
       });
     }
@@ -566,7 +697,14 @@ function handleHitscan(game, wDef) {
       const isHeadshot = bestAimZ >= headLine && bestAimZ <= (bestEntity.z || 0) + (bestEntity.scale || 1.0) + 0.18;
       if (isHeadshot) anyHeadshot = true;
       const hsMult = wDef.id === 'flintlock' ? 2.0 : 1.6;
-      game.damageEnemy(bestEntity, wDef.damage, dirX, dirY, { headshot: isHeadshot, headshotMult: hsMult });
+      const baseDmg = isTomeIncendiary ? Math.round(wDef.damage * 1.4) : wDef.damage;
+      game.damageEnemy(bestEntity, baseDmg, dirX, dirY, { headshot: isHeadshot, headshotMult: hsMult, armorPierce: isTomeIncendiary });
+      if (isTomeIncendiary && i === 0) {
+        game.spawnParticles(bestEntity.x, bestEntity.y, bestAimZ, 10, packABGR(255, 138, 36));
+        if (wDef.id === 'shotgun' && game.firePools) {
+          game.firePools.push({ x: bestEntity.x, y: bestEntity.y, z: bestEntity.z || 0, timer: 2.2, radius: 1.1, tick: 0.1 });
+        }
+      }
       // Arterial blood splatter painted directly onto a nearby wall behind the struck enemy!
       if (wallHit.solidWall && wallHit.dist - bestDist < 1.85) {
         game.addWallDecal(
@@ -584,6 +722,9 @@ function handleHitscan(game, wDef) {
       hitTarget = true;
     } else if (bestKind === 'pumpkin') {
       game.smashPumpkin(bestEntity);
+      hitTarget = true;
+    } else if (bestKind === 'urn') {
+      if (typeof game.smashUrn === 'function') game.smashUrn(bestEntity);
       hitTarget = true;
     } else if (wallHit.hitWall) {
       game.spawnParticles(wallHit.x, wallHit.y, wallHit.z ?? eyeZ, 4, packABGR(255, 220, 125));
@@ -713,10 +854,12 @@ export function renderWeaponViewmodel(ctx, game) {
     surf = Math.floor(time * 5) % 2 === 0 ? frames.idle : frames.idle2;
   }
 
-  // Classic DOOM figure-8 walk sway + strafe banking + 3D jump/fall inertia & landing weight!
+  // Classic DOOM figure-8 walk sway + strafe banking + turn inertia + 3D jump/fall landing weight!
   const airDip = Math.max(-12, Math.min(14, -(player.vz || 0) * 2.8)) + (player.landDip || 0) * 105;
   const dashSway = (player.dashTimer > 0 ? (player.dashStrafe || 0) * 18 : 0);
-  const bobX = Math.cos(player.bobPhase) * player.bobMag * 10 + (player.strafeSway || 0) * 14 + dashSway;
+  const turnLag = (player.turnSway || 0) * 22;
+  const crankJiggle = (wId === 'crankgun' && t > 0) ? Math.sin(time * 72) * 3.5 : 0;
+  const bobX = Math.cos(player.bobPhase) * player.bobMag * 10 + (player.strafeSway || 0) * 14 + dashSway + turnLag + crankJiggle;
   const bobY = Math.abs(Math.sin(player.bobPhase)) * player.bobMag * 7 + airDip;
   const switchDrop = isQuickMelee ? 0 : (player.weaponSwitchOffset * player.weaponSwitchOffset) * 78;
 
@@ -741,11 +884,18 @@ export function renderWeaponViewmodel(ctx, game) {
   raycaster.sampleLight(player.x, player.y, light);
   const bright = Math.min(1.25, Math.max(0.55, (light[0] + light[1] + light[2]) / 3 + game.muzzleLight * 0.35));
 
+  const inTome = (game.tomeTimer || 0) > 0;
+  const inBerserkAxe = wId === 'hatchet' && (game.berserkTimer || 0) > 0;
+
   ctx.save();
   ctx.imageSmoothingEnabled = false;
-  ctx.filter = (game.overdriveTimer > 0)
-    ? `brightness(${(bright * 1.18).toFixed(2)}) saturate(1.45) sepia(0.22)`
-    : `brightness(${bright.toFixed(2)})`;
+  ctx.filter = inTome
+    ? `brightness(${(bright * 1.24).toFixed(2)}) saturate(1.65) sepia(0.32) drop-shadow(0 0 6px rgba(255,190,60,0.85))`
+    : inBerserkAxe
+      ? `brightness(${(bright * 1.15).toFixed(2)}) saturate(1.8) hue-rotate(-14deg) drop-shadow(0 0 5px rgba(255,40,60,0.85))`
+      : (game.overdriveTimer > 0)
+        ? `brightness(${(bright * 1.18).toFixed(2)}) saturate(1.45) sepia(0.22)`
+        : `brightness(${bright.toFixed(2)})`;
   if (Math.abs(swingRot) > 0.01) {
     const pivX = x + drawW * 0.65;
     const pivY = y + drawH * 0.9;

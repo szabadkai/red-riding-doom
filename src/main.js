@@ -1,11 +1,11 @@
-import { loadTextures } from './assets/textures.js?v=ep2';
-import { loadSprites } from './assets/sprites.js?v=ep2';
+import { loadTextures } from './assets/textures.js?v=trinity';
+import { loadSprites } from './assets/sprites.js?v=trinity';
 import { packABGR } from './assets/pixelArt.js';
-import { Raycaster, isDoorTile, isSeeThroughWall, SWITCH_OFF_TILE, SWITCH_ON_TILE, SWITCH_DOOR_TILE } from './engine/raycaster.js?v=ep2';
-import { SoundEngine } from './engine/audio.js?v=ep2';
-import { VoiceEngine } from './engine/voices.js?v=ep2';
-import { parseLevel, EPISODES, LEVEL_COUNT, CAMPAIGN_COUNT, ARENA_INDEX, getFloorHeight, getCeilHeight } from './game/levels.js?v=ep2';
-import { WEAPON_LIST, fireCurrentWeapon, triggerQuickMelee, renderWeaponViewmodel, getCrosshairTargetKind } from './game/weapons.js?v=ep2';
+import { Raycaster, isDoorTile, isSeeThroughWall, SWITCH_OFF_TILE, SWITCH_ON_TILE, SWITCH_DOOR_TILE, PUSHWALL_TILE } from './engine/raycaster.js?v=trinity';
+import { SoundEngine } from './engine/audio.js?v=trinity';
+import { VoiceEngine } from './engine/voices.js?v=trinity';
+import { parseLevel, EPISODES, LEVEL_COUNT, CAMPAIGN_COUNT, ARENA_INDEX, getFloorHeight, getCeilHeight } from './game/levels.js?v=trinity';
+import { WEAPON_LIST, fireCurrentWeapon, triggerQuickMelee, renderWeaponViewmodel, getCrosshairTargetKind } from './game/weapons.js?v=trinity';
 import {
   createEnemyInstance,
   updateEnemies,
@@ -13,8 +13,16 @@ import {
   updateProjectiles,
   hasLineOfSight,
   isPointWalkable,
-} from './game/enemies.js?v=ep2';
-import { renderHudAndOverlays } from './game/hud.js?v=ep2';
+} from './game/enemies.js?v=trinity';
+import {
+  ARTIFACT_DEFS,
+  createEmptyInventory,
+  giveArtifact,
+  cycleArtifact,
+  useActiveArtifact,
+  updateArtifactSystems,
+} from './game/artifacts.js?v=trinity';
+import { renderHudAndOverlays } from './game/hud.js?v=trinity3';
 
 const DIFFICULTIES = {
   easy: { name: 'Storybook', enemyHp: 0.75, enemyDamage: 0.65, enemySpeed: 0.88, ammoMult: 1.5 },
@@ -53,6 +61,18 @@ class RedRidingDoom {
     this.totalSecrets = 0;
     this.totalHeadshots = 0;
     this.totalParries = 0;
+    this.score = 0;
+    this.treasuresFound = 0;
+    this.totalTreasures = 0;
+    this.tomeTimer = 0;
+    this.wardTimer = 0;
+    this.berserkTimer = 0;
+    this.ambushAlarm = 0;
+    this.godMode = false;
+    this._cheatBuf = '';
+    this._tallyTimerId = null;
+    this.gasClouds = [];
+    this.nextAmbientTimer = 9 + Math.random() * 7;
 
     this.keysDown = new Set();
     this.mouseDown = false;
@@ -139,6 +159,8 @@ class RedRidingDoom {
     return {
       x: 2.5,
       y: 2.5,
+      vx: 0,
+      vy: 0,
       z: 0,
       vz: 0,
       eyeZ: 0.56,
@@ -160,10 +182,12 @@ class RedRidingDoom {
       weapon: 'flintlock',
       ammo: { shells: 24, bolts: 0, embers: 0 },
       keys: new Set(),
+      inventory: createEmptyInventory(),
       bobPhase: 0,
       bobMag: 0,
       bobY: 0,
       strafeSway: 0,
+      turnSway: 0,
       pitchKick: 0,
       weaponCooldown: 0,
       weaponAnimTimer: 0,
@@ -183,6 +207,11 @@ class RedRidingDoom {
       weapons: new Set(this.player.weapons),
       weapon: this.player.weapon,
       ammo: { ...this.player.ammo },
+      inventory: {
+        counts: { ...this.player.inventory.counts },
+        selected: this.player.inventory.selected,
+      },
+      score: this.score,
     };
   }
 
@@ -194,6 +223,13 @@ class RedRidingDoom {
       fresh.weapons = new Set(snap.weapons);
       fresh.weapon = snap.weapon;
       fresh.ammo = { ...snap.ammo };
+      if (snap.inventory) {
+        fresh.inventory = {
+          counts: { ...snap.inventory.counts },
+          selected: snap.inventory.selected,
+        };
+      }
+      if (snap.score !== undefined) this.score = snap.score;
     }
     this.player = fresh;
   }
@@ -205,12 +241,18 @@ class RedRidingDoom {
 
     if (resetCarry) {
       this.player = this._createFreshPlayer();
+      this.score = 0;
+      // Starter Hexen Belt: 1 Quartz Flask + 1 Silver Repulsion Bell so every chapter has immediate tactical depth!
+      this.player.inventory.counts.flask = 1;
+      this.player.inventory.counts.repulsion = 1;
+      this.player.inventory.selected = 'repulsion';
       // Fair chapter-start loadouts when launching directly into later chapters, Episode 2, or Horde Arena!
       if (this.level.isArena) {
         this.player.weapons.add('shotgun');
         this.player.weapon = 'shotgun';
         this.player.ammo.shells = 30;
         this.player.armor = 25;
+        this.player.inventory.counts.flechette = 1;
       } else if (this.level.episode === 2) {
         const m = index - 9; // 0..8 within EP2
         this.player.weapons.add('shotgun');
@@ -220,10 +262,12 @@ class RedRidingDoom {
         this.player.ammo.bolts = 40 + m * 6;
         this.player.ammo.embers = m >= 2 ? 6 + m * 2 : 0;
         this.player.armor = Math.min(60, 25 + m * 5);
+        this.player.inventory.counts.ward = 1;
+        this.player.inventory.counts.flechette = 1;
         if (m >= 1) { this.player.weapons.add('crankgun'); this.player.weapon = 'crankgun'; }
         if (m >= 2) { this.player.weapons.add('lantern'); }
         if (m >= 3) { this.player.weapons.add('mortar'); }
-        if (m >= 7) { this.player.weapons.add('grimoire'); }
+        if (m >= 7) { this.player.weapons.add('grimoire'); this.player.inventory.counts.tome = 1; }
       } else if (index === 1 || index === 2 || index === 3) {
         this.player.weapons.add('shotgun');
         this.player.weapon = 'shotgun';
@@ -261,6 +305,8 @@ class RedRidingDoom {
     }
     this.player.x = this.level.startX;
     this.player.y = this.level.startY;
+    this.player.vx = 0;
+    this.player.vy = 0;
     const startZ = getFloorHeight(this.level, this.level.startX, this.level.startY);
     this.player.z = startZ;
     this.player.vz = 0;
@@ -271,6 +317,7 @@ class RedRidingDoom {
     this.player.onGround = true;
     this.player.dashTimer = 0;
     this.player.dashCooldown = 0;
+    this.player.turnSway = 0;
     this.player.angle = this.level.startAngle;
     this.player.weaponCooldown = 0;
     this.player.weaponAnimTimer = 0;
@@ -293,17 +340,26 @@ class RedRidingDoom {
     this.decals = [];
     this.wallDecals = [];
     this.firePools = [];
+    this.gasClouds = [];
     this.explosions = [];
     this.messages = [];
     this.levelTime = 0;
     this.arenaWave = 0;
     this.arenaInterTimer = this.level.isArena ? 1.6 : 0;
     this.secretsFound = 0;
+    this.treasuresFound = 0;
+    this.totalTreasures = this.pickups.filter((p) => p.type === 'treasure').length;
     this.kills = 0;
     this.headshotCount = 0;
     this.parryCount = 0;
     this.itemsCollected = 0;
     this.totalItems = this.pickups.length;
+    this.tomeTimer = 0;
+    this.wardTimer = 0;
+    this.berserkTimer = 0;
+    this.ambushAlarm = 0;
+    this.nextAmbientTimer = 8 + Math.random() * 8;
+    if (this._tallyTimerId) { clearInterval(this._tallyTimerId); this._tallyTimerId = null; }
     this.bossDefeated = !this.level.bossRequired;
     this.showAutomap = false;
     this.painFlash = 0;
@@ -547,11 +603,52 @@ class RedRidingDoom {
           this._exitPointerLock();
           return;
         }
+        // Classic 1993 DOOM secret keyboard cheats (IDDQD / IDKFA / IDBEHOLD) — capture before single-key returns!
+        if (!e.repeat && e.key && e.key.length === 1 && /[a-z]/i.test(e.key)) {
+          this._cheatBuf = (this._cheatBuf + e.key.toLowerCase()).slice(-10);
+          if (this._cheatBuf.endsWith('iddqd')) {
+            this.godMode = !this.godMode;
+            if (this.godMode) this.player.hp = Math.max(100, this.player.hp);
+            this.audio.playPickup('secret');
+            this.showCallout(this.godMode ? 'GOD MODE ON!' : 'GOD MODE OFF', '#ffe275', 1.6);
+            this.addMessage(this.godMode ? 'IDDQD: DEGREELESSNESS MODE ON!' : 'IDDQD: DEGREELESSNESS MODE OFF', 3.0, '#ffe078');
+            this._cheatBuf = '';
+            return;
+          } else if (this._cheatBuf.endsWith('idkfa')) {
+            for (const w of WEAPON_LIST) this.player.weapons.add(w.id);
+            this.player.ammo = { ...MAX_AMMO };
+            this.player.armor = 100;
+            this.player.keys.add('brass'); this.player.keys.add('silver'); this.player.keys.add('ruby');
+            for (const k of Object.keys(ARTIFACT_DEFS)) this.player.inventory.counts[k] = 3;
+            this.audio.playPickup('weapon');
+            this.showCallout('VERY HAPPY AMMO + ARTIFACTS!', '#ffe275', 1.6);
+            this.addMessage('IDKFA: ALL 8 WEAPONS, KEYS & HEXEN ARTIFACTS GRANTED!', 3.2, '#ffe078');
+            this._cheatBuf = '';
+            return;
+          } else if (this._cheatBuf.endsWith('idbehold')) {
+            this.tomeTimer = 20;
+            this.wardTimer = 28;
+            this.berserkTimer = 30;
+            this.audio.playArtifactUse('tome');
+            this.showCallout('TOME + WARD + BERSERK!', '#ffd25a', 1.6);
+            this.addMessage('IDBEHOLD: TOME OF POWER + IRONBARK WARD + BERSERK!', 3.2, '#ffd25a');
+            this._cheatBuf = '';
+            return;
+          }
+          // Avoid consuming flask or triggering interact mid-typing "idbehold"
+          if (this._cheatBuf.endsWith('idbeh') || this._cheatBuf.endsWith('idbe')) {
+            return;
+          }
+        }
         if (code === 'Tab') { this.showAutomap = !this.showAutomap; return; }
         if (code === 'KeyR') { this.showRadar = !this.showRadar; this.addMessage(`RADAR ${this.showRadar ? 'ON' : 'OFF'}`, 1.5, '#f2be52'); return; }
         if (code === 'KeyV') { this.audio.unlock(); triggerQuickMelee(this); return; }
         if (code === 'KeyT') { this.audio.unlock(); this._triggerTaunt(); return; }
         if (code === 'KeyQ') { this.audio.unlock(); this._triggerOverdrive(); return; }
+        if (code === 'KeyZ' || code === 'Enter') { this.audio.unlock(); useActiveArtifact(this); return; }
+        if (code === 'BracketLeft') { this.audio.unlock(); cycleArtifact(this, -1); return; }
+        if (code === 'BracketRight') { this.audio.unlock(); cycleArtifact(this, 1); return; }
+        if (code === 'KeyH') { this.audio.unlock(); useActiveArtifact(this, 'flask'); return; }
         if (code === 'KeyE') { this._interact(); return; }
         if (code === 'KeyM') { this._toggleMusic(); return; }
         if (code === 'KeyG') { this._toggleCRT(); return; }
@@ -584,6 +681,10 @@ class RedRidingDoom {
           this._setMode('playing');
           this._requestPointerLock();
         }
+      } else if (this.mode === 'intermission') {
+        if ((code === 'Space' || code === 'Enter') && this._finishTallyNow) {
+          this._finishTallyNow();
+        }
       }
     });
 
@@ -612,7 +713,9 @@ class RedRidingDoom {
 
     window.addEventListener('mousemove', (e) => {
       if (this.mode !== 'playing' || !this.pointerLocked) return;
-      this.player.angle += e.movementX * 0.0032 * this.mouseSens;
+      const dx = e.movementX * 0.0032 * this.mouseSens;
+      this.player.angle += dx;
+      this.player.turnSway = Math.max(-1, Math.min(1, (this.player.turnSway || 0) - dx * 2.8));
       this.player.pitch = Math.max(-0.52, Math.min(0.52, this.player.pitch - e.movementY * 0.0024 * this.mouseSens));
     });
 
@@ -948,6 +1051,75 @@ class RedRidingDoom {
     }
   }
 
+  smashUrn(pr) {
+    if (!pr || pr.broken) return;
+    pr.broken = true;
+    pr.solid = false;
+    const pz = getFloorHeight(this.level, pr.x, pr.y);
+    this.audio.withSpatial(pr.x, pr.y, this.player, () => this.audio.playUrnSmash());
+    this.addDecal(pr.x, pr.y, 0.28, packABGR(112, 74, 52));
+    this.spawnParticles(pr.x, pr.y, pz + 0.38, 14, packABGR(158, 108, 76));
+    this.spawnParticles(pr.x, pr.y, pz + 0.44, 8, packABGR(222, 212, 188));
+    // Hexen-style smashable urn loot table!
+    const roll = Math.random();
+    if (roll < 0.72) {
+      const loot = roll < 0.24 ? 'art_flask'
+        : roll < 0.44 ? 'treasure'
+        : roll < 0.56 ? 'art_flechette'
+        : roll < 0.64 ? 'ammo_shells'
+        : 'ammo_bolts';
+      this.pickups.push({
+        id: Date.now() + Math.random(),
+        type: loot,
+        x: pr.x,
+        y: pr.y,
+        collected: false,
+      });
+      if (loot === 'treasure') this.totalTreasures++;
+    }
+  }
+
+  /**
+   * DOOM Key-Pickup Monster Closet / Warp Ambush!
+   */
+  _triggerAmbush(triggerKey) {
+    const ambushes = this.level.ambushes;
+    if (!ambushes || ambushes.length === 0) return;
+    const diff = DIFFICULTIES[this.difficulty];
+    let fired = false;
+    for (const amb of ambushes) {
+      if (amb.triggered || amb.trigger !== triggerKey) continue;
+      amb.triggered = true;
+      fired = true;
+      if (amb.openDoors) {
+        for (const dk of amb.openDoors) {
+          const door = this.level.doors.get(dk);
+          if (door) this._openDoorPair(door, false);
+        }
+      }
+      if (amb.spawns) {
+        for (let i = 0; i < amb.spawns.length; i++) {
+          const sp = amb.spawns[i];
+          const inst = createEnemyInstance({ id: Date.now() + i * 31 + Math.random(), type: sp.type, x: sp.x, y: sp.y }, diff, this.level);
+          inst.alerted = true;
+          inst.state = 'chase';
+          this.enemies.push(inst);
+          const ez = getFloorHeight(this.level, sp.x, sp.y);
+          this.spawnParticles(sp.x, sp.y, ez + 0.5, 18, packABGR(190, 58, 245));
+          this.spawnParticles(sp.x, sp.y, ez + 0.4, 12, packABGR(72, 245, 140));
+        }
+      }
+      this.addMessage(amb.message || 'AMBUSH! THE WALLS ECHO WITH HOWLS!', 3.8, '#ff596c');
+    }
+    if (fired) {
+      this.ambushAlarm = 4.2;
+      this.addShake(7.5);
+      this.audio.playAmbushTrap();
+      this.showCallout('AMBUSH TRAP!', '#ff384e', 1.5);
+      this.voices.say('door_ambush', { chance: 0.7, catCooldown: 18 });
+    }
+  }
+
   smashPumpkin(pr) {
     if (!pr || pr.broken) return;
     pr.broken = true;
@@ -1243,6 +1415,9 @@ class RedRidingDoom {
       e.stateTimer = 0.38;
       this.kills++;
       this.totalKills++;
+      this.score += e.isBoss ? 2500 : e.elite ? 350 : 125;
+      if (opts.backstab) this.score += 150;
+      if (opts.headshot) this.score += 75;
       this.audio.withSpatial(e.x, e.y, this.player, () => this.audio.playEnemyDeath(e.isBoss));
       this.addShake(e.isBoss ? 11 : overkill ? 6.0 : 3.5);
 
@@ -1386,7 +1561,7 @@ class RedRidingDoom {
   /**
    * Blood Moon Grimoire (BFG) Chain-Lightning Storm — zaps every monster with LOS within 7.8m!
    */
-  triggerBfgChain(x, y, z = 0.5) {
+  triggerBfgChain(x, y, z = 0.5, range = 7.8) {
     this.addShake(11.0);
     this.pickupFlash = Math.max(this.pickupFlash, 0.75);
     this.showCallout('BLOOD MOON WRATH!', '#ff4764', 1.35);
@@ -1394,7 +1569,7 @@ class RedRidingDoom {
     for (const e of this.enemies) {
       if (!e.alive) continue;
       const d = Math.hypot(e.x - x, e.y - y);
-      if (d < 7.8 && hasLineOfSight(this.level, x, y, e.x, e.y)) {
+      if (d < range && hasLineOfSight(this.level, x, y, e.x, e.y)) {
         this.damageEnemy(e, 105, e.x - x, e.y - y, { armorPierce: true });
         this.spawnParticles(e.x, e.y, (e.z || 0) + e.scale * 0.55, 14, packABGR(255, 62, 88));
         this.tracers.push({
@@ -1455,7 +1630,11 @@ class RedRidingDoom {
 
   damagePlayer(amount, srcX, srcY, sourceName = 'a Wolf') {
     if (this.mode !== 'playing') return;
+    if (this.godMode) return;
     let remaining = amount;
+    if ((this.wardTimer || 0) > 0) {
+      remaining = Math.max(1, Math.round(remaining * 0.75));
+    }
     if (this.player.armor > 0) {
       const absorbed = Math.min(this.player.armor, Math.ceil(remaining * 0.55));
       this.player.armor -= absorbed;
@@ -1556,22 +1735,34 @@ class RedRidingDoom {
       }
 
       if (cell === 15) {
-        level.grid[ty][tx] = 0;
+        // Wolfenstein 3D Sliding Pushwall + DOOM Lowering Secret Slab!
+        const pdx = (tx + 0.5) - player.x;
+        const pdy = (ty + 0.5) - player.y;
+        const pushDirX = Math.abs(pdx) >= Math.abs(pdy) ? Math.sign(pdx) : 0;
+        const pushDirY = Math.abs(pdy) > Math.abs(pdx) ? Math.sign(pdy) : 0;
+        level.grid[ty][tx] = PUSHWALL_TILE;
+        if (!level.pushwalls) level.pushwalls = new Map();
+        level.pushwalls.set(`${tx},${ty}`, {
+          x: tx, y: ty,
+          dirX: pushDirX || 0,
+          dirY: pushDirY || -1,
+          progress: 0,
+          revealedHalf: false,
+        });
         this.secretsFound++;
         this.totalSecrets++;
+        this.score += 500;
+        this.audio.playPushwall();
         this.audio.playPickup('secret');
+        this.addShake(4.2);
         this.pickupFlash = 0.7;
         this.player.faceExpr = 'grin';
         this.player.faceTimer = 0.9;
-        this.showCallout('SECRET REVEALED!', '#ffe57f', 1.5);
+        this.showCallout('SECRET PUSHWALL!', '#ffe57f', 1.5);
         this.voices.say('secret', { chance: 0.85, globalCooldown: 4.0 });
-        this.addMessage('A SECRET CHAMBER IS REVEALED!', 3.4, '#ffe57f');
+        this.addMessage('A HIDDEN STONE PUSHWALL GRINDS BACK!', 3.4, '#ffe57f');
         const sz = getFloorHeight(level, tx + 0.5, ty + 0.5);
-        this.spawnParticles(tx + 0.5, ty + 0.5, sz + 0.5, 16, packABGR(190, 175, 145));
-        // Build 3D Volumetric God-Ray Light Shafts (Stained Glass, Cottage Windows, Torches, Exit Portal & Moonbeams!)
-    this.lightShafts = this._buildLightShafts();
-
-    this._markExplored();
+        this.spawnParticles(tx + 0.5, ty + 0.5, sz + 0.5, 18, packABGR(190, 175, 145));
         return;
       }
 
@@ -1599,6 +1790,11 @@ class RedRidingDoom {
       ? Math.round((this.secretsFound / this.level.totalSecrets) * 100)
       : 100;
     const rank = this._computeStageRank(killPct, secPct);
+    const parTime = this.level.parTime || 150;
+    const beatPar = this.levelTime <= parTime;
+    if (beatPar) this.score += 2000;
+    if (killPct >= 100) this.score += 1000;
+    if (secPct >= 100 && this.level.totalSecrets > 0) this.score += 1000;
     this._saveBestRank(this.level.id, rank, this.levelTime);
 
     if (this.levelIndex + 1 >= CAMPAIGN_COUNT) {
@@ -1609,6 +1805,8 @@ class RedRidingDoom {
       const vr = document.getElementById('vic-rank');
       if (vr) vr.textContent = `RANK ${rank}`;
       document.getElementById('vic-time').textContent = this._formatTime(this.totalTime);
+      const vs = document.getElementById('vic-score');
+      if (vs) vs.textContent = String(this.score);
       this._setMode('victory');
       return;
     }
@@ -1619,15 +1817,125 @@ class RedRidingDoom {
     if (nextBtn) {
       nextBtn.textContent = this.level.id === 'E1M9' ? 'ONWARD TO EPISODE 2: THE WITCH\'S MIRE' : 'ONWARD TO NEXT STAGE';
     }
-    document.getElementById('stat-kills').textContent = `${killPct}% (${this.kills}/${totalEnemies})`;
-    document.getElementById('stat-items').textContent = `${itemPct}%`;
-    document.getElementById('stat-secrets').textContent = `${secPct}% (${this.secretsFound}/${this.level.totalSecrets})`;
-    const sh = document.getElementById('stat-headshots');
-    if (sh) sh.textContent = `${this.headshotCount} / ${this.parryCount}`;
-    const sr = document.getElementById('stat-rank');
-    if (sr) sr.textContent = `RANK ${rank}`;
-    document.getElementById('stat-time').textContent = this._formatTime(this.levelTime);
+    const treasPct = this.totalTreasures > 0 ? Math.round((this.treasuresFound / this.totalTreasures) * 100) : 100;
     this._setMode('intermission');
+    this._startIntermissionTally({
+      killPct, kills: this.kills, totalEnemies,
+      itemPct,
+      treasPct, treasuresFound: this.treasuresFound, totalTreasures: this.totalTreasures,
+      secPct, secretsFound: this.secretsFound, totalSecrets: this.level.totalSecrets,
+      headshots: this.headshotCount, parries: this.parryCount,
+      timeSec: this.levelTime, parTime, beatPar,
+      score: this.score, rank,
+    });
+  }
+
+  /**
+   * Classic Wolfenstein 3D & DOOM Animated Ticking Intermission Tally!
+   */
+  _startIntermissionTally(data) {
+    if (this._tallyTimerId) clearInterval(this._tallyTimerId);
+    const elKills = document.getElementById('stat-kills');
+    const elItems = document.getElementById('stat-items');
+    const elTreas = document.getElementById('stat-treasure');
+    const elSec = document.getElementById('stat-secrets');
+    const elHs = document.getElementById('stat-headshots');
+    const elTime = document.getElementById('stat-time');
+    const elPar = document.getElementById('stat-par');
+    const elScore = document.getElementById('stat-score');
+    const elRank = document.getElementById('stat-rank');
+
+    let curK = 0, curI = 0, curT = 0, curS = 0;
+    let phase = 0;
+    if (elKills) elKills.textContent = '0%';
+    if (elItems) elItems.textContent = '0%';
+    if (elTreas) elTreas.textContent = '0%';
+    if (elSec) elSec.textContent = '0%';
+    if (elHs) elHs.textContent = `${data.headshots} / ${data.parries}`;
+    if (elTime) elTime.textContent = this._formatTime(data.timeSec);
+    if (elPar) elPar.textContent = `${this._formatTime(data.parTime)}${data.beatPar ? ' ★ PAR BEATEN!' : ''}`;
+    if (elScore) elScore.textContent = String(data.score);
+    if (elRank) elRank.textContent = '...';
+
+    this._finishTallyNow = () => {
+      if (this._tallyTimerId) {
+        clearInterval(this._tallyTimerId);
+        this._tallyTimerId = null;
+      }
+      if (elKills) elKills.textContent = `${data.killPct}% (${data.kills}/${data.totalEnemies})`;
+      if (elItems) elItems.textContent = `${data.itemPct}%`;
+      if (elTreas) elTreas.textContent = data.totalTreasures > 0 ? `${data.treasPct}% (${data.treasuresFound}/${data.totalTreasures})` : '100%';
+      if (elSec) elSec.textContent = `${data.secPct}% (${data.secretsFound}/${data.totalSecrets})`;
+      if (elRank) elRank.textContent = `RANK ${data.rank}`;
+      this.audio.playTallyStamp();
+      this._finishTallyNow = null;
+    };
+
+    this._tallyTimerId = setInterval(() => {
+      if (this.mode !== 'intermission') {
+        clearInterval(this._tallyTimerId);
+        this._tallyTimerId = null;
+        this._finishTallyNow = null;
+        return;
+      }
+      if (phase === 0) {
+        curK = Math.min(data.killPct, curK + 7);
+        if (elKills) elKills.textContent = `${curK}% (${data.kills}/${data.totalEnemies})`;
+        this.audio.playTallyTick();
+        if (curK >= data.killPct) { this.audio.playTallyStamp(); phase = 1; }
+      } else if (phase === 1) {
+        curI = Math.min(data.itemPct, curI + 8);
+        if (elItems) elItems.textContent = `${curI}%`;
+        this.audio.playTallyTick();
+        if (curI >= data.itemPct) { this.audio.playTallyStamp(); phase = 2; }
+      } else if (phase === 2) {
+        curT = Math.min(data.treasPct, curT + 9);
+        if (elTreas) elTreas.textContent = data.totalTreasures > 0 ? `${curT}% (${data.treasuresFound}/${data.totalTreasures})` : '100%';
+        this.audio.playTallyTick();
+        if (curT >= data.treasPct) { this.audio.playTallyStamp(); phase = 3; }
+      } else if (phase === 3) {
+        curS = Math.min(data.secPct, curS + 9);
+        if (elSec) elSec.textContent = `${curS}% (${data.secretsFound}/${data.totalSecrets})`;
+        this.audio.playTallyTick();
+        if (curS >= data.secPct) {
+          this.audio.playTallyStamp();
+          if (elRank) elRank.textContent = `RANK ${data.rank}`;
+          clearInterval(this._tallyTimerId);
+          this._tallyTimerId = null;
+          this._finishTallyNow = null;
+        }
+      }
+    }, 36);
+  }
+
+  _updatePushwalls(dt) {
+    const pws = this.level.pushwalls;
+    if (!pws || pws.size === 0) return;
+    for (const [key, pw] of pws.entries()) {
+      pw.progress += dt * 0.85;
+      const sz = getFloorHeight(this.level, pw.x + 0.5, pw.y + 0.5);
+      if (Math.random() < dt * 22) {
+        this.particles.push({
+          x: pw.x + 0.5 + (Math.random() - 0.5) * 0.6,
+          y: pw.y + 0.5 + (Math.random() - 0.5) * 0.6,
+          z: sz + 0.15 + Math.random() * 0.7,
+          vx: (Math.random() - 0.5) * 0.6,
+          vy: (Math.random() - 0.5) * 0.6,
+          vz: 0.4 + Math.random() * 0.6,
+          life: 0.35, size: 2.8, abgr: packABGR(172, 160, 138),
+        });
+      }
+      if (!pw.revealedHalf && pw.progress >= 0.55) {
+        pw.revealedHalf = true;
+        this._markExplored();
+      }
+      if (pw.progress >= 1.0) {
+        this.level.grid[pw.y][pw.x] = 0;
+        pws.delete(key);
+        this.lightShafts = this._buildLightShafts();
+        this._markExplored();
+      }
+    }
   }
 
   _formatTime(sec) {
@@ -1860,7 +2168,8 @@ class RedRidingDoom {
     }
 
     // 2. Acid Bog (floor === 4) & Molten Lava (floor === 5) Hazard Floors!
-    if (p.onGround && pmy >= 0 && pmx >= 0 && pmy < this.level.h && pmx < this.level.w) {
+    // Ironbark Warding Boots grant full immunity to Acid & Lava!
+    if (p.onGround && (this.wardTimer || 0) <= 0 && pmy >= 0 && pmx >= 0 && pmy < this.level.h && pmx < this.level.w) {
       const fc = this.level.floorGrid[pmy][pmx];
       if ((fc === 4 || fc === 5) && this.hazardTimer <= 0) {
         const isLava = fc === 5;
@@ -1904,13 +2213,19 @@ class RedRidingDoom {
       if (!exists) this.barrels.push({ id: Date.now() + Math.random(), x: bc.x, y: bc.y, hp: 25, alive: true });
     }
     for (const pr of this.level.props) {
-      if (pr.type === 'pumpkin' && pr.broken) pr.broken = false;
+      if ((pr.type === 'pumpkin' || pr.type === 'urn') && pr.broken) {
+        pr.broken = false;
+        if (pr.type === 'urn') pr.solid = true;
+      }
     }
+    const artTypes = ['art_repulsion', 'art_flechette', 'art_flask', 'art_tome'];
+    const waveArt = artTypes[(this.arenaWave - 1) % artTypes.length];
     const drops = [
       { type: 'medkit_basket', x: 2.5, y: 2.5 },
       { type: 'ammo_shells', x: 16.5, y: 2.5 },
       { type: 'ammo_bolts', x: 2.5, y: 16.5 },
       { type: 'ammo_embers', x: 16.5, y: 16.5 },
+      { type: waveArt, x: 9.5, y: 5.5 },
     ];
     for (const d of drops) {
       const has = this.pickups.some((p) => !p.collected && Math.hypot(p.x - d.x, p.y - d.y) < 0.9);
@@ -2126,27 +2441,77 @@ class RedRidingDoom {
           msg = 'PICKED UP THE BRASS BRIDGE KEY!';
           snd = 'key';
           used = true;
+          this._triggerAmbush('brass');
           break;
         case 'key_silver':
           player.keys.add('silver');
           msg = 'PICKED UP THE SILVER CRYPT KEY!';
           snd = 'key';
           used = true;
+          this._triggerAmbush('silver');
           break;
         case 'key_ruby':
           player.keys.add('ruby');
           msg = 'PICKED UP THE RUBY MANOR KEY!';
           snd = 'key';
           used = true;
+          this._triggerAmbush('ruby');
           break;
+        case 'soulsphere':
+          if (player.hp < 200) {
+            player.hp = Math.min(200, player.hp + 100);
+            msg = 'GRANDMA\'S GOLDEN RELIC! (+100 SUPERCHARGE HP)';
+            snd = 'secret';
+            this.score += 500;
+            this.showCallout('SOUL OVERCHARGE! 200%', '#ffe275', 1.45);
+            player.faceExpr = 'grin';
+            player.faceTimer = 1.2;
+            used = true;
+          }
+          break;
+        case 'berserk':
+          player.hp = Math.max(player.hp, 100);
+          this.berserkTimer = 30.0;
+          this._switchWeapon('hatchet');
+          msg = 'DRANK BERSERK BLOOD ELIXIR! (100 HP + 4x HATCHET FURY!)';
+          snd = 'secret';
+          this.score += 300;
+          this.showCallout('BERSERK! 4x AXE FURY', '#ff475a', 1.55);
+          player.faceExpr = 'angry';
+          player.faceTimer = 1.4;
+          used = true;
+          break;
+        case 'treasure':
+          this.treasuresFound++;
+          this.score += 500;
+          msg = 'CLAIMED ROYAL FAIRY-TALE TREASURE! (+500 SCORE)';
+          snd = 'treasure';
+          used = true;
+          break;
+        case 'art_flask':
+        case 'art_repulsion':
+        case 'art_flechette':
+        case 'art_ward':
+        case 'art_tome': {
+          const artId = pk.type.replace('art_', '');
+          if (giveArtifact(this, artId, 1)) {
+            const adef = ARTIFACT_DEFS[artId];
+            msg = `STASHED ${adef.name.toUpperCase()} ([Z] USE, [ / ] CYCLE)`;
+            snd = 'key';
+            this.score += 150;
+            used = true;
+          }
+          break;
+        }
       }
 
       if (used) {
         pk.collected = true;
         this.itemsCollected++;
         this.pickupFlash = 0.65;
-        this.audio.playPickup(snd);
-        this.addMessage(msg, 2.8, snd === 'weapon' || snd === 'key' ? '#ffe078' : '#e8dec8');
+        if (snd === 'treasure') this.audio.playTreasure();
+        else this.audio.playPickup(snd);
+        this.addMessage(msg, 2.8, snd === 'weapon' || snd === 'key' || snd === 'treasure' || snd === 'secret' ? '#ffe078' : '#e8dec8');
       }
     }
   }
@@ -2263,54 +2628,98 @@ class RedRidingDoom {
     if (this.keysDown.has('KeyD')) strafe += 1;
     if (this.keysDown.has('KeyA')) strafe -= 1;
 
-    let mx = cos * forward - sin * strafe;
-    let my = sin * forward + cos * strafe;
-    const mag = Math.hypot(mx, my);
+    // Authentic 1993 DOOM Momentum, Friction, Strafe-Run Boost (SR40) & Smooth Corner-Bevel Wall Sliding!
+    let wishX = cos * forward - sin * strafe;
+    let wishY = sin * forward + cos * strafe;
+    const wishMag = Math.hypot(wishX, wishY);
     const sprinting = !wantCrouch && (this.keysDown.has('ShiftLeft') || this.keysDown.has('ShiftRight'));
     const odSpeed = this.overdriveTimer > 0 ? 1.28 : 1.0;
-    const moveSpeed = (wantCrouch ? 2.15 : (sprinting ? 4.9 : 3.5)) * odSpeed;
+    // Slight classic DOOM strafe-running bonus (+12%) when combining forward + strafe!
+    const srBonus = (forward !== 0 && strafe !== 0) ? 1.12 : 1.0;
+    const maxSpeed = (wantCrouch ? 2.2 : (sprinting ? 5.15 : 3.75)) * odSpeed * srBonus;
+
+    const accel = p.onGround ? 30.0 : 11.0;
+    const fric = p.onGround ? 11.5 : 2.2;
+    if (wishMag > 0.01) {
+      const wx = (wishX / wishMag) * maxSpeed;
+      const wy = (wishY / wishMag) * maxSpeed;
+      const blend = Math.min(1, accel * dt);
+      p.vx = (p.vx || 0) + (wx - (p.vx || 0)) * blend;
+      p.vy = (p.vy || 0) + (wy - (p.vy || 0)) * blend;
+    } else {
+      const damp = Math.max(0, 1 - fric * dt);
+      p.vx = (p.vx || 0) * damp;
+      p.vy = (p.vy || 0) * damp;
+      if (Math.hypot(p.vx, p.vy) < 0.04) { p.vx = 0; p.vy = 0; }
+    }
 
     // Crimson Cloak Dash burst!
     if (p.dashCooldown > 0) p.dashCooldown = Math.max(0, p.dashCooldown - dt);
+    const rad = 0.26;
     if (p.dashTimer > 0) {
       p.dashTimer = Math.max(0, p.dashTimer - dt);
-      const rad = 0.27;
       const dmx = p.dashVx * dt;
       const dmy = p.dashVy * dt;
       if (isPointWalkable(this, p.x + dmx, p.y, rad, -1, p.z, 0.38)) p.x += dmx;
       if (isPointWalkable(this, p.x, p.y + dmy, rad, -1, p.z, 0.38)) p.y += dmy;
       this._markExplored();
-    } else if (mag > 0.01) {
-      mx = (mx / mag) * moveSpeed * dt;
-      my = (my / mag) * moveSpeed * dt;
-
-      const rad = 0.27;
-      if (isPointWalkable(this, p.x + mx, p.y, rad, -1, p.z, 0.34)) p.x += mx;
-      if (isPointWalkable(this, p.x, p.y + my, rad, -1, p.z, 0.34)) p.y += my;
-
-      if (p.onGround) {
-        p.bobPhase += dt * (sprinting ? 12.8 : wantCrouch ? 6.8 : 9.4);
-        p.bobMag = Math.min(1, p.bobMag + dt * 7);
-        p.bobY = Math.sin(p.bobPhase * 2) * (wantCrouch ? 0.32 : 0.58);
-
-        // Surface-matched footsteps!
-        this.stepAccum += moveSpeed * dt;
-        if (this.stepAccum >= 1.45) {
-          this.stepAccum = 0;
-          const tx = Math.floor(p.x), ty = Math.floor(p.y);
-          const fCode = this.level.floorGrid?.[ty]?.[tx] || 0;
-          const surf = fCode === 2 ? 'wood' : fCode === 1 || fCode === 3 ? 'stone' : this.level.floorTex;
-          this.audio.playFootstep(surf);
-        }
-      } else {
-        p.bobMag = Math.max(0, p.bobMag - dt * 5);
-        p.bobY *= Math.max(0, 1 - dt * 8);
-      }
-
-      this._markExplored();
     } else {
-      p.bobMag = Math.max(0, p.bobMag - dt * 6);
-      p.bobY *= Math.max(0, 1 - dt * 10);
+      const speedNow = Math.hypot(p.vx, p.vy);
+      if (speedNow > 0.02) {
+        const mx = p.vx * dt;
+        const my = p.vy * dt;
+        if (isPointWalkable(this, p.x + mx, p.y, rad, -1, p.z, 0.34)) {
+          p.x += mx;
+        } else {
+          // Smooth DOOM doorframe corner-bevel nudge so Red never snags on corners!
+          let nudged = false;
+          for (const off of [0.14, -0.14]) {
+            if (isPointWalkable(this, p.x + mx, p.y + off, rad, -1, p.z, 0.34)) {
+              p.y += Math.sign(off) * Math.min(Math.abs(mx) * 0.9, 0.06);
+              nudged = true;
+              break;
+            }
+          }
+          if (!nudged) p.vx = 0;
+        }
+        if (isPointWalkable(this, p.x, p.y + my, rad, -1, p.z, 0.34)) {
+          p.y += my;
+        } else {
+          let nudged = false;
+          for (const off of [0.14, -0.14]) {
+            if (isPointWalkable(this, p.x + off, p.y + my, rad, -1, p.z, 0.34)) {
+              p.x += Math.sign(off) * Math.min(Math.abs(my) * 0.9, 0.06);
+              nudged = true;
+              break;
+            }
+          }
+          if (!nudged) p.vy = 0;
+        }
+
+        if (p.onGround) {
+          p.bobPhase += dt * (sprinting ? 12.8 : wantCrouch ? 6.8 : 9.4) * Math.min(1.15, speedNow / 3.4);
+          p.bobMag = Math.min(1, p.bobMag + dt * 7);
+          p.bobY = Math.sin(p.bobPhase * 2) * (wantCrouch ? 0.32 : 0.58);
+
+          // Surface-matched footsteps!
+          this.stepAccum += speedNow * dt;
+          if (this.stepAccum >= 1.45) {
+            this.stepAccum = 0;
+            const tx = Math.floor(p.x), ty = Math.floor(p.y);
+            const fCode = this.level.floorGrid?.[ty]?.[tx] || 0;
+            const surf = fCode === 2 ? 'wood' : fCode === 1 || fCode === 3 ? 'stone' : this.level.floorTex;
+            this.audio.playFootstep(surf);
+          }
+        } else {
+          p.bobMag = Math.max(0, p.bobMag - dt * 5);
+          p.bobY *= Math.max(0, 1 - dt * 8);
+        }
+
+        this._markExplored();
+      } else {
+        p.bobMag = Math.max(0, p.bobMag - dt * 6);
+        p.bobY *= Math.max(0, 1 - dt * 10);
+      }
     }
 
     // True 3D Vertical Physics: Gravity, Jumping, Falling off Ledges & Smooth Stair Climbing!
@@ -2354,8 +2763,9 @@ class RedRidingDoom {
       fireCurrentWeapon(this);
     }
 
-    // Smooth strafe banking sway on weapon viewmodel
+    // Smooth strafe banking & mouse turn sway on weapon viewmodel
     p.strafeSway += (strafe - p.strafeSway) * Math.min(1, dt * 10);
+    p.turnSway = (p.turnSway || 0) * Math.max(0, 1 - dt * 9.5);
 
     if (p.weaponCooldown > 0) p.weaponCooldown = Math.max(0, p.weaponCooldown - dt);
     if (p.weaponAnimTimer > 0) p.weaponAnimTimer = Math.max(0, p.weaponAnimTimer - dt);
@@ -2377,6 +2787,20 @@ class RedRidingDoom {
     if (this.hitmarkerTimer > 0) this.hitmarkerTimer = Math.max(0, this.hitmarkerTimer - dt);
     if (this.headshotHitmarker > 0) this.headshotHitmarker = Math.max(0, this.headshotHitmarker - dt);
     if (this.overdriveTimer > 0) this.overdriveTimer = Math.max(0, this.overdriveTimer - dt);
+    if (this.ambushAlarm > 0) this.ambushAlarm = Math.max(0, this.ambushAlarm - dt);
+    // Hexen Living Gothic Ambient Soundscape (subtle distant howls, church bells, swamp bubbles, haunted wind!)
+    if (this.mode === 'playing') {
+      this.nextAmbientTimer -= dt;
+      if (this.nextAmbientTimer <= 0) {
+        this.nextAmbientTimer = 11 + Math.random() * 11;
+        const accent = this.level.episode === 2
+          ? (Math.random() < 0.6 ? 'swamp' : 'wind')
+          : this.level.outdoor
+            ? (Math.random() < 0.45 ? 'howl' : 'wind')
+            : (Math.random() < 0.55 ? 'bell' : 'wind');
+        this.audio.playAmbientAccent(accent);
+      }
+    }
     if (this.crosshairBloom > 0) this.crosshairBloom = Math.max(0, this.crosshairBloom - dt * 32);
     if (this.killStreakTimer > 0) {
       this.killStreakTimer = Math.max(0, this.killStreakTimer - dt);
@@ -2597,6 +3021,13 @@ class RedRidingDoom {
         radius: 4.5, intensity: f * 1.15,
       });
     }
+    for (const gc of (this.gasClouds || [])) {
+      const f = Math.min(1, gc.timer / 1.0) * (0.88 + Math.sin(this.time * 10 + gc.x) * 0.12);
+      lights.push({
+        x: gc.x, y: gc.y, r: 0.42, g: 1.38, b: 0.52,
+        radius: 4.2, intensity: f * 0.95,
+      });
+    }
 
     return lights;
   }
@@ -2617,6 +3048,7 @@ class RedRidingDoom {
       const isGrandma = pr.type === 'grandma_npc';
       const propScale = pr.type === 'pine_tree' ? 1.48
         : isGrandma ? 1.04
+        : pr.type === 'urn' ? 0.82
         : pr.type === 'pumpkin' ? 0.56
         : pr.type === 'mushroom' ? 0.44
         : 0.96;
@@ -2653,11 +3085,16 @@ class RedRidingDoom {
       const gz = getFloorHeight(level, pk.x, pk.y);
       const isKey = pk.type.startsWith('key_');
       const isWeapon = pk.type.startsWith('weapon_');
-      const bob = (isKey || isWeapon) ? 0.04 + Math.sin(this.time * 4.2 + pk.x) * 0.04 : 0;
+      const isRelic = pk.type === 'soulsphere' || pk.type === 'berserk' || pk.type === 'treasure' || pk.type.startsWith('art_');
+      const bob = (isKey || isWeapon || isRelic) ? 0.04 + Math.sin(this.time * 4.2 + pk.x) * 0.04 : 0;
       const pkScale = pk.type === 'apple_potion' ? 0.36
         : pk.type === 'armor_cloak' ? 0.74
         : pk.type === 'medkit_basket' ? 0.52
         : pk.type === 'weapon_lantern' ? 0.58
+        : pk.type === 'soulsphere' ? 0.56
+        : pk.type === 'berserk' ? 0.52
+        : pk.type === 'treasure' ? 0.48
+        : pk.type.startsWith('art_') ? 0.48
         : isWeapon ? 0.66
         : isKey ? 0.50
         : 0.46;
@@ -2669,10 +3106,11 @@ class RedRidingDoom {
         surface: surf,
         scale: pkScale,
         shadow: true,
-        fullbright: isKey || pk.type === 'ammo_embers' || pk.type === 'weapon_lantern' || pk.type === 'weapon_grimoire',
-        bloom: pk.type === 'key_brass' ? 'rgba(255, 200, 64, 0.24)'
-          : pk.type === 'key_silver' ? 'rgba(180, 220, 255, 0.24)'
-          : pk.type === 'key_ruby' || pk.type === 'weapon_grimoire' ? 'rgba(255, 48, 72, 0.28)'
+        fullbright: isKey || pk.type === 'ammo_embers' || pk.type === 'weapon_lantern' || pk.type === 'weapon_grimoire' || pk.type === 'soulsphere' || pk.type === 'art_tome' || pk.type === 'treasure',
+        bloom: pk.type === 'key_brass' || pk.type === 'treasure' || pk.type === 'soulsphere' ? 'rgba(255, 208, 72, 0.28)'
+          : pk.type === 'key_silver' || pk.type === 'art_repulsion' ? 'rgba(145, 232, 255, 0.26)'
+          : pk.type === 'key_ruby' || pk.type === 'weapon_grimoire' || pk.type === 'berserk' || pk.type === 'art_tome' ? 'rgba(255, 48, 72, 0.3)'
+          : pk.type === 'art_flechette' || pk.type === 'art_ward' ? 'rgba(82, 245, 128, 0.26)'
           : pk.type === 'ammo_embers' || pk.type === 'weapon_lantern' ? 'rgba(255, 165, 58, 0.22)'
           : isWeapon ? 'rgba(255, 215, 120, 0.16)' : null,
       });
@@ -2710,9 +3148,9 @@ class RedRidingDoom {
         surface: surf,
         scale: sc,
         fullbright: true,
-        bloom: p.type === 'wisp' || p.type === 'hex' ? 'rgba(90, 255, 115, 0.42)'
+        bloom: p.type === 'wisp' || p.type === 'hex' || p.type === 'flechette_vial' ? 'rgba(90, 255, 115, 0.42)'
           : p.type === 'bolt' || p.type === 'frost' ? 'rgba(145, 228, 255, 0.38)'
-          : p.type === 'moon_orb' ? 'rgba(255, 42, 74, 0.58)'
+          : p.type === 'moon_orb' || p.type === 'axe_wave' ? 'rgba(255, 42, 74, 0.58)'
           : 'rgba(255, 130, 36, 0.42)',
         bloomY: 0.5, bloomR: p.type === 'moon_orb' ? 0.95 : 0.7,
       });
@@ -2777,6 +3215,7 @@ class RedRidingDoom {
         this.voices.update(dt);
         this._updateLifts(dt);
         this._updateCrushers(dt);
+        this._updatePushwalls(dt);
         this._updateBarrels(dt);
         this._updatePlayer(dt);
         this._updateTeleportersAndHazards(dt);
@@ -2786,6 +3225,7 @@ class RedRidingDoom {
         this._updateArena(dt);
         updateEnemies(this, dt);
         updateProjectiles(this, dt);
+        updateArtifactSystems(this, dt);
         this._updateEffects(dt);
         this.crosshairTarget = getCrosshairTargetKind(this);
       }
@@ -2808,6 +3248,8 @@ class RedRidingDoom {
       time: this.time,
       lightning: this.lightning,
       lightningSeed: this.lightningSeed,
+      ambushAlarm: this.ambushAlarm,
+      pushwalls: this.level.pushwalls,
       vgaDither: this.vgaDither,
       shakeX,
       shakeY,

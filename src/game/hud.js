@@ -4,6 +4,7 @@
 
 import { VIEW_W, VIEW_H, HUD_H, isDoorTile, isSeeThroughWall } from '../engine/raycaster.js';
 import { getWeaponDef } from './weapons.js';
+import { ARTIFACT_DEFS, getOwnedArtifacts } from './artifacts.js';
 
 function getPortraitTier(hp) {
   if (hp <= 0) return 'dead';
@@ -111,13 +112,29 @@ export function renderHudAndOverlays(ctx, game) {
     ctx.fillStyle = rg;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   }
-  // Blood Moon Overdrive fiery aura vignette!
-  if (game.mode === 'playing' && (game.overdriveTimer || 0) > 0) {
+  // Blood Moon Overdrive / Tome of Power / Berserk / Ironbark Ward screen-edge auras!
+  if (game.mode === 'playing' && ((game.overdriveTimer || 0) > 0 || (game.tomeTimer || 0) > 0)) {
     const pulse = 0.18 + 0.09 * Math.sin(time * 12);
     const rg = ctx.createRadialGradient(VIEW_W / 2, VIEW_H / 2, VIEW_H * 0.3, VIEW_W / 2, VIEW_H / 2, VIEW_W * 0.62);
     rg.addColorStop(0, 'rgba(255, 130, 45, 0)');
-    rg.addColorStop(0.75, `rgba(235, 36, 58, ${(pulse * 0.65).toFixed(3)})`);
+    rg.addColorStop(0.75, (game.tomeTimer > 0) ? `rgba(255, 180, 48, ${(pulse * 0.65).toFixed(3)})` : `rgba(235, 36, 58, ${(pulse * 0.65).toFixed(3)})`);
     rg.addColorStop(1, `rgba(255, 165, 42, ${pulse.toFixed(3)})`);
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  }
+  if (game.mode === 'playing' && (game.wardTimer || 0) > 0) {
+    const pulse = 0.14 + 0.05 * Math.sin(time * 5.5);
+    const rg = ctx.createRadialGradient(VIEW_W / 2, VIEW_H / 2, VIEW_H * 0.36, VIEW_W / 2, VIEW_H / 2, VIEW_W * 0.62);
+    rg.addColorStop(0, 'rgba(40, 220, 120, 0)');
+    rg.addColorStop(1, `rgba(56, 225, 132, ${pulse.toFixed(3)})`);
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  }
+  if (game.mode === 'playing' && (game.berserkTimer || 0) > 0) {
+    const pulse = 0.15 + 0.06 * Math.sin(time * 9.0);
+    const rg = ctx.createRadialGradient(VIEW_W / 2, VIEW_H / 2, VIEW_H * 0.34, VIEW_W / 2, VIEW_H / 2, VIEW_W * 0.62);
+    rg.addColorStop(0, 'rgba(180, 10, 26, 0)');
+    rg.addColorStop(1, `rgba(215, 22, 42, ${pulse.toFixed(3)})`);
     ctx.fillStyle = rg;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   }
@@ -286,10 +303,15 @@ export function renderHudAndOverlays(ctx, game) {
     ctx.textAlign = 'center';
     const label = game.weaponToast.text;
     const w = ctx.measureText(label).width + 14;
-    ctx.fillStyle = 'rgba(12, 6, 14, 0.72)';
-    ctx.fillRect(cx - w / 2, VIEW_H - 22, w, 15);
+    const hasQuip = !!(game.voices && game.voices.activeLine && !game.showAutomap);
+    const ty = hasQuip ? VIEW_H - 57 : VIEW_H - 38;
+    ctx.fillStyle = 'rgba(12, 6, 14, 0.78)';
+    ctx.fillRect(cx - w / 2, ty, w, 15);
+    ctx.strokeStyle = 'rgba(245, 202, 100, 0.45)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(cx - w / 2 + 0.5, ty + 0.5, w - 1, 14);
     ctx.fillStyle = '#f5ca64';
-    ctx.fillText(label, cx, VIEW_H - 11);
+    ctx.fillText(label, cx, ty + 11);
     ctx.restore();
   }
 
@@ -302,7 +324,7 @@ export function renderHudAndOverlays(ctx, game) {
     ctx.font = 'bold 10.5px "Courier New", monospace';
     ctx.textAlign = 'center';
     const text = `RED: "${ln.text}"`;
-    const w = Math.min(VIEW_W - 24, ctx.measureText(text).width + 20);
+    const w = Math.min(VIEW_W - 216, ctx.measureText(text).width + 20);
     const qy = VIEW_H - 39;
     ctx.fillStyle = 'rgba(16, 5, 14, 0.86)';
     ctx.fillRect(cx - w / 2, qy, w, 17);
@@ -354,12 +376,95 @@ export function renderHudAndOverlays(ctx, game) {
       ctx.fillText(inOD ? 'FURY!' : 'FURY', fx + 4, by + 9);
     }
 
+    let nextBadgeX = fx + fw + 4;
+    let badgeRowY = by;
+    const maxBadgeRight = VIEW_W - 106;
+    const placeBadge = (bw) => {
+      if (nextBadgeX + bw > maxBadgeRight) {
+        nextBadgeX = bx;
+        badgeRowY = by - 14;
+      }
+      const out = { x: nextBadgeX, y: badgeRowY };
+      nextBadgeX += bw + 4;
+      return out;
+    };
     if (player.crouch > 0.35) {
-      const cx2 = fx + fw + 4;
+      const pos = placeBadge(46);
       ctx.fillStyle = 'rgba(12, 6, 14, 0.76)';
-      ctx.fillRect(cx2, by, 46, 12);
+      ctx.fillRect(pos.x, pos.y, 46, 12);
       ctx.fillStyle = '#d4e6fa';
-      ctx.fillText('CROUCH', cx2 + 5, by + 9);
+      ctx.fillText('CROUCH', pos.x + 5, pos.y + 9);
+    }
+    if ((game.tomeTimer || 0) > 0) {
+      const pos = placeBadge(58);
+      ctx.fillStyle = 'rgba(58, 22, 8, 0.86)';
+      ctx.fillRect(pos.x, pos.y, 58, 12);
+      ctx.strokeStyle = '#ffd25a';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(pos.x + 0.5, pos.y + 0.5, 57, 11);
+      ctx.fillStyle = '#ffe580';
+      ctx.fillText(`TOME ${Math.ceil(game.tomeTimer)}s`, pos.x + 4, pos.y + 9);
+    }
+    if ((game.wardTimer || 0) > 0) {
+      const pos = placeBadge(56);
+      ctx.fillStyle = 'rgba(10, 42, 22, 0.86)';
+      ctx.fillRect(pos.x, pos.y, 56, 12);
+      ctx.strokeStyle = '#62f298';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(pos.x + 0.5, pos.y + 0.5, 55, 11);
+      ctx.fillStyle = '#92ffba';
+      ctx.fillText(`WARD ${Math.ceil(game.wardTimer)}s`, pos.x + 4, pos.y + 9);
+    }
+    if ((game.berserkTimer || 0) > 0) {
+      const pos = placeBadge(56);
+      ctx.fillStyle = 'rgba(58, 8, 18, 0.86)';
+      ctx.fillRect(pos.x, pos.y, 56, 12);
+      ctx.strokeStyle = '#ff475a';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(pos.x + 0.5, pos.y + 0.5, 55, 11);
+      ctx.fillStyle = '#ff8a96';
+      ctx.fillText(`RAGE ${Math.ceil(game.berserkTimer)}s`, pos.x + 4, pos.y + 9);
+    }
+
+    // HEXEN TACTICAL ARTIFACT BELT WIDGET (Bottom-Right corner above status bar!)
+    const inv = player.inventory;
+    if (inv) {
+      const owned = getOwnedArtifacts(player);
+      const selId = owned.includes(inv.selected) ? inv.selected : (owned[0] || null);
+      const abW = 92;
+      const abH = 32;
+      const abX = VIEW_W - abW - 8;
+      const abY = VIEW_H - abH - 6;
+      ctx.fillStyle = 'rgba(14, 7, 18, 0.84)';
+      ctx.fillRect(abX, abY, abW, abH);
+      ctx.strokeStyle = selId ? (ARTIFACT_DEFS[selId].color || '#e0ac48') : '#4a3548';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(abX + 0.5, abY + 0.5, abW - 1, abH - 1);
+
+      if (selId) {
+        const def = ARTIFACT_DEFS[selId];
+        const cnt = inv.counts[selId] || 0;
+        const icon = sprites.pickups[def.spriteKey];
+        if (icon) {
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(icon.canvas, abX + 3, abY + 3, 26, 26);
+        }
+        ctx.textAlign = 'left';
+        ctx.font = 'bold 8.5px "Courier New", monospace';
+        ctx.fillStyle = def.color;
+        ctx.fillText(def.short, abX + 32, abY + 11);
+        ctx.fillStyle = '#ffe8a3';
+        ctx.font = 'bold 10px "Courier New", monospace';
+        ctx.fillText(`x${cnt}`, abX + 32, abY + 23);
+        ctx.fillStyle = '#a896a8';
+        ctx.font = 'bold 7.5px "Courier New", monospace';
+        ctx.fillText(owned.length > 1 ? '[Z] [/]' : '[Z] USE', abX + 52, abY + 23);
+      } else {
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 8px "Courier New", monospace';
+        ctx.fillStyle = '#6c5a6c';
+        ctx.fillText('NO ARTIFACT', abX + abW / 2, abY + 19);
+      }
     }
 
     // Active Killstreak Combo Meter (top-right, cleanly below radar if open!)
@@ -418,11 +523,12 @@ export function renderHudAndOverlays(ctx, game) {
   ctx.fillStyle = '#ccb6a4';
   ctx.fillText(wDef.ammoType ? wDef.ammoType.toUpperCase() : 'MELEE', 55, y0 + 53);
 
-  // HEALTH
-  drawGlowNum(`${Math.max(0, Math.ceil(player.hp))}%`, 162, y0 + 36, player.hp <= 25 ? '#ff384e' : '#f03046');
+  // HEALTH (glows gold when Soul-Sphere Overcharged above 100%!)
+  const hpCol = game.godMode ? '#ffe878' : player.hp > 100 ? '#ffd858' : player.hp <= 25 ? '#ff384e' : '#f03046';
+  drawGlowNum(`${Math.max(0, Math.ceil(player.hp))}%`, 162, y0 + 36, hpCol);
   ctx.font = 'bold 9.5px "Courier New", monospace';
   ctx.fillStyle = '#ccb6a4';
-  ctx.fillText('HEALTH', 162, y0 + 53);
+  ctx.fillText(game.godMode ? 'IMMORTAL' : 'HEALTH', 162, y0 + 53);
 
   // ARMS (1-8)
   ctx.font = 'bold 9px "Courier New", monospace';
@@ -487,11 +593,16 @@ export function renderHudAndOverlays(ctx, game) {
     ctx.fillText(kd.label, 495, kd.y + 7);
   }
 
-  // STAGE & RESERVES
+  // STAGE, SCORE & RESERVES
   ctx.textAlign = 'left';
-  ctx.font = 'bold 11px "Courier New", monospace';
+  ctx.font = 'bold 10.5px "Courier New", monospace';
   ctx.fillStyle = '#f2be52';
-  ctx.fillText(level.id, 542, y0 + 20);
+  ctx.fillText(level.id, 538, y0 + 19);
+  ctx.textAlign = 'right';
+  ctx.font = 'bold 8.5px "Courier New", monospace';
+  ctx.fillStyle = '#ffe588';
+  ctx.fillText(`${game.score || 0}`, 628, y0 + 19);
+  ctx.textAlign = 'left';
   ctx.font = 'bold 9.5px "Courier New", monospace';
   ctx.fillStyle = '#b5a3b0';
   ctx.fillText(`SHL ${String(player.ammo.shells).padStart(2, '0')}`, 542, y0 + 34);
@@ -508,7 +619,8 @@ function renderAutomap(ctx, game) {
   const oy = Math.floor((VIEW_H - mapH) / 2) + 4;
 
   const objText = game.getCurrentObjective ? game.getCurrentObjective() : '';
-  const footerText = `KILLS ${game.kills}/${game.enemies.length} • SECRETS ${game.secretsFound}/${level.totalSecrets} • ${objText}`;
+  const parStr = level.parTime ? ` • PAR ${Math.floor(level.parTime / 60)}:${String(level.parTime % 60).padStart(2, '0')}` : '';
+  const footerText = `KILLS ${game.kills}/${game.enemies.length} • SECRETS ${game.secretsFound}/${level.totalSecrets} • SCORE ${game.score || 0}${parStr}`;
   ctx.save();
   ctx.font = 'bold 9px "Courier New", monospace';
   const boxW = Math.min(VIEW_W - 16, Math.max(mapW + 28, Math.ceil(ctx.measureText(footerText).width) + 26));
@@ -538,6 +650,14 @@ function renderAutomap(ctx, game) {
           : fc === 9 ? '#8c32c8'
           : fh > 0.3 ? '#342840' : fh > 0.05 ? '#271e33' : fh < -0.1 ? '#110d18' : '#1b1524';
         ctx.fillRect(rx, ry, tile, tile);
+        // Classic DOOM vector-style elevation step contour edges!
+        ctx.fillStyle = 'rgba(220, 178, 96, 0.45)';
+        if (x + 1 < level.w && level.grid[y][x + 1] === 0 && Math.abs((level.floorHGrid[y][x + 1] || 0) - fh) > 0.12) {
+          ctx.fillRect(rx + tile - 1, ry, 1, tile);
+        }
+        if (y + 1 < level.h && level.grid[y + 1][x] === 0 && Math.abs((level.floorHGrid[y + 1][x] || 0) - fh) > 0.12) {
+          ctx.fillRect(rx, ry + tile - 1, tile, 1);
+        }
       } else if (isDoorTile(cell)) {
         ctx.fillStyle =
           cell === 11 ? '#f0be46' :
@@ -561,6 +681,25 @@ function renderAutomap(ctx, game) {
     }
   }
 
+  // Draw pulsing Hexen/DOOM mechanical link lines between explored Switches and Switch Gates!
+  if (level.switches && level.switches.length > 0) {
+    ctx.save();
+    ctx.setLineDash([3, 3]);
+    ctx.lineWidth = 1;
+    for (const sw of level.switches) {
+      if (!level.explored[sw.y]?.[sw.x]) continue;
+      for (const door of level.doors.values()) {
+        if (door.tile !== 25) continue;
+        ctx.strokeStyle = sw.activated ? 'rgba(82, 245, 148, 0.65)' : 'rgba(255, 88, 112, 0.48)';
+        ctx.beginPath();
+        ctx.moveTo(ox + (sw.x + 0.5) * tile, oy + (sw.y + 0.5) * tile);
+        ctx.lineTo(ox + (door.x + 0.5) * tile, oy + (door.y + 0.5) * tile);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
   for (const pk of game.pickups) {
     if (pk.collected) continue;
     const mx = Math.floor(pk.x);
@@ -569,6 +708,12 @@ function renderAutomap(ctx, game) {
     if (pk.type.startsWith('key_')) {
       ctx.fillStyle = pk.type === 'key_brass' ? '#f0be46' : pk.type === 'key_silver' ? '#ffffff' : '#ff384e';
       ctx.fillRect(ox + pk.x * tile - 2.5, oy + pk.y * tile - 2.5, 5, 5);
+    } else if (pk.type === 'treasure' || pk.type === 'soulsphere') {
+      ctx.fillStyle = '#ffe275';
+      ctx.fillRect(ox + pk.x * tile - 1.5, oy + pk.y * tile - 1.5, 3, 3);
+    } else if (pk.type.startsWith('art_')) {
+      ctx.fillStyle = '#7ce8ff';
+      ctx.fillRect(ox + pk.x * tile - 1.5, oy + pk.y * tile - 1.5, 3, 3);
     }
   }
 

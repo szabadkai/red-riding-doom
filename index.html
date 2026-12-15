@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>RED RIDING DOOM — 2.5D Gothic Fairy-Tale Shooter</title>
-  <link rel="stylesheet" href="styles.css?v=ep2" />
+  <link rel="stylesheet" href="styles.css?v=trinity2" />
 </head>
 <body>
   <div id="game-shell">
@@ -71,13 +71,14 @@
               <span><kbd>Shift</kbd>/<kbd>X</kbd> Dash</span>
               <span><kbd>C</kbd> Crouch</span>
               <span><kbd>L-Click</kbd>/<kbd>F</kbd> Fire</span>
-              <span><kbd>R-Click</kbd>/<kbd>V</kbd> Quick Axe / Parry</span>
+              <span><kbd>R-Click</kbd>/<kbd>V</kbd> Axe / Parry / Backstab</span>
+              <span><kbd>Z</kbd> Artifact</span>
+              <span><kbd>[</kbd><kbd>]</kbd> Cycle Belt</span>
+              <span><kbd>H</kbd> Flask</span>
               <span><kbd>Q</kbd> Overdrive</span>
-              <span><kbd>T</kbd> Taunt</span>
-              <span><kbd>E</kbd> Doors/Secrets</span>
+              <span><kbd>E</kbd> Doors/Pushwalls</span>
               <span><kbd>1–8</kbd> Weapons</span>
               <span><kbd>Tab</kbd> Map</span>
-              <span><kbd>R</kbd> Radar</span>
             </div>
           </div>
         </div>
@@ -115,9 +116,12 @@
           <div class="stats-table">
             <div class="stat-row"><span>KILLS</span><span id="stat-kills" class="stat-val">0%</span></div>
             <div class="stat-row"><span>ITEMS</span><span id="stat-items" class="stat-val">0%</span></div>
+            <div class="stat-row"><span>TREASURE</span><span id="stat-treasure" class="stat-val">0%</span></div>
             <div class="stat-row"><span>SECRETS</span><span id="stat-secrets" class="stat-val">0%</span></div>
             <div class="stat-row"><span>HEADSHOTS / PARRIES</span><span id="stat-headshots" class="stat-val">0 / 0</span></div>
             <div class="stat-row"><span>TIME</span><span id="stat-time" class="stat-val">00:00</span></div>
+            <div class="stat-row"><span>PAR TIME</span><span id="stat-par" class="stat-val">02:00</span></div>
+            <div class="stat-row"><span>SCORE</span><span id="stat-score" class="stat-val">0</span></div>
             <div class="stat-row"><span>GRADE</span><span id="stat-rank" class="stat-val rank-val">RANK A</span></div>
           </div>
           <button id="btn-next-level" class="primary-btn">ONWARD TO NEXT STAGE</button>
@@ -150,6 +154,7 @@
             <div class="stat-row"><span>SECRETS FOUND</span><span id="vic-secrets" class="stat-val">0</span></div>
             <div class="stat-row"><span>HEADSHOTS / PARRIES</span><span id="vic-headshots" class="stat-val">0 / 0</span></div>
             <div class="stat-row"><span>TOTAL TIME</span><span id="vic-time" class="stat-val">00:00</span></div>
+            <div class="stat-row"><span>TOTAL SCORE</span><span id="vic-score" class="stat-val">0</span></div>
             <div class="stat-row"><span>FINAL GRADE</span><span id="vic-rank" class="stat-val rank-val">RANK S</span></div>
           </div>
           <div class="modal-actions">
@@ -163,6 +168,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=ep2"></script>
+  <script type="module" src="src/main.js?v=trinity3"></script>
 </body>
 </html>

@@ -454,18 +454,32 @@ kbd {
 }
 
 .stats-table {
-  margin: 14px 0 20px;
+  margin: 12px 0 16px;
   border: 1px solid #482430;
   background: rgba(0, 0, 0, 0.35);
-  padding: 10px 16px;
+  padding: 8px 14px;
+}
+
+.intermission-card .modal-sub {
+  margin-bottom: 6px;
+}
+
+.intermission-card .stats-table {
+  margin: 8px 0 12px;
+  padding: 6px 14px;
 }
 
 .stat-row {
   display: flex;
   justify-content: space-between;
-  padding: 5px 0;
-  font-size: 13px;
+  padding: 4px 0;
+  font-size: 12.5px;
   border-bottom: 1px dashed rgba(255, 255, 255, 0.08);
+}
+
+.intermission-card .stat-row {
+  padding: 3px 0;
+  font-size: 11.5px;
 }
 
 .stat-row:last-child {
@@ -485,8 +499,8 @@ kbd {
 
 #pointer-hint {
   position: absolute;
-  bottom: calc(17.6% + 4px);
-  right: 8px;
+  top: 8px;
+  right: 10px;
   z-index: 6;
   padding: 2px 7px;
   font-size: 9px;

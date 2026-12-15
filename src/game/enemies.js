@@ -8,8 +8,9 @@
 //   5-shot crimson fans, charge slams, and 360-degree Blood-Moon Novas!
 
 import { packABGR } from '../assets/pixelArt.js';
-import { isDoorTile, isSeeThroughWall, SWITCH_OFF_TILE } from '../engine/raycaster.js';
+import { isDoorTile, isSeeThroughWall, SWITCH_OFF_TILE, PUSHWALL_TILE } from '../engine/raycaster.js';
 import { getFloorHeight } from './levels.js';
+import { spawnGasCloud } from './artifacts.js';
 
 export const ENEMY_SPECS = {
   wolf: {
@@ -228,6 +229,23 @@ export function createEnemyInstance(raw, diffScale, level = null) {
   const spec = ENEMY_SPECS[raw.type] || ENEMY_SPECS.wolf;
   const hp = Math.round(spec.hp * diffScale.enemyHp);
   const baseZ = level ? getFloorHeight(level, raw.x, raw.y) : 0;
+  // Orient enemy away from nearest wall toward open room space for authentic Wolf3D/DOOM patrol facing!
+  let startAngle = raw.angle !== undefined ? raw.angle : ((raw.id * 1.618) % (Math.PI * 2));
+  if (raw.angle === undefined && level) {
+    const mx = Math.floor(raw.x), my = Math.floor(raw.y);
+    const dirs = [[1, 0, 0], [-1, 0, Math.PI], [0, 1, Math.PI / 2], [0, -1, -Math.PI / 2]];
+    let bestOpen = -1;
+    for (const [dx, dy, ang] of dirs) {
+      let open = 0;
+      for (let step = 1; step <= 4; step++) {
+        const nx = mx + dx * step, ny = my + dy * step;
+        if (ny < 0 || nx < 0 || ny >= level.h || nx >= level.w || level.grid[ny][nx] !== 0) break;
+        open++;
+      }
+      if (open > bestOpen) { bestOpen = open; startAngle = ang; }
+    }
+  }
+  const canPatrol = !spec.isBoss && (raw.type === 'wolf' || raw.type === 'huntsman' || raw.type === 'knight' || raw.type === 'stalker' || raw.type === 'witch');
   return {
     id: raw.id,
     type: raw.type,
@@ -236,6 +254,16 @@ export function createEnemyInstance(raw, diffScale, level = null) {
     y: raw.y,
     z: baseZ,
     vz: 0,
+    angle: startAngle,
+    patrol: canPatrol && (raw.id % 2 === 0),
+    patrolTimer: 1.4 + (raw.id % 4) * 0.65,
+    lastSeenX: raw.x,
+    lastSeenY: raw.y,
+    kbVx: 0,
+    kbVy: 0,
+    kbTimer: 0,
+    kbWallSlammed: false,
+    doorCooldown: 0,
     hp,
     maxHp: hp,
     speed: spec.speed * diffScale.enemySpeed,
@@ -293,6 +321,10 @@ export function hasLineOfSight(level, x0, y0, x1, y1) {
     if (my < 0 || mx < 0 || my >= level.h || mx >= level.w) return false;
     const cell = level.grid[my][mx];
     if (cell === 0 || isSeeThroughWall(cell)) continue;
+    if (cell === PUSHWALL_TILE) {
+      const pw = level.pushwalls?.get(`${mx},${my}`);
+      if (pw && pw.progress > 0.65) continue;
+    }
     if (isDoorTile(cell)) {
       const door = level.doors.get(`${mx},${my}`);
       if (door && door.open > 0.28) continue;
@@ -316,7 +348,10 @@ export function isPointWalkable(game, x, y, radius, ignoreEnemyId = -1, actorZ =
     if (my < 0 || mx < 0 || my >= level.h || mx >= level.w) return false;
     const cell = level.grid[my][mx];
     if (cell !== 0) {
-      if (isDoorTile(cell)) {
+      if (cell === PUSHWALL_TILE) {
+        const pw = level.pushwalls?.get(`${mx},${my}`);
+        if (!pw || pw.progress < 0.85) return false;
+      } else if (isDoorTile(cell)) {
         const door = level.doors.get(`${mx},${my}`);
         if (!door || door.open < 0.65) return false;
       } else {
@@ -381,6 +416,9 @@ export function updateEnemies(game, dt) {
 
     if (e.cooldown > 0) e.cooldown -= dt;
     if (e.blinkCooldown > 0) e.blinkCooldown -= dt;
+    if (e.doorCooldown > 0) e.doorCooldown -= dt;
+    // Skip AI walk while flying backward from Silver Repulsion Bell shockwave!
+    if (e.kbTimer > 0) continue;
 
     // Werewolf Blood Frenzy at 60% HP!
     if (e.mode === 'werewolf' && !e.frenzied && e.hp <= e.maxHp * 0.6) {
@@ -426,20 +464,56 @@ export function updateEnemies(game, dt) {
 
     if (!e.alerted) {
       if (tgtIsPlayer && canSee && dist < 12.0) {
-        e.alerted = true;
-        e.state = 'chase';
-        audio.withSpatial(e.x, e.y, player, () => audio.playEnemyAlert(e.type));
-        if (e.isBoss) {
-          audio.setMusicMode('boss');
-          if (e.mode === 'boss_witch') {
-            game.addMessage('"STEP INTO THE OVEN, LITTLE RED..." — THE CANDY WITCH AWAKENS!', 4.2, '#62f28c');
-          } else {
-            game.addMessage('"MY, WHAT BIG TEETH I HAVE..." — THE BIG BAD WOLF AWAKENS!', 4.2, '#ffbf47');
+        // Wolf3D / DOOM Vision Cone + Stealth Awareness!
+        // Enemies see within a 145° front cone, OR hear footsteps close behind unless Red is crouching!
+        const angToPlayer = Math.atan2(dy, dx);
+        let aDiff = angToPlayer - (e.angle || 0);
+        while (aDiff > Math.PI) aDiff -= Math.PI * 2;
+        while (aDiff < -Math.PI) aDiff += Math.PI * 2;
+        const hearDist = (player.crouch > 0.4) ? 1.1 : 2.6;
+        if (Math.abs(aDiff) < 1.28 || dist < hearDist || e.isBoss) {
+          e.alerted = true;
+          e.state = 'chase';
+          e.angle = angToPlayer;
+          e.lastSeenX = player.x;
+          e.lastSeenY = player.y;
+          audio.withSpatial(e.x, e.y, player, () => audio.playEnemyAlert(e.type));
+          if (e.isBoss) {
+            audio.setMusicMode('boss');
+            if (e.mode === 'boss_witch') {
+              game.addMessage('"STEP INTO THE OVEN, LITTLE RED..." — THE CANDY WITCH AWAKENS!', 4.2, '#62f28c');
+            } else {
+              game.addMessage('"MY, WHAT BIG TEETH I HAVE..." — THE BIG BAD WOLF AWAKENS!', 4.2, '#ffbf47');
+            }
+            if (game.voices) game.voices.say('boss_start', { force: true });
           }
-          if (game.voices) game.voices.say('boss_start', { force: true });
+          continue;
+        }
+      }
+      // Subtle Wolfenstein 3D corridor patrol while unaware!
+      if (e.patrol) {
+        e.patrolTimer -= dt;
+        const pSpd = e.speed * 0.38 * dt;
+        const px = e.x + Math.cos(e.angle) * pSpd;
+        const py = e.y + Math.sin(e.angle) * pSpd;
+        const fcNext = level.floorGrid?.[Math.floor(py)]?.[Math.floor(px)] || 0;
+        const safeFloor = e.hover || (fcNext !== 4 && fcNext !== 5);
+        if (safeFloor && isPointWalkable(game, px, py, e.radius, e.id, e.hover ? null : e.z, 0.28) && e.patrolTimer > 0) {
+          e.x = px;
+          e.y = py;
+        } else {
+          e.angle = (e.angle + Math.PI) % (Math.PI * 2);
+          e.patrolTimer = 2.0 + Math.random() * 2.2;
         }
       }
       continue;
+    }
+
+    // Track last-known target location for DOOM corner pursuit!
+    if (canSee) {
+      e.lastSeenX = tgt.x;
+      e.lastSeenY = tgt.y;
+      e.angle = Math.atan2(dy, dx);
     }
 
     if (e.state === 'hurt') {
@@ -518,65 +592,101 @@ export function updateEnemies(game, dt) {
       continue;
     }
 
-    // Tactical Movement & Pack Flanking!
+    // Tactical Movement, Last-Known-Position Corner Pursuit & DOOM Unlocked Door Opening!
     e.strafeTimer -= dt;
     if (e.strafeTimer <= 0) {
       e.strafeTimer = 0.85 + Math.random() * 1.25;
       e.strafeDir = -e.strafeDir;
     }
 
-    const invD = 1 / Math.max(0.01, dist);
-    let moveX = dx * invD;
-    let moveY = dy * invD;
-    const perpX = -dy * invD;
-    const perpY = dx * invD;
+    const navX = canSee ? tgt.x : (e.lastSeenX ?? tgt.x);
+    const navY = canSee ? tgt.y : (e.lastSeenY ?? tgt.y);
+    const ndx = navX - e.x;
+    const ndy = navY - e.y;
+    const navDist = Math.hypot(ndx, ndy);
+    const invD = 1 / Math.max(0.01, navDist);
+    let moveX = ndx * invD;
+    let moveY = ndy * invD;
+    const perpX = -ndy * invD;
+    const perpY = ndx * invD;
 
-    if (e.mode === 'pounce') {
-      // Wolves circle/flank wide as a pack as they close in!
-      const flank = dist > 2.2 ? e.flankBias : 0.12 * e.strafeDir;
-      moveX += perpX * flank;
-      moveY += perpY * flank;
-    } else if (e.mode === 'tracer_spread') {
-      // Huntsman maintains firing range & strafes while reloading
-      const push = dist < 3.4 ? -0.45 : dist > 6.5 ? 0.75 : 0.15;
-      moveX = moveX * push + perpX * 0.72 * e.strafeDir;
-      moveY = moveY * push + perpY * 0.72 * e.strafeDir;
-    } else if (e.mode === 'projectile' || e.mode === 'reaper' || e.mode === 'witch' || e.mode === 'wraith') {
-      // Hovering Imp, Reaper, Witch & Frost Wraith weave aggressively
-      moveX = moveX * 0.42 + perpX * 0.82 * e.strafeDir;
-      moveY = moveY * 0.42 + perpY * 0.82 * e.strafeDir;
-      // Briar Witch & Candy Witch shadow-blink sideways in a puff of eldritch smoke!
-      if ((e.mode === 'witch' || e.mode === 'boss_witch') && canSee && e.blinkCooldown <= 0 && dist < 9.5) {
-        for (const sgn of [e.strafeDir, -e.strafeDir]) {
-          const bx = e.x + perpX * sgn * 2.1;
-          const by = e.y + perpY * sgn * 2.1;
-          if (isPointWalkable(game, bx, by, e.radius, e.id, e.z, 0.34) && Math.hypot(bx - player.x, by - player.y) > 1.8) {
-            game.spawnParticles(e.x, e.y, (e.z || 0) + 0.55, 10, packABGR(140, 52, 225));
-            e.x = bx;
-            e.y = by;
-            game.spawnParticles(e.x, e.y, (e.z || 0) + 0.55, 10, packABGR(72, 245, 118));
-            e.blinkCooldown = e.mode === 'boss_witch' ? 3.2 : 4.8;
-            break;
+    if (canSee) {
+      if (e.mode === 'pounce') {
+        const flank = dist > 2.2 ? e.flankBias : 0.12 * e.strafeDir;
+        moveX += perpX * flank;
+        moveY += perpY * flank;
+      } else if (e.mode === 'tracer_spread') {
+        const push = dist < 3.4 ? -0.45 : dist > 6.5 ? 0.75 : 0.15;
+        moveX = moveX * push + perpX * 0.72 * e.strafeDir;
+        moveY = moveY * push + perpY * 0.72 * e.strafeDir;
+      } else if (e.mode === 'projectile' || e.mode === 'reaper' || e.mode === 'witch' || e.mode === 'wraith') {
+        moveX = moveX * 0.42 + perpX * 0.82 * e.strafeDir;
+        moveY = moveY * 0.42 + perpY * 0.82 * e.strafeDir;
+        if ((e.mode === 'witch' || e.mode === 'boss_witch') && e.blinkCooldown <= 0 && dist < 9.5) {
+          for (const sgn of [e.strafeDir, -e.strafeDir]) {
+            const bx = e.x + perpX * sgn * 2.1;
+            const by = e.y + perpY * sgn * 2.1;
+            if (isPointWalkable(game, bx, by, e.radius, e.id, e.z, 0.34) && Math.hypot(bx - player.x, by - player.y) > 1.8) {
+              game.spawnParticles(e.x, e.y, (e.z || 0) + 0.55, 10, packABGR(140, 52, 225));
+              e.x = bx;
+              e.y = by;
+              game.spawnParticles(e.x, e.y, (e.z || 0) + 0.55, 10, packABGR(72, 245, 118));
+              e.blinkCooldown = e.mode === 'boss_witch' ? 3.2 : 4.8;
+              break;
+            }
           }
         }
+      } else if (dist > 2.0) {
+        moveX += perpX * 0.25 * e.strafeDir;
+        moveY += perpY * 0.25 * e.strafeDir;
       }
-    } else if (dist > 2.0) {
-      moveX += perpX * 0.25 * e.strafeDir;
-      moveY += perpY * 0.25 * e.strafeDir;
     }
 
     const len = Math.hypot(moveX, moveY) || 1;
+    const vxNorm = moveX / len;
+    const vyNorm = moveY / len;
     const step = e.speed * dt;
-    const nx = e.x + (moveX / len) * step;
-    const ny = e.y + (moveY / len) * step;
+    const nx = e.x + vxNorm * step;
+    const ny = e.y + vyNorm * step;
 
+    // Classic DOOM Monster Door Opening: alerted non-boss monsters open closed UNLOCKED wooden doors in their path!
+    if (!e.isBoss && e.doorCooldown <= 0) {
+      const checkX = Math.floor(e.x + vxNorm * (e.radius + 0.55));
+      const checkY = Math.floor(e.y + vyNorm * (e.radius + 0.55));
+      if (checkY >= 0 && checkX >= 0 && checkY < level.h && checkX < level.w && level.grid[checkY][checkX] === 10) {
+        const door = level.doors.get(`${checkX},${checkY}`);
+        if (door && !door.lock && door.state === 'closed' && typeof game._openDoorPair === 'function') {
+          game._openDoorPair(door, false);
+          e.doorCooldown = 2.4;
+        }
+      }
+    }
+
+    let moved = false;
     if (Math.hypot(nx - player.x, e.y - player.y) > e.radius + 0.34 &&
         isPointWalkable(game, nx, e.y, e.radius, e.id, e.hover ? null : e.z, 0.38)) {
       e.x = nx;
+      moved = true;
     }
     if (Math.hypot(e.x - player.x, ny - player.y) > e.radius + 0.34 &&
         isPointWalkable(game, e.x, ny, e.radius, e.id, e.hover ? null : e.z, 0.38)) {
       e.y = ny;
+      moved = true;
+    }
+
+    // Smart corner detour slide when blocked by a pillar/doorframe while pursuing!
+    if (!moved) {
+      const baseAng = Math.atan2(vyNorm, vxNorm);
+      for (const turn of [0.85 * e.strafeDir, -0.85 * e.strafeDir, 1.45 * e.strafeDir]) {
+        const dxAlt = Math.cos(baseAng + turn) * step;
+        const dyAlt = Math.sin(baseAng + turn) * step;
+        if (Math.hypot(e.x + dxAlt - player.x, e.y + dyAlt - player.y) > e.radius + 0.34 &&
+            isPointWalkable(game, e.x + dxAlt, e.y + dyAlt, e.radius, e.id, e.hover ? null : e.z, 0.38)) {
+          e.x += dxAlt;
+          e.y += dyAlt;
+          break;
+        }
+      }
     }
   }
 }
@@ -834,12 +944,40 @@ export function updateProjectiles(game, dt) {
     const p = projectiles[i];
     p.life -= dt;
     if (p.life <= 0) {
-      if (p.splashRadius > 0 && p.fromPlayer) {
+      if (p.flechette) {
+        spawnGasCloud(game, p.x, p.y, p.z);
+      } else if (p.splashRadius > 0 && p.fromPlayer) {
         game.triggerExplosion(p.x, p.y, p.splashRadius, p.damage, p.z, p.type === 'sunfire' || p.type === 'mortar_bomb');
-        if (p.bfgChain && typeof game.triggerBfgChain === 'function') game.triggerBfgChain(p.x, p.y, p.z);
+        if (p.bfgChain && typeof game.triggerBfgChain === 'function') game.triggerBfgChain(p.x, p.y, p.z, p.tomeBoost ? 10.2 : 7.8);
+        if (p.clusterBombs > 0) spawnClusterBomblets(game, p);
       }
       projectiles.splice(i, 1);
       continue;
+    }
+
+    // Tome of Power Homing Player Solar Orb!
+    if (p.homingPlayer && p.fromPlayer) {
+      let bestE = null;
+      let bestD = 12.0;
+      for (const e of enemies) {
+        if (!e.alive) continue;
+        const d = Math.hypot(e.x - p.x, e.y - p.y);
+        if (d < bestD && hasLineOfSight(level, p.x, p.y, e.x, e.y)) {
+          bestD = d;
+          bestE = e;
+        }
+      }
+      if (bestE) {
+        const tgtA = Math.atan2(bestE.y - p.y, bestE.x - p.x);
+        const curA = Math.atan2(p.vy, p.vx);
+        let diff = tgtA - curA;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        const spd = Math.hypot(p.vx, p.vy) || 9.6;
+        const na = curA + Math.max(-3.6 * dt, Math.min(3.6 * dt, diff));
+        p.vx = Math.cos(na) * spd;
+        p.vy = Math.sin(na) * spd;
+      }
     }
 
     // Gravity for arcing bouncing Brimstone Mortar grenades!
@@ -909,6 +1047,9 @@ export function updateProjectiles(game, dt) {
       } else if (cell === 17 && nz < floorZ + 0.52) {
         // Low parapet wall blocks low projectiles — so crouching behind a low wall ACTUALLY PROTECTS YOU!
         hitWall = true;
+      } else if (cell === PUSHWALL_TILE) {
+        const pw = level.pushwalls?.get(`${mx},${my}`);
+        if (!pw || pw.progress < 0.72) hitWall = true;
       } else if (cell !== 0 && !isSeeThroughWall(cell)) {
         if (isDoorTile(cell)) {
           const door = level.doors.get(`${mx},${my}`);
@@ -955,9 +1096,12 @@ export function updateProjectiles(game, dt) {
           });
         }
       }
-      if (p.splashRadius > 0) {
+      if (p.flechette) {
+        spawnGasCloud(game, p.x, p.y, nz);
+      } else if (p.splashRadius > 0) {
         game.triggerExplosion(p.x, p.y, p.splashRadius, p.damage, nz, p.type === 'sunfire' || p.type === 'mortar_bomb');
-        if (p.bfgChain && typeof game.triggerBfgChain === 'function') game.triggerBfgChain(p.x, p.y, nz);
+        if (p.bfgChain && typeof game.triggerBfgChain === 'function') game.triggerBfgChain(p.x, p.y, nz, p.tomeBoost ? 10.2 : 7.8);
+        if (p.clusterBombs > 0) spawnClusterBomblets(game, p);
       } else {
         const sparkCol = p.type === 'wisp' || p.type === 'hex' ? packABGR(115, 255, 110)
           : p.type === 'frost' ? packABGR(135, 228, 255)
@@ -986,14 +1130,19 @@ export function updateProjectiles(game, dt) {
         if (p.hitIds && p.hitIds.has(e.id)) continue;
         if (Math.hypot(e.x - p.x, e.y - p.y) < e.radius + 0.28 &&
             p.z >= (e.z || 0) - 0.15 && p.z <= (e.z || 0) + e.scale + 0.25) {
-          if (p.splashRadius > 0) {
+          if (p.flechette) {
+            game.damageEnemy(e, p.damage, p.vx, p.vy, { armorPierce: true });
+            spawnGasCloud(game, p.x, p.y, p.z);
+            hit = true;
+          } else if (p.splashRadius > 0) {
             game.triggerExplosion(p.x, p.y, p.splashRadius, p.damage, p.z, p.type === 'sunfire' || p.type === 'mortar_bomb');
-            if (p.bfgChain && typeof game.triggerBfgChain === 'function') game.triggerBfgChain(p.x, p.y, p.z);
+            if (p.bfgChain && typeof game.triggerBfgChain === 'function') game.triggerBfgChain(p.x, p.y, p.z, p.tomeBoost ? 10.2 : 7.8);
+            if (p.clusterBombs > 0) spawnClusterBomblets(game, p);
             hit = true;
           } else {
-            game.damageEnemy(e, p.damage, p.vx, p.vy, { armorPierce: p.type === 'bolt' || p.parried });
-            // Piercing Crimson Crossbow Bolts skewer straight through lethal kills!
-            if (p.type === 'bolt' && !e.alive) {
+            game.damageEnemy(e, p.damage, p.vx, p.vy, { armorPierce: p.type === 'bolt' || p.type === 'axe_wave' || p.parried || p.pierceAll });
+            // Tome Piercing projectiles & Piercing Crimson Crossbow Bolts skewer straight through foes!
+            if (p.pierceAll || (p.type === 'bolt' && !e.alive)) {
               if (!p.hitIds) p.hitIds = new Set();
               p.hitIds.add(e.id);
               p.damage = Math.round(p.damage * 0.9);
@@ -1026,10 +1175,11 @@ export function updateProjectiles(game, dt) {
       }
       if (!hit) {
         for (const pr of level.props) {
-          if (pr.type !== 'pumpkin' || pr.broken) continue;
+          if ((pr.type !== 'pumpkin' && pr.type !== 'urn') || pr.broken) continue;
           const pz = getFloorHeight(level, pr.x, pr.y);
-          if (Math.hypot(pr.x - p.x, pr.y - p.y) < 0.4 && p.z >= pz - 0.1 && p.z <= pz + 0.7) {
-            game.smashPumpkin(pr);
+          if (Math.hypot(pr.x - p.x, pr.y - p.y) < 0.42 && p.z >= pz - 0.1 && p.z <= pz + 0.92) {
+            if (pr.type === 'urn' && typeof game.smashUrn === 'function') game.smashUrn(pr);
+            else game.smashPumpkin(pr);
             hit = true;
             break;
           }
@@ -1059,5 +1209,28 @@ export function updateProjectiles(game, dt) {
         if (infightHit) projectiles.splice(i, 1);
       }
     }
+  }
+}
+
+function spawnClusterBomblets(game, parent) {
+  const count = parent.clusterBombs || 3;
+  for (let k = 0; k < count; k++) {
+    const a = (k / count) * Math.PI * 2 + Math.random() * 0.6;
+    const spd = 4.2 + Math.random() * 1.4;
+    game.projectiles.push({
+      fromPlayer: true,
+      type: parent.type === 'sunfire' ? 'sunfire' : 'mortar_bomb',
+      x: parent.x + Math.cos(a) * 0.25,
+      y: parent.y + Math.sin(a) * 0.25,
+      z: (parent.z || 0.35) + 0.15,
+      vx: Math.cos(a) * spd,
+      vy: Math.sin(a) * spd,
+      vz: 2.8 + Math.random() * 0.9,
+      gravity: 10.5,
+      bounces: 1,
+      damage: 58,
+      splashRadius: 2.1,
+      life: 0.95,
+    });
   }
 }

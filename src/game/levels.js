@@ -3,7 +3,7 @@
 // Features per-tile variable floor elevation, real-time moving stone lifts, oscillating iron crushers,
 // toxic acid bogs, molten oven lava, glowing teleport rune pads, shootable/push switches, and multi-key secrets!
 
-import { EP2_RAW_LEVELS } from './levels_ep2.js';
+import { EP2_RAW_LEVELS } from './levels_ep2.js?v=trinity';
 
 export const EPISODES = [
   { id: 1, code: 'EP1', name: 'GRIMM WOODS', subtitle: 'The Big Bad Wolf', startIndex: 0, count: 9, unlocked: true },
@@ -75,7 +75,18 @@ const ENTITY_CHARS = {
   'u': { kind: 'prop', type: 'mushroom', solid: false },
   'o': { kind: 'barrel', type: 'barrel', solid: true },
   'g': { kind: 'prop', type: 'grandma_npc', solid: true },
+  'V': { kind: 'prop', type: 'urn', solid: true },
+  'Y': { kind: 'pickup', type: 'treasure' },
+  'J': { kind: 'pickup', type: 'soulsphere' },
+  '4': { kind: 'pickup', type: 'berserk' },
+  '5': { kind: 'pickup', type: 'art_flask' },
+  '6': { kind: 'pickup', type: 'art_repulsion' },
+  '7': { kind: 'pickup', type: 'art_flechette' },
+  '8': { kind: 'pickup', type: 'art_ward' },
+  '9': { kind: 'pickup', type: 'art_tome' },
 };
+
+const LIGHT_SPECIAL_MAP = { flicker: 1, pulse: 2, strobe: 3, dark: 4 };
 
 function buildSectorGrids(w, h, defaultCeilCode, defaultCeilH, zones = []) {
   const floorGrid = Array.from({ length: h }, () => new Uint8Array(w));
@@ -90,8 +101,10 @@ function buildSectorGrids(w, h, defaultCeilCode, defaultCeilH, zones = []) {
     row.fill(defaultCeilH);
     return row;
   });
+  const lightSpecialGrid = Array.from({ length: h }, () => new Uint8Array(w));
 
   for (const z of zones) {
+    const lsCode = z.lightSpecial ? (LIGHT_SPECIAL_MAP[z.lightSpecial] || 0) : null;
     for (let y = z.y0; y <= z.y1; y++) {
       if (y < 0 || y >= h) continue;
       for (let x = z.x0; x <= z.x1; x++) {
@@ -100,10 +113,11 @@ function buildSectorGrids(w, h, defaultCeilCode, defaultCeilH, zones = []) {
         if (z.ceil !== undefined) ceilGrid[y][x] = z.ceil;
         if (z.floorH !== undefined) floorHGrid[y][x] = z.floorH;
         if (z.ceilH !== undefined) ceilHGrid[y][x] = z.ceilH;
+        if (lsCode !== null) lightSpecialGrid[y][x] = lsCode;
       }
     }
   }
-  return { floorGrid, ceilGrid, floorHGrid, ceilHGrid };
+  return { floorGrid, ceilGrid, floorHGrid, ceilHGrid, lightSpecialGrid };
 }
 
 const RAW_LEVELS = [
@@ -124,16 +138,24 @@ const RAW_LEVELS = [
     fog: [10, 9, 20],
     fogDist: 14.5,
     startAngle: Math.PI / 2,
+    parTime: 95,
     bossRequired: false,
+    ambushes: [
+      {
+        trigger: 'brass',
+        message: 'AMBUSH! WOLVES LEAP FROM THE SHRINE SHADOWS!',
+        spawns: [{ type: 'wolf', x: 14.5, y: 10.5 }, { type: 'imp', x: 17.5, y: 11.5 }],
+      },
+    ],
     zones: [
       { x0: 1, y0: 6, x1: 11, y1: 13, floor: 1, ceil: 0, floorH: 0.0, ceilH: 0 },
       { x0: 1, y0: 1, x1: 4, y1: 5, floor: 1, ceil: 0, floorH: 0.44, ceilH: 0 },
       { x0: 1, y0: 6, x1: 4, y1: 6, floor: 3, ceil: 0, floorH: 0.22, ceilH: 0 },
-      { x0: 1, y0: 14, x1: 11, y1: 15, floor: 0, ceil: 0, floorH: -0.22, ceilH: 0 },
-      { x0: 1, y0: 10, x1: 3, y1: 14, floor: 2, ceil: 1, floorH: 0.24, ceilH: 1.48 },
+      { x0: 1, y0: 14, x1: 11, y1: 15, floor: 0, ceil: 0, floorH: -0.22, ceilH: 0, lightSpecial: 'dark' },
+      { x0: 1, y0: 10, x1: 3, y1: 14, floor: 2, ceil: 1, floorH: 0.24, ceilH: 1.48, lightSpecial: 'flicker' },
       { x0: 6, y0: 1, x1: 11, y1: 6, floor: 3, ceil: 2, floorH: 0.22, ceilH: 2.05 },
-      { x0: 6, y0: 1, x1: 11, y1: 4, floor: 3, ceil: 2, floorH: 0.44, ceilH: 2.05 },
-      { x0: 12, y0: 9, x1: 18, y1: 15, floor: 3, ceil: 2, floorH: 0.22, ceilH: 2.35 },
+      { x0: 6, y0: 1, x1: 11, y1: 4, floor: 3, ceil: 2, floorH: 0.44, ceilH: 2.05, lightSpecial: 'pulse' },
+      { x0: 12, y0: 9, x1: 18, y1: 15, floor: 3, ceil: 2, floorH: 0.22, ceilH: 2.35, lightSpecial: 'pulse' },
       { x0: 14, y0: 12, x1: 17, y1: 14, floor: 3, ceil: 2, floorH: 0.48, ceilH: 2.35 },
       { x0: 12, y0: 1, x1: 18, y1: 7, floor: 1, ceil: 0, floorH: -0.26, ceilH: 0 },
       { x0: 12, y0: 4, x1: 12, y1: 4, floor: 3, ceil: 0, floorH: 0.22, ceilH: 0 },
@@ -147,20 +169,20 @@ const RAW_LEVELS = [
     rows: [
       '####################',
       '#....#SSSSSS###...##',
-      '#.@t.#Sk..mS#..t..##',
+      '#.@t.#SkY9mS#..t..##',
       '#....#SS?SSS#..v..##',
       '#.j..B......1..o..X#',
       '#....#S.h.wS#..w..##',
       '^^..^^SSDDSS#..t..##',
-      '#u......t...#p...###',
+      '#u......t...#p..V###',
       '#..T......T.####..##',
       '#....w..w...B.j...##',
       '#CWC.o...a..#..R..##',
       '#CpD..p..h..D.....##',
       '#CsC.....u..#.G.G.##',
-      '#ChC..t.....#..b..##',
+      '#ChC..t...7.#.VbY.##',
       '#CWC###...###.a.p.##',
-      '#....m.w..j.B.....##',
+      '#5...m.w..j.B..4..##',
       '####################',
     ],
   },
@@ -182,7 +204,15 @@ const RAW_LEVELS = [
     fog: [12, 9, 20],
     fogDist: 15.0,
     startAngle: 0,
+    parTime: 120,
     bossRequired: false,
+    ambushes: [
+      {
+        trigger: 'silver',
+        message: 'THE SAWMILL GROANS — HUNTSMEN STORM THE LOFT!',
+        spawns: [{ type: 'huntsman', x: 17.5, y: 2.5 }, { type: 'wolf', x: 18.5, y: 6.5 }],
+      },
+    ],
     zones: [
       // Main Outdoor Logging Courtyard (0.0m, open storm sky)
       { x0: 1, y0: 1, x1: 24, y1: 19, floor: 1, ceil: 0, floorH: 0.0, ceilH: 0 },
@@ -191,15 +221,15 @@ const RAW_LEVELS = [
       { x0: 6, y0: 2, x1: 7, y1: 5, floor: 3, ceil: 0, floorH: 0.22, ceilH: 0 },
       { x0: 5, y0: 7, x1: 6, y1: 7, floor: 3, ceil: 0, floorH: 0.22, ceilH: 0 },
       // Central Sunken Millrace Canal (-0.24m) with cobblestone bridges (0.0m)!
-      { x0: 8, y0: 1, x1: 14, y1: 19, floor: 3, ceil: 0, floorH: -0.24, ceilH: 0 },
+      { x0: 8, y0: 1, x1: 14, y1: 19, floor: 3, ceil: 0, floorH: -0.24, ceilH: 0, lightSpecial: 'dark' },
       { x0: 8, y0: 4, x1: 14, y1: 5, floor: 2, ceil: 0, floorH: 0.0, ceilH: 0 },
       { x0: 8, y0: 13, x1: 14, y1: 14, floor: 2, ceil: 0, floorH: 0.0, ceilH: 0 },
       // SW Huntsman's Bunkhouse & Ambush Barn (+0.22m, cozy 1.56m oak rafters)
-      { x0: 1, y0: 9, x1: 7, y1: 19, floor: 2, ceil: 1, floorH: 0.22, ceilH: 1.56 },
+      { x0: 1, y0: 9, x1: 7, y1: 19, floor: 2, ceil: 1, floorH: 0.22, ceilH: 1.56, lightSpecial: 'flicker' },
       { x0: 1, y0: 16, x1: 6, y1: 19, floor: 2, ceil: 1, floorH: 0.44, ceilH: 1.75 },
       // NE Two-Story Sawmill Workshop (+0.22m -> +0.46m raised loft, soaring 2.25m rafters!)
       { x0: 15, y0: 1, x1: 24, y1: 10, floor: 2, ceil: 1, floorH: 0.22, ceilH: 2.25 },
-      { x0: 19, y0: 1, x1: 24, y1: 6, floor: 2, ceil: 1, floorH: 0.46, ceilH: 2.25 },
+      { x0: 19, y0: 1, x1: 24, y1: 6, floor: 2, ceil: 1, floorH: 0.46, ceilH: 2.25, lightSpecial: 'flicker' },
       // SE Floodgate Courtyard & Raised Dam Exit Altar (+0.24m)
       { x0: 15, y0: 11, x1: 24, y1: 19, floor: 1, ceil: 0, floorH: 0.0, ceilH: 0 },
       { x0: 21, y0: 14, x1: 24, y1: 18, floor: 3, ceil: 0, floorH: 0.24, ceilH: 0 },
@@ -215,20 +245,20 @@ const RAW_LEVELS = [
       '#.....^..w....#C..h..R..C#',
       '#...j.........1.....o...C#',
       '#.....^....h..#C..w....yC#',
-      '#..a..^..o....#C.m...h..C#',
+      '#..a..^..o....#C.m.V.h..C#',
       '#####..###....#CC?CCCCCCC#',
-      '#..T.....#....#C.k..q.c.C#',
+      '#..T.....#....#CYk..q.cJC#',
       '#CCWCCC..#.t..#CCCCCCCCCC#',
       '#C.p..C..#....#...j..t..##',
       '#C.h..C..#.w..#..w......##',
-      '#C.o..D..#....#.....o...##',
+      '#C.o..D..#....#...7.o...##',
       '#C..w.D.......2..h...v..##',
-      '#C.m..C..#.i..#..t......##',
+      '#C.m.VC..#.i..#..t......##',
       '#CCDDCC..#....#.....w...##',
       '#C.b.hC..#.t..#..m..a...##',
-      '#C..p.C..#....#......p.X##',
+      '#C.6p.C..#....#.....Yp.X##',
       '#C?CCCC..#.u..#...t.....##',
-      '#Ck.s.C..#.m..#...j.....##',
+      '#CkYs5C..#.m..#...j.....##',
       '##########################',
     ],
   },
@@ -250,23 +280,31 @@ const RAW_LEVELS = [
     fog: [12, 10, 22],
     fogDist: 15.0,
     startAngle: 0,
+    parTime: 125,
     bossRequired: false,
+    ambushes: [
+      {
+        trigger: 'silver',
+        message: 'THE CHAPEL BELLS TOLL — REAPERS MATERIALIZE IN THE NAVE!',
+        spawns: [{ type: 'reaper', x: 17.5, y: 10.5 }, { type: 'imp', x: 21.5, y: 8.5 }],
+      },
+    ],
     zones: [
       // Base outdoor canyon & banks (0.0m)
       { x0: 1, y0: 1, x1: 24, y1: 19, floor: 1, ceil: 0, floorH: 0.0, ceilH: 0 },
       // West Approach & Tollhouse (+0.22m, bank x=7 steps smoothly at 0.0m)
       { x0: 1, y0: 8, x1: 6, y1: 11, floor: 1, ceil: 0, floorH: 0.22, ceilH: 0 },
-      { x0: 1, y0: 1, x1: 6, y1: 7, floor: 2, ceil: 1, floorH: 0.22, ceilH: 1.95 },
+      { x0: 1, y0: 1, x1: 6, y1: 7, floor: 2, ceil: 1, floorH: 0.22, ceilH: 1.95, lightSpecial: 'flicker' },
       // SW Guard Shed (+0.22m, cozy 1.72m timber roof) & Secret Smuggler Cache (0.0m, 1.68m)
       { x0: 1, y0: 12, x1: 6, y1: 14, floor: 2, ceil: 1, floorH: 0.22, ceilH: 1.72 },
-      { x0: 1, y0: 15, x1: 6, y1: 19, floor: 3, ceil: 2, floorH: 0.0, ceilH: 1.68 },
+      { x0: 1, y0: 15, x1: 6, y1: 19, floor: 3, ceil: 2, floorH: 0.0, ceilH: 1.68, lightSpecial: 'dark' },
       // Central Sunken Cobble River Ford (-0.22m) + Raised Bridge Deck (0.0m)!
       { x0: 8, y0: 1, x1: 13, y1: 19, floor: 3, ceil: 0, floorH: -0.22, ceilH: 0 },
       { x0: 8, y0: 9, x1: 13, y1: 11, floor: 3, ceil: 0, floorH: 0.0, ceilH: 0 },
       // East Soaring Stained-Glass Roadside Chapel (+0.22m, 2.65m cathedral vault!)
-      { x0: 15, y0: 1, x1: 24, y1: 13, floor: 3, ceil: 2, floorH: 0.22, ceilH: 2.65 },
+      { x0: 15, y0: 1, x1: 24, y1: 13, floor: 3, ceil: 2, floorH: 0.22, ceilH: 2.65, lightSpecial: 'pulse' },
       // Raised Chancel Altar (+0.46m, 2.65m vault!)
-      { x0: 20, y0: 1, x1: 24, y1: 6, floor: 3, ceil: 2, floorH: 0.46, ceilH: 2.65 },
+      { x0: 20, y0: 1, x1: 24, y1: 6, floor: 3, ceil: 2, floorH: 0.46, ceilH: 2.65, lightSpecial: 'pulse' },
       // SE Cemetery Courtyard (0.0m, open storm sky) & Raised Crypt Exit (+0.24m)
       { x0: 15, y0: 14, x1: 24, y1: 19, floor: 1, ceil: 0, floorH: 0.0, ceilH: 0 },
       { x0: 21, y0: 17, x1: 24, y1: 19, floor: 3, ceil: 0, floorH: 0.24, ceilH: 0 },
@@ -278,23 +316,23 @@ const RAW_LEVELS = [
     rows: [
       '##########################',
       '#SSSSSS#......#SGGSGGGGGG#',
-      '#Sb.q.S#..t...#S.eS..t..G#',
-      '#S.h..S#...w..#S.cS.v..yG#',
+      '#Sb.q.S#..t...#SYeS..t..G#',
+      '#S.h..S#...w..#S9cS.v..yG#',
       '#S..o.S#......#S?SS..o..G#',
-      '#S.m.pS#..i...#S..S.R...G#',
+      '#S.m.pS#..i...#S.VS.R...G#',
       '#S.t..S#......#S.t....p.S#',
-      '#SSSDSS#..o...#S........S#',
+      '#SSSDSS#..o...#S..6.....S#',
       '#......^^^..^^^S..t.....G#',
       '#..t...........1.....o..G#',
       '#.@..p.........1...k..h.G#',
-      '#..j...........S..t.....G#',
+      '#..j...........S..t.V...G#',
       '#CCWCCC^^^..^^^S..m.a...S#',
       '#C.p.hD...w...#S....w...S#',
       '#C.m..C#..t...#SSSSS2SSSS#',
       '#CC?CCC#......#..t...j...#',
-      '#C.k.sC#...h..#..w..o....#',
+      '#C4kYsC#...h..#..w..o..5.#',
       '#C.a.pC#..o...#.....v....#',
-      '#C....C#..m.p.#..p.m...tX#',
+      '#C...7C#..m.p.#..p.m...tX#',
       '#CCCCCC#......#..........#',
       '##########################',
     ],
@@ -317,19 +355,27 @@ const RAW_LEVELS = [
     fog: [14, 8, 24],
     fogDist: 14.0,
     startAngle: Math.PI / 2,
+    parTime: 130,
     bossRequired: false,
+    ambushes: [
+      {
+        trigger: 'ruby',
+        message: 'THE BLOOD MOON FLASHES — AN AMBUSH SPRINGS IN THE CLOISTER!',
+        spawns: [{ type: 'werewolf', x: 9.5, y: 7.5 }, { type: 'reaper', x: 16.5, y: 6.5 }],
+      },
+    ],
     zones: [
       { x0: 1, y0: 1, x1: 5, y1: 4, floor: 3, ceil: 0, floorH: 0.48, ceilH: 0 },
       { x0: 1, y0: 5, x1: 5, y1: 5, floor: 3, ceil: 0, floorH: 0.24, ceilH: 0 },
-      { x0: 6, y0: 1, x1: 13, y1: 4, floor: 3, ceil: 2, floorH: 0.48, ceilH: 1.9 },
+      { x0: 6, y0: 1, x1: 13, y1: 4, floor: 3, ceil: 2, floorH: 0.48, ceilH: 1.9, lightSpecial: 'pulse' },
       { x0: 1, y0: 6, x1: 13, y1: 9, floor: 1, ceil: 0, floorH: -0.22, ceilH: 0 },
       { x0: 2, y0: 6, x1: 5, y1: 6, floor: 3, ceil: 0, floorH: 0.0, ceilH: 0 },
       { x0: 6, y0: 6, x1: 11, y1: 7, floor: 3, ceil: 0, floorH: 0.04, ceilH: 0 },
       { x0: 1, y0: 10, x1: 5, y1: 14, floor: 3, ceil: 0, floorH: 0.0, ceilH: 0 },
-      { x0: 6, y0: 9, x1: 13, y1: 15, floor: 3, ceil: 2, floorH: 0.0, ceilH: 1.95 },
-      { x0: 8, y0: 11, x1: 11, y1: 13, floor: 3, ceil: 2, floorH: -0.28, ceilH: 1.95 },
+      { x0: 6, y0: 9, x1: 13, y1: 15, floor: 3, ceil: 2, floorH: 0.0, ceilH: 1.95, lightSpecial: 'flicker' },
+      { x0: 8, y0: 11, x1: 11, y1: 13, floor: 3, ceil: 2, floorH: -0.28, ceilH: 1.95, lightSpecial: 'strobe' },
       { x0: 8, y0: 14, x1: 11, y1: 14, floor: 3, ceil: 2, floorH: 0.04, ceilH: 1.95 },
-      { x0: 14, y0: 1, x1: 20, y1: 8, floor: 3, ceil: 2, floorH: 0.24, ceilH: 2.25 },
+      { x0: 14, y0: 1, x1: 20, y1: 8, floor: 3, ceil: 2, floorH: 0.24, ceilH: 2.25, lightSpecial: 'pulse' },
       { x0: 16, y0: 2, x1: 19, y1: 4, floor: 3, ceil: 2, floorH: 0.50, ceilH: 2.25 },
       { x0: 14, y0: 9, x1: 20, y1: 15, floor: 1, ceil: 0, floorH: 0.0, ceilH: 0 },
       { x0: 18, y0: 9, x1: 20, y1: 11, floor: 3, ceil: 0, floorH: 0.26, ceilH: 0 },
@@ -340,19 +386,19 @@ const RAW_LEVELS = [
     rows: [
       '######################',
       '#SSSSSSKKKKKKKSSSSSSS#',
-      '#S.@t.SKe.f.eKS.t..vS#',
+      '#S.@t.SKeYf9eKS.t..vS#',
       '#S....?...q..KS..o..S#',
-      '#S.j..SKKKKKKKS..r..S#',
+      '#S.j..SKKKKKKKS..r.VS#',
       '#^^..^^...t...2..R..S#',
       '#S..w...G...G.S..p..S#',
-      '#S.o..i.......S.m...S#',
+      '#S.o..i.......S.m.6.S#',
       '#S......t..w..SS3SSSS#',
       '#SS..SSSSDDSSSS..t..S#',
-      '#S..p.SK.q..KS..w..XS#',
+      '#S..p.SK.q.VKS..w..XS#',
       '#S.h..D..c..KS..t...S#',
-      '#S..a.SK.R..KS......S#',
-      '#S....SK..o.KS..m.e.S#',
-      '#S.m..SK.v.yKS..p.q.S#',
+      '#S..a.SK.R..KS..7...S#',
+      '#S..5.SK..o.KS..m.e.S#',
+      '#S.m..SK.vYyKS..p.q.S#',
       '#SSSSSSKKKKKKKSSSSSSS#',
       '######################',
     ],
@@ -375,25 +421,33 @@ const RAW_LEVELS = [
     fog: [12, 7, 19],
     fogDist: 14.0,
     startAngle: 0,
+    parTime: 150,
     bossRequired: false,
+    ambushes: [
+      {
+        trigger: 'ruby',
+        message: 'CATACOMB SEAL BROKEN — THE OSSUARY AWAKENS!',
+        spawns: [{ type: 'reaper', x: 12.5, y: 8.5 }, { type: 'werewolf', x: 12.5, y: 12.5 }],
+      },
+    ],
     zones: [
       // Default vaulted crypt (0.0m, 2.05m stone ceiling)
       { x0: 1, y0: 1, x1: 24, y1: 19, floor: 3, ceil: 2, floorH: 0.0, ceilH: 2.05 },
       // West Entry Hall (+0.24m)
-      { x0: 1, y0: 7, x1: 6, y1: 13, floor: 3, ceil: 2, floorH: 0.24, ceilH: 1.95 },
+      { x0: 1, y0: 7, x1: 6, y1: 13, floor: 3, ceil: 2, floorH: 0.24, ceilH: 1.95, lightSpecial: 'flicker' },
       // Central Soaring Ossuary Nave (-0.24m sunken floor, soaring 2.55m cathedral ceiling!)
-      { x0: 7, y0: 6, x1: 17, y1: 14, floor: 3, ceil: 2, floorH: -0.24, ceilH: 2.55 },
+      { x0: 7, y0: 6, x1: 17, y1: 14, floor: 3, ceil: 2, floorH: -0.24, ceilH: 2.55, lightSpecial: 'pulse' },
       // Raised Ossuary Entry & East/North/South Bridge Steps (0.0m)
       { x0: 7, y0: 9, x1: 8, y1: 11, floor: 3, ceil: 2, floorH: 0.0, ceilH: 2.55 },
       { x0: 16, y0: 9, x1: 17, y1: 11, floor: 3, ceil: 2, floorH: 0.0, ceilH: 2.55 },
       { x0: 11, y0: 6, x1: 13, y1: 7, floor: 3, ceil: 2, floorH: 0.0, ceilH: 2.55 },
       { x0: 11, y0: 13, x1: 13, y1: 14, floor: 3, ceil: 2, floorH: 0.0, ceilH: 2.55 },
       // North Brass Tomb Wing (+0.22m, 1.85m vault)
-      { x0: 1, y0: 1, x1: 17, y1: 5, floor: 3, ceil: 2, floorH: 0.22, ceilH: 1.85 },
+      { x0: 1, y0: 1, x1: 17, y1: 5, floor: 3, ceil: 2, floorH: 0.22, ceilH: 1.85, lightSpecial: 'dark' },
       // South Torture Vaults (-0.22m, claustrophobic 1.58m ceiling!)
-      { x0: 1, y0: 15, x1: 17, y1: 19, floor: 3, ceil: 2, floorH: -0.22, ceilH: 1.58 },
+      { x0: 1, y0: 15, x1: 17, y1: 19, floor: 3, ceil: 2, floorH: -0.22, ceilH: 1.58, lightSpecial: 'strobe' },
       // East High Stained-Glass Reliquary (+0.24m -> +0.48m altar, 2.50m cathedral ceiling!)
-      { x0: 18, y0: 7, x1: 24, y1: 19, floor: 3, ceil: 2, floorH: 0.24, ceilH: 2.50 },
+      { x0: 18, y0: 7, x1: 24, y1: 19, floor: 3, ceil: 2, floorH: 0.24, ceilH: 2.50, lightSpecial: 'pulse' },
       { x0: 21, y0: 11, x1: 24, y1: 16, floor: 3, ceil: 2, floorH: 0.48, ceilH: 2.50 },
       // Smooth threshold step between South Torture Vault (-0.22m) and SE Reliquary Cache (+0.24m)
       { x0: 17, y0: 18, x1: 17, y1: 18, floor: 3, ceil: 2, floorH: 0.02, ceilH: 1.95 },
@@ -410,21 +464,21 @@ const RAW_LEVELS = [
       '#KKKKKKK#KKKKKKKK#KKGGKKK#',
       '#Kb.q.cK#K.t..h.K#K.t.v.X#',
       '#K..w..D...w..i.K#K..o..K#',
-      '#K.m..tK#K..o...K#K.m.p.K#',
+      '#K.m.VtK#K..o..VK#K.m.p.K#',
       '#KKKKKKK#KKKDDKKK#KK3KKKK#',
-      '#K.a.p.K#K..t...K#K.....K#',
+      '#KJaYp.K#K..t...K#K..5..K#',
       '#KKK?KKK#K.G..G.K#K..t..K#',
       '#K...t.K#K.w..i.K#K.R..wK#',
       '#K.@...D...o..o..2..h...K#',
       '#K..p..D....k....2......G#',
       '#K.a.t.K#K.R..h.K#K..o..G#',
-      '#K.....K#K.G..G.K#K.v..rK#',
+      '#K..6..K#K.G..G.K#K.v..rK#',
       '#KKKKKKK#K..t...K#K..t..G#',
-      '#K.e.f.K#KKK11KKK#K.p.q.K#',
-      '#KK?KKKK#K......K#K.m...K#',
+      '#KYe9f.K#KKK11KKK#K.p.q.K#',
+      '#KK?KKKK#K......K#K.m.V.K#',
       '#K.y..vD...h..w.K#KKKKKKK#',
-      '#K.t.o.K#K..R...K#K.e.k.K#',
-      '#K.m.p.K#K.t..q.D...a.q.K#',
+      '#K.t.o.K#K..R..7K#K4e.k.K#',
+      '#K.m.p.K#K.t..q.D...aYq.K#',
       '#KKKKKKK#KKKKKKKK#KKKKKKK#',
       '##########################',
     ],
@@ -447,23 +501,31 @@ const RAW_LEVELS = [
     fog: [15, 7, 16],
     fogDist: 14.0,
     startAngle: 0,
+    parTime: 150,
     bossRequired: false,
+    ambushes: [
+      {
+        trigger: 'ruby',
+        message: 'THE BOILER ROOM SCREAMS — NIGHTMARES POUR INTO THE WARD!',
+        spawns: [{ type: 'werewolf', x: 10.5, y: 15.5 }, { type: 'imp', x: 14.5, y: 15.5 }],
+      },
+    ],
     zones: [
       // Default ward interior (0.0m, 2.20m timber ceiling)
       { x0: 1, y0: 1, x1: 24, y1: 19, floor: 2, ceil: 1, floorH: 0.0, ceilH: 2.20 },
       // West Reception Lobby (0.0m, 2.10m)
       { x0: 1, y0: 8, x1: 6, y1: 12, floor: 2, ceil: 1, floorH: 0.0, ceilH: 2.10 },
       // Grand Central Ward Spine (0.0m, soaring 2.50m rafters!)
-      { x0: 7, y0: 7, x1: 18, y1: 13, floor: 2, ceil: 1, floorH: 0.0, ceilH: 2.50 },
+      { x0: 7, y0: 7, x1: 18, y1: 13, floor: 2, ceil: 1, floorH: 0.0, ceilH: 2.50, lightSpecial: 'flicker' },
       // NW Matron's Study & Library (+0.22m, 2.00m)
       { x0: 1, y0: 1, x1: 11, y1: 6, floor: 2, ceil: 1, floorH: 0.22, ceilH: 2.00 },
       // NE Stained-Glass Infirmary Chapel (+0.24m -> +0.46m altar, soaring 2.55m!)
-      { x0: 13, y0: 1, x1: 24, y1: 6, floor: 3, ceil: 2, floorH: 0.24, ceilH: 2.55 },
+      { x0: 13, y0: 1, x1: 24, y1: 6, floor: 3, ceil: 2, floorH: 0.24, ceilH: 2.55, lightSpecial: 'pulse' },
       { x0: 20, y0: 1, x1: 24, y1: 5, floor: 3, ceil: 2, floorH: 0.46, ceilH: 2.55 },
       // SW Secret Linen Storeroom (+0.22m, 1.85m)
       { x0: 1, y0: 14, x1: 5, y1: 19, floor: 2, ceil: 1, floorH: 0.22, ceilH: 1.85 },
       // South Sunken Coal Cellar & Boiler Vault (-0.24m, low 1.56m stone vault!)
-      { x0: 7, y0: 14, x1: 17, y1: 19, floor: 3, ceil: 2, floorH: -0.24, ceilH: 1.56 },
+      { x0: 7, y0: 14, x1: 17, y1: 19, floor: 3, ceil: 2, floorH: -0.24, ceilH: 1.56, lightSpecial: 'strobe' },
       // SE Secret Reliquary Cache (0.0m, 1.85m)
       { x0: 19, y0: 14, x1: 24, y1: 19, floor: 3, ceil: 2, floorH: 0.0, ceilH: 1.85 },
       // East Ruby Exit Cloister (+0.24m, 2.35m)
@@ -478,21 +540,21 @@ const RAW_LEVELS = [
       '#LLWLLLLLLLL#GGGGGGGGGGGG#',
       '#Lb.q..h..tL#G.t...R..v.yG',
       '#L..o..w...L#G..o..i....G#',
-      '#L.m..p....L#G.m..p..t..G#',
-      '#L....t..i.L#G..h.......G#',
+      '#L.m..p..V.L#G.m..p..t..G#',
+      '#L....t..i.L#G..h..V....G#',
       '#LLLLLLLLL.L#GGG.GGGGGGGG#',
       '#MMMMMMMMMDMMMMM1MMMMMMMM#',
       '#M...tM..t........tM..t.M#',
       '#M.@..D...w..k..w..3.o..M#',
       '#M..p.D....o...o...3..v.X#',
-      '#M.a..M..h........hM..m.M#',
+      '#M.a..M..h...6....hM..m.M#',
       '#MM?MMM..t........tMMM?MM#',
-      '#M.k.eMKKKKK22KKKKKM.f.eM#',
+      '#MYk.eMKKKKK22KKKKKM9f.eM#',
       '#M..c.MK..t....t..KM.a.qM#',
       '#M.p.mMK.w..o...h.KM..p.M#',
-      '#M....MK....R.....KM.k..M#',
+      '#M..5.MK....R.....KMJkY.M#',
       '#M.t..MK..i...v...KM..t.M#',
-      '#M.q..MK.r.m..p.t.KM.e..M#',
+      '#M.q..MK.r.m..p.t.KM.e7.M#',
       '#MMMMMMKKKKKKKKKKKKMMMMMM#',
       '##########################',
     ],
@@ -515,7 +577,15 @@ const RAW_LEVELS = [
     fog: [12, 8, 22],
     fogDist: 16.0,
     startAngle: -Math.PI / 2,
+    parTime: 165,
     bossRequired: false,
+    ambushes: [
+      {
+        trigger: 'ruby',
+        message: 'CITADEL WAR HORNS BLARE — REINFORCEMENTS SURGE INTO THE BAILEY!',
+        spawns: [{ type: 'werewolf', x: 13.5, y: 11.5 }, { type: 'reaper', x: 11.5, y: 13.5 }],
+      },
+    ],
     zones: [
       // Base Outer Bailey Courtyard (0.0m, open storm sky)
       { x0: 1, y0: 1, x1: 26, y1: 21, floor: 1, ceil: 0, floorH: 0.0, ceilH: 0 },
@@ -523,23 +593,23 @@ const RAW_LEVELS = [
       { x0: 8, y0: 18, x1: 19, y1: 21, floor: 3, ceil: 0, floorH: 0.44, ceilH: 0 },
       { x0: 8, y0: 17, x1: 19, y1: 17, floor: 3, ceil: 0, floorH: 0.22, ceilH: 0 },
       // Central Sunken Keep Moat & War Courtyard (-0.24m) with north/south landings (0.0m)
-      { x0: 9, y0: 9, x1: 18, y1: 15, floor: 3, ceil: 0, floorH: -0.24, ceilH: 0 },
+      { x0: 9, y0: 9, x1: 18, y1: 15, floor: 3, ceil: 0, floorH: -0.24, ceilH: 0, lightSpecial: 'dark' },
       { x0: 12, y0: 8, x1: 15, y1: 9, floor: 3, ceil: 0, floorH: 0.0, ceilH: 0 },
       { x0: 12, y0: 15, x1: 15, y1: 16, floor: 3, ceil: 0, floorH: 0.0, ceilH: 0 },
       // SW Bastion Tower (+0.22m, 2.05m stone roof) + smooth door step (+0.22m)
-      { x0: 1, y0: 16, x1: 7, y1: 21, floor: 3, ceil: 2, floorH: 0.22, ceilH: 2.05 },
+      { x0: 1, y0: 16, x1: 7, y1: 21, floor: 3, ceil: 2, floorH: 0.22, ceilH: 2.05, lightSpecial: 'flicker' },
       // SW Secret Armory Cache (+0.22m, 1.85m)
       { x0: 1, y0: 12, x1: 6, y1: 15, floor: 3, ceil: 2, floorH: 0.22, ceilH: 1.85 },
       // SE Garrison Barracks (+0.22m, 2.05m stone roof)
-      { x0: 20, y0: 16, x1: 26, y1: 21, floor: 3, ceil: 2, floorH: 0.22, ceilH: 2.05 },
+      { x0: 20, y0: 16, x1: 26, y1: 21, floor: 3, ceil: 2, floorH: 0.22, ceilH: 2.05, lightSpecial: 'flicker' },
       // West Brass-Locked Citadel Armory (+0.24m -> +0.46m loft, 2.25m ceiling)
       { x0: 1, y0: 1, x1: 6, y1: 10, floor: 3, ceil: 2, floorH: 0.24, ceilH: 2.25 },
       { x0: 1, y0: 1, x1: 5, y1: 4, floor: 3, ceil: 2, floorH: 0.46, ceilH: 2.25 },
       // East Silver-Locked Stained-Glass War Hall (+0.24m -> +0.46m dais, soaring 2.55m!)
-      { x0: 21, y0: 1, x1: 26, y1: 14, floor: 3, ceil: 2, floorH: 0.24, ceilH: 2.55 },
+      { x0: 21, y0: 1, x1: 26, y1: 14, floor: 3, ceil: 2, floorH: 0.24, ceilH: 2.55, lightSpecial: 'pulse' },
       { x0: 22, y0: 1, x1: 26, y1: 4, floor: 3, ceil: 2, floorH: 0.46, ceilH: 2.55 },
       // North Ruby-Locked Inner Keep & Citadel Exit (+0.24m -> +0.48m altar, soaring 2.65m!)
-      { x0: 9, y0: 1, x1: 18, y1: 7, floor: 3, ceil: 2, floorH: 0.24, ceilH: 2.65 },
+      { x0: 9, y0: 1, x1: 18, y1: 7, floor: 3, ceil: 2, floorH: 0.24, ceilH: 2.65, lightSpecial: 'pulse' },
       { x0: 11, y0: 1, x1: 16, y1: 4, floor: 3, ceil: 2, floorH: 0.48, ceilH: 2.65 },
     ],
     lifts: [
@@ -553,21 +623,21 @@ const RAW_LEVELS = [
       '#S..v.S##S..v..R..S##G.v..G#',
       '#S.m.qS##S..o..o..S##G..o.G#',
       '#S..o.S##S.p....q.S##G.R..G#',
-      '#S.R..S##S..t..t..S##G.m.pG#',
+      '#S.R..S##S..t.Vt..S##G.m.pG#',
       '#S.h..S##SSSS33SSSS##G..h.G#',
       '#S..p.S#..w......w..#G..t.G#',
       '#S.t..1...t......t...2.i..G#',
       '#SSSSSS#..w..o...w..#G..w.G#',
       '#SSSSSS#.....k......#GGG?GG#',
-      '#S.k.fS#..i......i..#G.e.kG#',
+      '#SYk9fS#..i......i..#GJeYkG#',
       '#S.e.qS#..t..o...t..#G.a.qG#',
-      '#S.a..S#..h......h..#GGGGGG#',
-      '#SSS?SS#............#SSSSSS#',
+      '#S.a.6S#..h......h..#GGGGGG#',
+      '#SSS?SS#.....7......#SSSSSS#',
       '#S..t.S#^^........^^#S.t..S#',
       '#S.w..S#..j......j..#S..h.S#',
       '#S..o.S#............#S.o..S#',
       '#S.h..D......p......D..w..S#',
-      '#Sb.m.S#..q..@..m...#S.m.pS#',
+      '#Sb.m.S#..q..@..m...#S5mVpS#',
       '#SSSSSS#....t..t....#SSSSSS#',
       '############################',
     ],
@@ -590,7 +660,15 @@ const RAW_LEVELS = [
     fog: [12, 8, 22],
     fogDist: 15.5,
     startAngle: -Math.PI / 2,
+    parTime: 160,
     bossRequired: false,
+    ambushes: [
+      {
+        trigger: 'brass',
+        message: 'THE HEDGE MAZE CLOSES IN — PACK AMBUSH!',
+        spawns: [{ type: 'wolf', x: 6.5, y: 11.5 }, { type: 'huntsman', x: 6.5, y: 8.5 }],
+      },
+    ],
     zones: [
       // Main Outdoor Manor Grounds (0.0m, open storm sky)
       { x0: 1, y0: 1, x1: 24, y1: 19, floor: 1, ceil: 0, floorH: 0.0, ceilH: 0 },
@@ -603,13 +681,13 @@ const RAW_LEVELS = [
       { x0: 11, y0: 6, x1: 14, y1: 7, floor: 3, ceil: 0, floorH: 0.0, ceilH: 0 },
       { x0: 10, y0: 13, x1: 15, y1: 13, floor: 3, ceil: 0, floorH: 0.0, ceilH: 0 },
       // West Claw-Marked Hedge Maze (0.0m, mossy forest floor!) + smooth threshold step to South Overlook (+0.22m)
-      { x0: 1, y0: 7, x1: 7, y1: 19, floor: 0, ceil: 0, floorH: 0.0, ceilH: 0 },
+      { x0: 1, y0: 7, x1: 7, y1: 19, floor: 0, ceil: 0, floorH: 0.0, ceilH: 0, lightSpecial: 'dark' },
       { x0: 7, y0: 16, x1: 7, y1: 16, floor: 3, ceil: 0, floorH: 0.22, ceilH: 0 },
       // NW Stone Guardhouse Armory (+0.22m -> +0.46m, 2.05m vaulted roof)
-      { x0: 1, y0: 1, x1: 7, y1: 6, floor: 3, ceil: 2, floorH: 0.22, ceilH: 2.05 },
+      { x0: 1, y0: 1, x1: 7, y1: 6, floor: 3, ceil: 2, floorH: 0.22, ceilH: 2.05, lightSpecial: 'flicker' },
       { x0: 1, y0: 1, x1: 4, y1: 4, floor: 3, ceil: 2, floorH: 0.46, ceilH: 2.05 },
       // East Stained-Glass Conservatory (+0.24m, soaring 2.35m roof!) + east plaza step (0.0m)
-      { x0: 18, y0: 7, x1: 24, y1: 19, floor: 3, ceil: 2, floorH: 0.24, ceilH: 2.35 },
+      { x0: 18, y0: 7, x1: 24, y1: 19, floor: 3, ceil: 2, floorH: 0.24, ceilH: 2.35, lightSpecial: 'pulse' },
       { x0: 17, y0: 6, x1: 18, y1: 6, floor: 3, ceil: 0, floorH: 0.0, ceilH: 0 },
       // NE Manor Approach Gatehouse (+0.22m -> +0.46m Exit Steps)
       { x0: 8, y0: 1, x1: 24, y1: 5, floor: 3, ceil: 0, floorH: 0.22, ceilH: 0 },
@@ -623,10 +701,10 @@ const RAW_LEVELS = [
     rows: [
       '##########################',
       '#SSSSSSS#SSGGXGGSS#SSSSSS#',
-      '#Sr.e.vS#S.t...t.S#S.f.kS#',
+      '#Sr.e.vS#S.t...t.S#SYf9kS#',
       '#S..o..S#S..v.R..S#S..q.S#',
       '#S.m.p.S#S..o.o..S#S?SSSS#',
-      '#SS2SSSS#SSS33SSSS#S....S#',
+      '#SS2SSSS#SSS33SSSS#S..5.S#',
       '#..t....#....t.......h..S#',
       '#BB#BB..#..w...w..#SS1SSS#',
       '#..w.#..#.t.....t.#G.t..G#',
@@ -634,13 +712,13 @@ const RAW_LEVELS = [
       '#.#b.#....o..k..o.#G.o..G#',
       '#.##B#..#...h.h...#G..i.G#',
       '#..p.#..#.t.....t.#G.w.yG#',
-      '#..T.#..#..w...w..#G.m.pG#',
+      '#..T.#..#..w...w..#G.mVpG#',
       '###..###^^.......^^GGGGGG#',
       '#..j.m.#..j.....j.#C.a.qC#',
       '#..w...D.....@....D..h..C#',
-      '#..a.p.#..p..t..q.#C.p.mC#',
-      '#?#BB###..........#C....C#',
-      '#k..e.m#...t...t..#CCCCCC#',
+      '#..a.p.#..p..t..q.#C6p.mC#',
+      '#?#BB###....7.....#C..V.C#',
+      '#kJYe.m#...t...t..#CCCCCC#',
       '##########################',
     ],
   },
@@ -662,22 +740,30 @@ const RAW_LEVELS = [
     fog: [18, 7, 13],
     fogDist: 14.0,
     startAngle: 0,
+    parTime: 180,
     bossRequired: true,
     bossDoor: '19,18',
+    ambushes: [
+      {
+        trigger: 'ruby',
+        message: 'THE MANOR LIGHTS FLICKER — THE WOLF\'S HONOR GUARD APPEARS!',
+        spawns: [{ type: 'werewolf', x: 12.5, y: 10.5 }, { type: 'reaper', x: 15.5, y: 9.5 }],
+      },
+    ],
     zones: [
       // Soaring 2.45m Grand Central Foyer (x=7..18)
-      { x0: 7, y0: 1, x1: 18, y1: 12, floor: 2, ceil: 1, floorH: 0.0, ceilH: 2.45 },
+      { x0: 7, y0: 1, x1: 18, y1: 12, floor: 2, ceil: 1, floorH: 0.0, ceilH: 2.45, lightSpecial: 'flicker' },
       // West Entry Vestibule & Formal Dining Hall (+0.22m, 2.05m ceiling)
       { x0: 1, y0: 1, x1: 6, y1: 11, floor: 2, ceil: 1, floorH: 0.22, ceilH: 2.05 },
       // Sunken Stone Wine Cellar & Secret Armory (-0.26m, low 1.56m stone vault!)
-      { x0: 1, y0: 12, x1: 6, y1: 19, floor: 3, ceil: 2, floorH: -0.26, ceilH: 1.56 },
+      { x0: 1, y0: 12, x1: 6, y1: 19, floor: 3, ceil: 2, floorH: -0.26, ceilH: 1.56, lightSpecial: 'dark' },
       { x0: 1, y0: 12, x1: 6, y1: 12, floor: 3, ceil: 2, floorH: 0.0, ceilH: 1.80 },
       { x0: 6, y0: 16, x1: 6, y1: 16, floor: 3, ceil: 2, floorH: -0.12, ceilH: 1.95 },
       // East Raised Library & Two-Tier Gallery (+0.24m -> +0.46m, 2.25m ceiling)
       { x0: 19, y0: 1, x1: 24, y1: 13, floor: 2, ceil: 1, floorH: 0.24, ceilH: 2.25 },
       { x0: 21, y0: 6, x1: 24, y1: 11, floor: 2, ceil: 1, floorH: 0.46, ceilH: 2.25 },
       // GRANDMA'S GRAND PARLOR BOSS ARENA (Soaring 2.70m rafters + raised +0.28m boss dais!)
-      { x0: 7, y0: 13, x1: 18, y1: 19, floor: 2, ceil: 1, floorH: 0.0, ceilH: 2.70 },
+      { x0: 7, y0: 13, x1: 18, y1: 19, floor: 2, ceil: 1, floorH: 0.0, ceilH: 2.70, lightSpecial: 'pulse' },
       { x0: 11, y0: 15, x1: 14, y1: 18, floor: 2, ceil: 1, floorH: 0.28, ceilH: 2.70 },
       // Grandma's Raised Sanctuary Alcove (+0.24m)
       { x0: 19, y0: 14, x1: 24, y1: 19, floor: 2, ceil: 1, floorH: 0.24, ceilH: 2.15 },
@@ -698,15 +784,15 @@ const RAW_LEVELS = [
       '#L.b..M.....t......M..rLM#',
       '#L..p.M..R......w..M.a.LM#',
       '#LM?MMM............MM?MLM#',
-      '#M.k.eM..o......o..M.f.eM#',
+      '#MYkJeM..o......o..M9fYeM#',
       '#M..a.MMMMMM33MMMMMM.m.pM#',
       '#MMDMMM.t........t.MMMMMM#',
       '#M.m..M..m..p..q...M....M#',
       '#M..o.M.....Z......M.t..M#',
-      '#M.w..D..o......o..M....M#',
-      '#M.p..M.....t......I..g.M#',
-      '#M.q..M.t........t.D..tXM#',
-      '#M.a.eM..m..p..e...M....M#',
+      '#M.w..D..o..6...o..M....M#',
+      '#M.p.VM.....t......I..g.M#',
+      '#M.q.4M.t........t.D..tXM#',
+      '#M5a.eM..m..p..e...M..Y.M#',
       '#MMWMMMMMMMMMMMMMMMMMMWMM#',
     ],
   },
@@ -777,7 +863,7 @@ const RAW_LEVELS = [
       '#.m.............p.#',
       '#...j.........j...#',
       'S..^^.........^^..S',
-      'S.................S',
+      'S.....6.....7.....S',
       'G.....o.....o.....G',
       'G..t...........t..G',
       'S.......t.t.......S',
@@ -785,7 +871,7 @@ const RAW_LEVELS = [
       'S.......t.t.......S',
       'G..t...........t..G',
       'G.....o.....o.....G',
-      'S.................S',
+      'S.....V.....V.....S',
       'S..^^.........^^..S',
       '#...j.........j...#',
       '#.p......@......m.#',
@@ -839,8 +925,10 @@ export function parseLevel(index) {
         row.push(tile);
         if ((tile >= 10 && tile <= 13) || tile === 25) {
           const lock = tile === 11 ? 'brass' : tile === 12 ? 'silver' : tile === 13 ? 'ruby' : tile === 25 ? 'switch' : null;
+          // Authentic DOOM Vertical-Rising Iron Gates for locked/switch portals; Wolf3D horizontal timber doors for 'D'!
+          const style = (tile === 11 || tile === 12 || tile === 13 || tile === 25) ? 'vertical' : 'horizontal';
           doors.set(`${x},${y}`, {
-            x, y, tile, lock, open: 0, state: 'closed', timer: 0,
+            x, y, tile, lock, style, open: 0, state: 'closed', timer: 0,
           });
         } else if (tile === 15) {
           secrets.add(`${x},${y}`);
@@ -931,7 +1019,7 @@ export function parseLevel(index) {
 
   const defaultCeilCode = raw.outdoor ? 0 : (raw.ceilTex === 'stone' ? 2 : 1);
   const defaultCeilH = raw.outdoor ? 0 : 2.1;
-  const { floorGrid, ceilGrid, floorHGrid, ceilHGrid } = buildSectorGrids(w, h, defaultCeilCode, defaultCeilH, raw.zones);
+  const { floorGrid, ceilGrid, floorHGrid, ceilHGrid, lightSpecialGrid } = buildSectorGrids(w, h, defaultCeilCode, defaultCeilH, raw.zones);
 
   const lifts = (raw.lifts || []).map((lf, idx) => ({
     id: idx + 1,
@@ -1008,6 +1096,9 @@ export function parseLevel(index) {
     arenaBarrels: raw.arenaBarrels || [],
     floorTex: raw.floorTex,
     ceilTex: raw.ceilTex,
+    skyTex: raw.skyTex || (raw.episode === 2 ? 'witch_mire' : 'storm'),
+    parTime: raw.parTime || 140,
+    ambushes: (raw.ambushes || []).map((a) => ({ ...a, triggered: false })),
     ambient: raw.ambient,
     fog: raw.fog,
     fogDist: raw.fogDist,
@@ -1019,6 +1110,8 @@ export function parseLevel(index) {
     ceilGrid,
     floorHGrid,
     ceilHGrid,
+    lightSpecialGrid,
+    pushwalls: new Map(),
     lifts,
     crushers,
     teleporters,

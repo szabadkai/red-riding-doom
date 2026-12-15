@@ -921,4 +921,128 @@ export class SoundEngine {
     this._noise(0.22, 3200, 1200, 'bandpass', 0.34, 0, 1.4, 0.2);
     this._tone(125, 65, 0.14, 'sawtooth', 0.22, 0, 0.15, true);
   }
+
+  playPushwall() {
+    this.unlock();
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    // Heavy Wolfenstein 3D / DOOM stone-slab sliding rumble!
+    this._noise(1.05, 310, 115, 'lowpass', 0.56, 0, 1.4, 0.45, true);
+    this._tone(64, 42, 0.95, 'triangle', 0.36, 0, 0.35, true);
+    this._noise(0.45, 920, 440, 'bandpass', 0.22, 0.12, 2.2, 0.3);
+  }
+
+  playTreasure() {
+    this.unlock();
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    // Crisp sparkling Wolf3D golden chalice & ruby chime!
+    this._tone(659.25, 659.25, 0.14, 'sine', 0.26, 0, 0.55);
+    this._tone(880.0, 880.0, 0.16, 'sine', 0.26, 0.055, 0.6);
+    this._tone(1318.5, 1318.5, 0.28, 'triangle', 0.28, 0.11, 0.7);
+  }
+
+  playUrnSmash() {
+    this.unlock();
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    // Crisp Hexen terracotta pottery & bone urn shatter!
+    this._noise(0.09, 3600, 1400, 'highpass', 0.48, 0, 1.8, 0.3);
+    this._noise(0.18, 1950, 520, 'bandpass', 0.44, 0.02, 2.4, 0.35);
+    this._tone(290, 95, 0.12, 'triangle', 0.32, 0, 0.2);
+  }
+
+  playArtifactSelect() {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    this._tone(520, 680, 0.06, 'triangle', 0.18, 0, 0.25);
+  }
+
+  playArtifactUse(kind) {
+    this.unlock();
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    if (kind === 'flask') {
+      this._tone(340, 580, 0.16, 'sine', 0.32, 0, 0.45);
+      this._tone(580, 880, 0.22, 'triangle', 0.26, 0.08, 0.55);
+      this._noise(0.14, 1400, 2600, 'bandpass', 0.16, 0, 2.0);
+    } else if (kind === 'repulsion') {
+      // Resonant Silver Repulsion Bell + thunderous force shockwave!
+      this.duckMusic(0.4, 0.5);
+      this._tone(120, 28, 0.38, 'sine', 0.85, 0, 0.55, true);
+      this._tone(987.77, 960, 0.55, 'sine', 0.34, 0, 0.85);
+      this._tone(1479.98, 1460, 0.48, 'triangle', 0.24, 0.01, 0.85);
+      this._noise(0.28, 3400, 620, 'bandpass', 0.55, 0, 1.4, 0.6);
+    } else if (kind === 'flechette') {
+      this._noise(0.14, 1200, 2600, 'bandpass', 0.26, 0, 1.8);
+      this._tone(240, 140, 0.12, 'sine', 0.24);
+    } else if (kind === 'flechette_burst') {
+      this._noise(0.11, 4200, 1800, 'highpass', 0.45, 0, 1.8, 0.35);
+      this._noise(0.65, 2200, 680, 'bandpass', 0.42, 0.04, 1.3, 0.45);
+      this._tone(160, 55, 0.2, 'sine', 0.42, 0, 0.3);
+    } else if (kind === 'ward') {
+      this._tone(220, 330, 0.35, 'triangle', 0.32, 0, 0.65);
+      this._tone(330, 440, 0.42, 'sine', 0.28, 0.08, 0.7);
+    } else if (kind === 'tome') {
+      // Heretic Tome of Power booming dark cathedral chord!
+      this.duckMusic(0.6, 0.42);
+      this._tone(73.42, 73.42, 0.65, 'sine', 0.75, 0, 0.65, true);
+      this._tone(146.83, 293.66, 0.55, 'sawtooth', 0.3, 0.02, 0.75, true);
+      this._tone(220.0, 440.0, 0.58, 'triangle', 0.3, 0.05, 0.8);
+      this._tone(349.23, 587.33, 0.64, 'sine', 0.26, 0.09, 0.85);
+    }
+  }
+
+  playAmbushTrap() {
+    this.unlock();
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    this.duckMusic(0.65, 0.45);
+    this._tone(92, 34, 0.62, 'sawtooth', 0.48, 0, 0.65, true);
+    this._noise(0.55, 480, 140, 'lowpass', 0.56, 0.04, 1.2, 0.55, true);
+    this._tone(138.59, 69.3, 0.52, 'triangle', 0.34, 0.08, 0.7);
+  }
+
+  playTallyTick() {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    this._tone(780, 560, 0.028, 'triangle', 0.14);
+  }
+
+  playTallyStamp() {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    this._tone(155, 44, 0.14, 'sine', 0.52, 0, 0.25, true);
+    this._noise(0.08, 1800, 480, 'bandpass', 0.32, 0, 1.6, 0.3);
+  }
+
+  playAmbientAccent(kind = 'wind') {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    if (kind === 'bell') {
+      // Distant haunted gothic church bell toll!
+      this._tone(196.0, 194.5, 1.65, 'sine', 0.12, 0, 0.85);
+      this._tone(392.0, 389.0, 1.15, 'triangle', 0.07, 0, 0.85);
+      this._tone(466.16, 463.0, 0.85, 'sine', 0.05, 0.01, 0.85);
+    } else if (kind === 'howl') {
+      // Eerie far-off Darkwood wolf howl!
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(220, now);
+      osc.frequency.exponentialRampToValueAtTime(340, now + 0.45);
+      osc.frequency.exponentialRampToValueAtTime(275, now + 1.15);
+      osc.frequency.exponentialRampToValueAtTime(185, now + 1.65);
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 520;
+      bp.Q.value = 2.4;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.1, now + 0.32);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 1.68);
+      osc.connect(bp).connect(g).connect(this._destNode(0.85));
+      osc.start(now);
+      osc.stop(now + 1.72);
+    } else if (kind === 'swamp') {
+      // Bubbling Witch's Mire cauldron/acid bog pop + eerie marsh breeze!
+      this._tone(160, 420, 0.09, 'sine', 0.09, 0, 0.45);
+      this._tone(210, 520, 0.08, 'sine', 0.07, 0.14, 0.45);
+      this._noise(1.1, 420, 220, 'bandpass', 0.07, 0, 1.8, 0.6);
+    } else {
+      // Haunted howling midnight wind gust!
+      this._noise(1.6, 260, 620, 'bandpass', 0.09, 0, 3.2, 0.7);
+    }
+  }
 }

@@ -508,6 +508,7 @@ export async function loadTextures() {
     door: 'assets/textures/wall_door.png',
     cobble: 'assets/textures/floor_cobble.png',
     sky: 'assets/textures/sky_storm.png',
+    sky_witch_mire: 'assets/textures/sky_witch_mire.png',
     witch_mire: 'assets/textures/wall_witch_mire.png',
     frost_ice: 'assets/textures/wall_frost_ice.png',
     cloud_keep: 'assets/textures/wall_cloud_keep.png',
@@ -619,8 +620,12 @@ export async function loadTextures() {
     iron: makeCeilIron(303),
   };
 
-  // Chunky retro VGA-dithered 320x64 storm skybox!
+  // Chunky retro VGA-dithered 320x64 biome skyboxes!
   const sky = imgToRetroSurface(imgs.sky, 320, 64, { levels: 12, contrast: 1.2, sat: 1.16, dither: 22, sharpen: 0.25 });
+  const skyWitchMire = imgs.sky_witch_mire
+    ? imgToRetroSurface(imgs.sky_witch_mire, 320, 64, { levels: 12, contrast: 1.22, sat: 1.2, dither: 22, sharpen: 0.28 })
+    : sky;
+  const skies = { storm: sky, witch_mire: skyWitchMire };
 
-  return { size: TEX_SIZE, walls, animWalls, floors, ceilings, sky };
+  return { size: TEX_SIZE, walls, animWalls, floors, ceilings, sky, skies };
 }

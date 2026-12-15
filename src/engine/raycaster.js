@@ -19,6 +19,7 @@ export const LOW_WALL_TILE = 17;
 export const SWITCH_OFF_TILE = 23;
 export const SWITCH_ON_TILE = 24;
 export const SWITCH_DOOR_TILE = 25;
+export const PUSHWALL_TILE = 26;
 
 // 4x4 Ordered Bayer matrix scaled for 1993 VGA 5-bit color-depth dithering!
 const BAYER_LUT = new Int8Array([
@@ -98,7 +99,7 @@ export class Raycaster {
     this.midHits = Array.from({ length: VIEW_W }, () => []);
   }
 
-  updateLightmap(level, doors, lights, ambientRGB) {
+  updateLightmap(level, doors, lights, ambientRGB, time = 0, ambushAlarm = 0, playerX = 0, playerY = 0) {
     const w = level.w * this.lmScale;
     const h = level.h * this.lmScale;
     if (w !== this.lmW || h !== this.lmH) {
@@ -117,8 +118,14 @@ export class Raycaster {
     lmB.fill(ambientRGB[2]);
 
     const invS = 1 / this.lmScale;
+    const cullFar = lights.length > 26;
     for (let i = 0; i < lights.length; i++) {
       const L = lights[i];
+      if (cullFar) {
+        const pdx = L.x - playerX;
+        const pdy = L.y - playerY;
+        if (pdx * pdx + pdy * pdy > 290) continue;
+      }
       const rad = L.radius;
       const radSq = rad * rad;
       const x0 = Math.max(0, Math.floor((L.x - rad) * this.lmScale));
@@ -160,6 +167,44 @@ export class Raycaster {
           lmR[idx] += L.r * atten;
           lmG[idx] += L.g * atten;
           lmB[idx] += L.b * atten;
+        }
+      }
+    }
+
+    // Authentic 1993 DOOM Sector Light Specials (Flicker / Pulse / Strobe / Dark Alcoves + Ambush Crimson Alarm!)
+    const lsGrid = level.lightSpecialGrid;
+    if (lsGrid || ambushAlarm > 0.02) {
+      const fTick = Math.floor(time * 9.5);
+      const flickHash = ((fTick * 1103515245 + 12345) >>> 16) & 15;
+      const flickMul = flickHash < 3 ? 0.54 : flickHash < 6 ? 0.78 : 1.08;
+      const pulseMul = 0.74 + 0.36 * (0.5 + 0.5 * Math.sin(time * 2.6));
+      const strobeOn = (Math.floor(time * 3.2) % 4) === 0;
+      const strobeMul = strobeOn ? 1.24 : 0.46;
+      const alarmPulse = ambushAlarm > 0.02 ? Math.min(1, ambushAlarm) * (0.55 + 0.45 * Math.sin(time * 13.5)) : 0;
+
+      for (let gy = 0; gy < h; gy++) {
+        const ty = gy >> 1;
+        const lsRow = lsGrid ? lsGrid[ty] : null;
+        const row = gy * w;
+        for (let gx = 0; gx < w; gx++) {
+          const idx = row + gx;
+          if (lsRow) {
+            const sp = lsRow[gx >> 1];
+            if (sp === 1) {
+              lmR[idx] *= flickMul; lmG[idx] *= flickMul; lmB[idx] *= flickMul;
+            } else if (sp === 2) {
+              lmR[idx] *= pulseMul; lmG[idx] *= pulseMul; lmB[idx] *= pulseMul;
+            } else if (sp === 3) {
+              lmR[idx] *= strobeMul; lmG[idx] *= strobeMul; lmB[idx] *= strobeMul;
+            } else if (sp === 4) {
+              lmR[idx] *= 0.62; lmG[idx] *= 0.62; lmB[idx] *= 0.72;
+            }
+          }
+          if (alarmPulse > 0) {
+            lmR[idx] = lmR[idx] * (1 + alarmPulse * 0.42) + alarmPulse * 0.16;
+            lmG[idx] *= (1 - alarmPulse * 0.38);
+            lmB[idx] *= (1 - alarmPulse * 0.36);
+          }
         }
       }
     }
@@ -221,6 +266,9 @@ export class Raycaster {
     const openAmt = door ? door.open : 0;
     const orient = door ? door.orient : 'EW';
     const slideDir = door ? (door.slideDir || 1) : 1;
+    const isVert = !!(door && door.style === 'vertical');
+    if (isVert && openAmt >= 0.985) return null;
+
     if (orient === 'EW') {
       if (Math.abs(rayDirY) < 1e-6) return null;
       const t = (mapY + 0.5 - posY) / rayDirY;
@@ -228,6 +276,9 @@ export class Raycaster {
       const hx = posX + t * rayDirX;
       const localU = hx - mapX;
       if (localU < 0 || localU > 1) return null;
+      if (isVert) {
+        return { dist: t, wallX: localU, side: 1, wx: hx, wy: mapY + 0.5, vertical: true, openAmt };
+      }
       if (slideDir >= 0) {
         if (localU < openAmt) return null;
         return { dist: t, wallX: localU - openAmt, side: 1, wx: hx, wy: mapY + 0.5 };
@@ -242,6 +293,9 @@ export class Raycaster {
       const hy = posY + t * rayDirY;
       const localU = hy - mapY;
       if (localU < 0 || localU > 1) return null;
+      if (isVert) {
+        return { dist: t, wallX: localU, side: 0, wx: mapX + 0.5, wy: hy, vertical: true, openAmt };
+      }
       if (slideDir >= 0) {
         if (localU < openAmt) return null;
         return { dist: t, wallX: localU - openAmt, side: 0, wx: mapX + 0.5, wy: hy };
@@ -249,6 +303,33 @@ export class Raycaster {
         if (localU > 1 - openAmt) return null;
         return { dist: t, wallX: localU + openAmt, side: 0, wx: mapX + 0.5, wy: hy };
       }
+    }
+  }
+
+  /**
+   * Wolfenstein 3D Receding Pushwall + DOOM Lowering Secret Block intersection!
+   */
+  static intersectPushwall(pw, mapX, mapY, posX, posY, rayDirX, rayDirY) {
+    if (!pw || pw.progress >= 0.99) return null;
+    const slide = Math.min(0.92, pw.progress * 1.12);
+    if (pw.dirY !== 0) {
+      if (Math.abs(rayDirY) < 1e-6) return null;
+      const planeY = pw.dirY < 0 ? (mapY + 1 - slide) : (mapY + slide);
+      const t = (planeY - posY) / rayDirY;
+      if (t <= 0.04) return null;
+      const hx = posX + t * rayDirX;
+      const localU = hx - mapX;
+      if (localU < 0 || localU > 1) return null;
+      return { dist: t, wallX: localU, side: 1, wx: hx, wy: planeY };
+    } else {
+      if (Math.abs(rayDirX) < 1e-6) return null;
+      const planeX = pw.dirX < 0 ? (mapX + 1 - slide) : (mapX + slide);
+      const t = (planeX - posX) / rayDirX;
+      if (t <= 0.04) return null;
+      const hy = posY + t * rayDirY;
+      const localU = hy - mapY;
+      if (localU < 0 || localU > 1) return null;
+      return { dist: t, wallX: localU, side: 0, wx: planeX, wy: hy };
     }
   }
 
@@ -267,6 +348,8 @@ export class Raycaster {
       time,
       lightning,
       lightningSeed,
+      ambushAlarm,
+      pushwalls,
       vgaDither,
       shakeX,
       shakeY,
@@ -287,7 +370,7 @@ export class Raycaster {
       ambBase[1] + lightning * 0.62,
       ambBase[2] + lightning * 0.78,
     ];
-    this.updateLightmap(level, doors, lights, amb);
+    this.updateLightmap(level, doors, lights, amb, time, ambushAlarm || 0, player.x, player.y);
 
     const posX = player.x;
     const posY = player.y;
@@ -307,7 +390,8 @@ export class Raycaster {
     const fogB = Math.min(255, level.fog[2] + lightning * 105);
     const fogDist = level.fogDist || 14.5;
 
-    const sky = this.textures.sky;
+    const skyKey = level.skyTex || (level.episode === 2 ? 'witch_mire' : 'storm');
+    const sky = this.textures.skies?.[skyKey] || this.textures.sky;
     const skyU32 = sky.u32;
     const floors = this.textures.floors;
     const ceilings = this.textures.ceilings;
@@ -666,17 +750,32 @@ export class Raycaster {
         if (dHit) {
           const dDist = dHit.dist;
           const doorTop = curFloorH + 1.15;
-          const syBot = Math.floor(horizon - ((curFloorH - eyeZ) * VIEW_H) / dDist);
           const syTop = Math.floor(horizon - ((doorTop - eyeZ) * VIEW_H) / dDist);
-          paintFlatSpan(x, Math.max(yTop, syBot + 1), yBot, curFloorH, true, curFloorTex, rayDirX, rayDirY, curX, curY);
-          if (curCeilH > 0) paintFlatSpan(x, yTop, Math.min(yBot, syTop - 1), curCeilH, false, curCeilTex, rayDirX, rayDirY, curX, curY);
-          else paintSkySpan(x, yTop, Math.min(yBot, syTop - 1));
           const texX = Math.min(texSize - 1, Math.max(0, Math.floor(dHit.wallX * texSize)));
           this.sampleLight(dHit.wx, dHit.wy, tmpLight);
           const fogF = Math.min(0.95, Math.max(0, (dDist - 1.6) / fogDist));
-          drawVerticalWallStrip(x, yTop, yBot, doorTop, curFloorH, dDist, walls[map[startMapY][startMapX]].u32, texX, tmpLight[0], tmpLight[1], tmpLight[2], fogF, true, true);
-          zBuffer[x] = dDist;
-          continue;
+          if (dHit.vertical) {
+            const lift = dHit.openAmt * (doorTop - curFloorH);
+            const raisedBot = curFloorH + lift;
+            const syRaisedBot = Math.floor(horizon - ((raisedBot - eyeZ) * VIEW_H) / dDist);
+            if (curCeilH > 0) paintFlatSpan(x, yTop, Math.min(yBot, syTop - 1), curCeilH, false, curCeilTex, rayDirX, rayDirY, curX, curY);
+            else paintSkySpan(x, yTop, Math.min(yBot, syTop - 1));
+            const clipTop = Math.max(yTop, syTop);
+            drawVerticalWallStrip(x, clipTop, yBot, doorTop + lift, raisedBot, dDist, walls[map[startMapY][startMapX]].u32, texX, tmpLight[0], tmpLight[1], tmpLight[2], fogF, false, true);
+            yTop = Math.max(yTop, syRaisedBot + 1);
+            if (yTop > yBot) {
+              zBuffer[x] = dDist;
+              continue;
+            }
+          } else {
+            const syBot = Math.floor(horizon - ((curFloorH - eyeZ) * VIEW_H) / dDist);
+            paintFlatSpan(x, Math.max(yTop, syBot + 1), yBot, curFloorH, true, curFloorTex, rayDirX, rayDirY, curX, curY);
+            if (curCeilH > 0) paintFlatSpan(x, yTop, Math.min(yBot, syTop - 1), curCeilH, false, curCeilTex, rayDirX, rayDirY, curX, curY);
+            else paintSkySpan(x, yTop, Math.min(yBot, syTop - 1));
+            drawVerticalWallStrip(x, yTop, yBot, doorTop, curFloorH, dDist, walls[map[startMapY][startMapX]].u32, texX, tmpLight[0], tmpLight[1], tmpLight[2], fogF, true, true);
+            zBuffer[x] = dDist;
+            continue;
+          }
         }
       }
 
@@ -728,8 +827,8 @@ export class Raycaster {
         let wallX = side === 0 ? hitWy : hitWx;
         wallX -= Math.floor(wallX);
 
-        // 2. SOLID WALL HIT!
-        if (cell !== 0 && !isDoorTile(cell) && !isSeeThroughWall(cell)) {
+        // 2. SOLID WALL HIT! (Skip doors, see-through mid-walls & active sliding Wolf3D pushwalls!)
+        if (cell !== 0 && cell !== PUSHWALL_TILE && !isDoorTile(cell) && !isSeeThroughWall(cell)) {
           const prevCell = map[curY]?.[curX] || 0;
           const isJamb = isDoorTile(prevCell);
           const renderTile = isJamb ? 2 : cell;
@@ -763,6 +862,38 @@ export class Raycaster {
           finalZ = edgeDist;
           yTop = yBot + 1;
           break;
+        }
+
+        // 2b. ACTIVE WOLFENSTEIN 3D SLIDING + DOOM LOWERING SECRET PUSHWALL!
+        if (cell === PUSHWALL_TILE && pushwalls) {
+          const pw = pushwalls.get(`${mapX},${mapY}`);
+          const pHit = Raycaster.intersectPushwall(pw, mapX, mapY, posX, posY, rayDirX, rayDirY);
+          if (pHit && yTop <= yBot) {
+            const pDist = pHit.dist;
+            const pwBase = Math.max(curFloorH, nextFloorH);
+            const fullTop = curCeilH > 0 ? curCeilH : (nextCeilH > 0 ? nextCeilH + 0.14 : pwBase + 1.48);
+            const sink = pw.progress > 0.56 ? Math.min(1, (pw.progress - 0.56) / 0.44) : 0;
+            const pwTop = pwBase + (fullTop - pwBase) * (1 - sink);
+            if (pwTop > pwBase + 0.02) {
+              const syPwBot = Math.floor(horizon - ((pwBase - eyeZ) * VIEW_H) / pDist);
+              const syPwTop = Math.floor(horizon - ((pwTop - eyeZ) * VIEW_H) / pDist);
+              if (syPwBot < yBot) {
+                paintFlatSpan(x, Math.max(yTop, syPwBot + 1), yBot, pwBase, true, getFloorTex(mapX, mapY), rayDirX, rayDirY, mapX, mapY);
+                yBot = Math.min(yBot, syPwBot);
+              }
+              const pTexX = Math.min(texSize - 1, Math.max(0, Math.floor(pHit.wallX * texSize)));
+              this.sampleLight(pHit.wx - rayDirX * 0.14, pHit.wy - rayDirY * 0.14, tmpLight);
+              const dc = pHit.side === 1 ? 0.78 : 1.0;
+              const fogF = Math.min(0.95, Math.max(0, (pDist - 1.6) / fogDist));
+              drawVerticalWallStrip(x, yTop, yBot, pwTop, pwBase, pDist, getWallU32(15), pTexX, tmpLight[0] * dc, tmpLight[1] * dc, tmpLight[2] * dc, fogF, true, false, true);
+              if (syPwTop <= yTop) {
+                finalZ = pDist;
+                yTop = yBot + 1;
+                break;
+              }
+              yBot = Math.min(yBot, syPwTop - 1);
+            }
+          }
         }
 
         // 3. MID-WALLS (See-Through Iron Grate 16 OR Low Mossy Garden Parapet Wall 17)
@@ -836,24 +967,48 @@ export class Raycaster {
             const dDist = dHit.dist;
             const syDoorTop = Math.floor(horizon - ((doorTopH - eyeZ) * VIEW_H) / dDist);
             const syDoorBot = Math.floor(horizon - ((doorBaseH - eyeZ) * VIEW_H) / dDist);
-            // Paint recessed doorframe ceiling underside between lintel edge and door panel!
-            if (syDoorTop > yTop) {
-              paintFlatSpan(x, yTop, Math.min(yBot, syDoorTop - 1), doorTopH, false, getCeilTex(mapX, mapY), rayDirX, rayDirY, mapX, mapY);
-              yTop = Math.max(yTop, syDoorTop);
-            }
-            // Paint threshold floor strip leading up to recessed door midpoint!
-            if (syDoorBot < yBot) {
-              paintFlatSpan(x, Math.max(yTop, syDoorBot + 1), yBot, doorBaseH, true, getFloorTex(mapX, mapY), rayDirX, rayDirY, mapX, mapY);
-              yBot = Math.min(yBot, syDoorBot);
-            }
             const dTexX = Math.min(texSize - 1, Math.max(0, Math.floor(dHit.wallX * texSize)));
             this.sampleLight(dHit.wx - rayDirX * 0.15, dHit.wy - rayDirY * 0.15, tmpLight);
             const dc = dHit.side === 1 ? 0.82 : 1.0;
             const fogF = Math.min(0.95, Math.max(0, (dDist - 1.6) / fogDist));
-            drawVerticalWallStrip(x, yTop, yBot, doorTopH, doorBaseH, dDist, walls[cell].u32, dTexX, tmpLight[0] * dc, tmpLight[1] * dc, tmpLight[2] * dc, fogF, true, true);
-            finalZ = dDist;
-            yTop = yBot + 1;
-            break;
+
+            if (dHit.vertical) {
+              // DOOM VERTICAL-RISING IRON GATE! Slides UP into the lintel, revealing claws & room floor underneath!
+              const lift = dHit.openAmt * (doorTopH - doorBaseH);
+              const raisedBot = doorBaseH + lift;
+              const syRaisedBot = Math.floor(horizon - ((raisedBot - eyeZ) * VIEW_H) / dDist);
+              if (syDoorTop > yTop) {
+                paintFlatSpan(x, yTop, Math.min(yBot, syDoorTop - 1), doorTopH, false, getCeilTex(mapX, mapY), rayDirX, rayDirY, mapX, mapY);
+                yTop = Math.max(yTop, syDoorTop);
+              }
+              if (yTop <= yBot && syRaisedBot >= yTop) {
+                drawVerticalWallStrip(x, yTop, yBot, doorTopH + lift, raisedBot, dDist, walls[cell].u32, dTexX, tmpLight[0] * dc, tmpLight[1] * dc, tmpLight[2] * dc, fogF, false, true);
+              }
+              if (syRaisedBot >= yBot) {
+                if (syDoorBot < yBot) {
+                  paintFlatSpan(x, Math.max(yTop, syDoorBot + 1), yBot, doorBaseH, true, getFloorTex(mapX, mapY), rayDirX, rayDirY, mapX, mapY);
+                }
+                finalZ = dDist;
+                yTop = yBot + 1;
+                break;
+              }
+              yTop = Math.max(yTop, syRaisedBot + 1);
+            } else {
+              // Paint recessed doorframe ceiling underside between lintel edge and door panel!
+              if (syDoorTop > yTop) {
+                paintFlatSpan(x, yTop, Math.min(yBot, syDoorTop - 1), doorTopH, false, getCeilTex(mapX, mapY), rayDirX, rayDirY, mapX, mapY);
+                yTop = Math.max(yTop, syDoorTop);
+              }
+              // Paint threshold floor strip leading up to recessed door midpoint!
+              if (syDoorBot < yBot) {
+                paintFlatSpan(x, Math.max(yTop, syDoorBot + 1), yBot, doorBaseH, true, getFloorTex(mapX, mapY), rayDirX, rayDirY, mapX, mapY);
+                yBot = Math.min(yBot, syDoorBot);
+              }
+              drawVerticalWallStrip(x, yTop, yBot, doorTopH, doorBaseH, dDist, walls[cell].u32, dTexX, tmpLight[0] * dc, tmpLight[1] * dc, tmpLight[2] * dc, fogF, true, true);
+              finalZ = dDist;
+              yTop = yBot + 1;
+              break;
+            }
           }
         }
 
