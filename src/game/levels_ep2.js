@@ -290,8 +290,8 @@ export const EP2_RAW_LEVELS = [
     ],
     crushers: [
       // 3 Real-Time Oscillating Spiked Iron Crushing Ceilings!
-      { x0: 9, y0: 9, x1: 10, y1: 11, highH: 2.25, lowH: 0.22, speed: 1.35, dwell: 1.2 },
-      { x0: 15, y0: 9, x1: 16, y1: 11, highH: 2.25, lowH: 0.22, speed: 1.55, dwell: 1.0 },
+      { x0: 9, y0: 9, x1: 10, y1: 10, highH: 2.25, lowH: 0.22, speed: 1.35, dwell: 1.2 },
+      { x0: 15, y0: 9, x1: 16, y1: 10, highH: 2.25, lowH: 0.22, speed: 1.55, dwell: 1.0 },
       { x0: 12, y0: 16, x1: 13, y1: 18, highH: 1.85, lowH: 0.02, speed: 1.25, dwell: 1.4 },
     ],
     rows: [
@@ -441,8 +441,8 @@ export const EP2_RAW_LEVELS = [
       { x0: 12, y0: 9, x1: 13, y1: 11, lowH: 0.0, highH: 0.42, speed: 0.35, autoCycle: true, dwell: 3.0 },
     ],
     crushers: [
-      { x0: 9, y0: 9, x1: 10, y1: 11, highH: 2.45, lowH: 0.22, speed: 1.4, dwell: 1.2 },
-      { x0: 15, y0: 9, x1: 16, y1: 11, highH: 2.45, lowH: 0.22, speed: 1.6, dwell: 1.1 },
+      { x0: 9, y0: 9, x1: 10, y1: 10, highH: 2.45, lowH: 0.22, speed: 1.4, dwell: 1.2 },
+      { x0: 15, y0: 9, x1: 16, y1: 10, highH: 2.45, lowH: 0.22, speed: 1.6, dwell: 1.1 },
     ],
     rows: [
       '##########################',
@@ -478,9 +478,10 @@ export const EP2_RAW_LEVELS = [
     shortName: 'BASILICA',
     name: 'E2M7: THE SUGAR-GLASS CATHEDRAL',
     story: 'You shattered the stained sugar-glass and claimed the Blood Moon Grimoire. Ahead roars the Oven Gauntlet.',
-    outdoor: false,
+    outdoor: true,
     hasLightning: false,
-    musicMode: 'e2m2',
+    skyTex: 'inferno',
+    musicMode: 'e2_oven',
     floorTex: 'stone',
     ceilTex: 'stone',
     ambient: [0.50, 0.42, 0.56],
@@ -501,11 +502,11 @@ export const EP2_RAW_LEVELS = [
       // South Narthex Entry (+0.44m -> +0.22m -> 0.0m)
       { x0: 8, y0: 18, x1: 19, y1: 21, floor: 3, ceil: 2, floorH: 0.44, ceilH: 2.35 },
       { x0: 8, y0: 17, x1: 19, y1: 17, floor: 3, ceil: 2, floorH: 0.22, ceilH: 2.35 },
-      // Central Soaring Cathedral Nave (2.70m ceiling!) flanked by Molten Magma Trenches (-0.22m, lava!)
-      { x0: 8, y0: 8, x1: 19, y1: 16, floor: 3, ceil: 2, floorH: 0.0, ceilH: 2.70, lightSpecial: 'pulse' },
-      { x0: 9, y0: 9, x1: 10, y1: 15, floor: 5, ceil: 2, floorH: -0.22, ceilH: 2.70 },
-      { x0: 17, y0: 9, x1: 18, y1: 15, floor: 5, ceil: 2, floorH: -0.22, ceilH: 2.70 },
-      { x0: 8, y0: 11, x1: 19, y1: 12, floor: 3, ceil: 2, floorH: 0.0, ceilH: 2.70 },
+      // Central Open-Air Ruined Cathedral Nave under Blazing Blood-Eclipse Sky, flanked by Molten Magma Trenches!
+      { x0: 8, y0: 8, x1: 19, y1: 16, floor: 3, ceil: 0, floorH: 0.0, ceilH: 0, lightSpecial: 'pulse' },
+      { x0: 9, y0: 9, x1: 10, y1: 15, floor: 5, ceil: 0, floorH: -0.22, ceilH: 0 },
+      { x0: 17, y0: 9, x1: 18, y1: 15, floor: 5, ceil: 0, floorH: -0.22, ceilH: 0 },
+      { x0: 8, y0: 11, x1: 19, y1: 12, floor: 3, ceil: 0, floorH: 0.0, ceilH: 0 },
       // SW Cloister (+0.22m) & SE Sacristy (+0.22m)
       { x0: 1, y0: 16, x1: 7, y1: 21, floor: 2, ceil: 1, floorH: 0.22, ceilH: 2.05, lightSpecial: 'flicker' },
       { x0: 20, y0: 16, x1: 26, y1: 21, floor: 2, ceil: 1, floorH: 0.22, ceilH: 2.05, lightSpecial: 'flicker' },
@@ -566,9 +567,10 @@ export const EP2_RAW_LEVELS = [
     shortName: 'GAUNTLET',
     name: 'E2M8: THE OVEN GAUNTLET',
     story: 'You tore through the furnace bulkhead and silenced the iron guard. Beyond the glowing archway waits Baba Yaga\'s Oven.',
-    outdoor: false,
+    outdoor: true,
     hasLightning: false,
-    musicMode: 'e2m2',
+    skyTex: 'inferno',
+    musicMode: 'e2_oven',
     floorTex: 'basalt',
     ceilTex: 'stone',
     ambient: [0.56, 0.36, 0.34],
@@ -585,8 +587,8 @@ export const EP2_RAW_LEVELS = [
       },
     ],
     zones: [
-      // Base molten lava floor (-0.22m, lava!) with raised basalt catwalks (0.0m)!
-      { x0: 1, y0: 1, x1: 24, y1: 19, floor: 5, ceil: 2, floorH: -0.22, ceilH: 2.35 },
+      // Base molten lava chasm open to the Blazing Blood-Eclipse Sky (-0.22m, lava!) with raised basalt catwalks!
+      { x0: 1, y0: 1, x1: 24, y1: 19, floor: 5, ceil: 0, floorH: -0.22, ceilH: 0 },
       // West Entry Bastion (0.0m)
       { x0: 1, y0: 7, x1: 6, y1: 13, floor: 8, ceil: 2, floorH: 0.0, ceilH: 2.15 },
       // Central Basalt Cross-Walkways (0.0m) over Lava!
@@ -605,8 +607,8 @@ export const EP2_RAW_LEVELS = [
       { x0: 12, y0: 9, x1: 13, y1: 11, lowH: 0.0, highH: 0.36, speed: 0.35, autoCycle: true, dwell: 3.0 },
     ],
     crushers: [
-      { x0: 9, y0: 9, x1: 10, y1: 11, highH: 2.45, lowH: 0.22, speed: 1.5, dwell: 1.1 },
-      { x0: 15, y0: 9, x1: 16, y1: 11, highH: 2.45, lowH: 0.22, speed: 1.65, dwell: 1.0 },
+      { x0: 9, y0: 9, x1: 10, y1: 10, highH: 2.45, lowH: 0.22, speed: 1.5, dwell: 1.1 },
+      { x0: 15, y0: 9, x1: 16, y1: 10, highH: 2.45, lowH: 0.22, speed: 1.65, dwell: 1.0 },
     ],
     rows: [
       '##########################',
@@ -644,7 +646,8 @@ export const EP2_RAW_LEVELS = [
     story: 'You shoved the Candy Witch straight into her own furnace and shattered the hex over the Witch\'s Mire! Ahead gleam the icy peaks of Episode 3: The Snow Queen\'s Spire.',
     outdoor: false,
     hasLightning: false,
-    musicMode: 'e2m2',
+    skyTex: 'inferno',
+    musicMode: 'e2_oven',
     floorTex: 'basalt',
     ceilTex: 'stone',
     ambient: [0.56, 0.44, 0.42],

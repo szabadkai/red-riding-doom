@@ -7,9 +7,9 @@
 // 5. Tome of the Blood Moon  (Heretic Tome of Power!)   -> 14s supercharged arcane alt-modes for ALL 8 weapons!
 
 import { packABGR } from '../assets/pixelArt.js';
-import { isDoorTile } from '../engine/raycaster.js';
-import { getFloorHeight } from './levels.js';
-import { isPointWalkable } from './enemies.js';
+import { isDoorTile } from '../engine/raycaster.js?v=polish';
+import { getFloorHeight } from './levels.js?v=polish';
+import { isPointWalkable } from './enemies.js?v=polish';
 
 export const ARTIFACT_ORDER = ['flask', 'repulsion', 'flechette', 'ward', 'tome'];
 
@@ -155,6 +155,7 @@ export function useActiveArtifact(game, forcedId = null) {
   } else if (artId === 'ward') {
     inv.counts.ward--;
     game.wardTimer = Math.max(game.wardTimer || 0, 28.0);
+    game.chillTimer = 0;
     game.pickupFlash = Math.max(game.pickupFlash, 0.65);
     audio.playArtifactUse('ward');
     game.showCallout('IRONBARK WARD — 28s!', '#7ef2a8', 1.45);

@@ -2,9 +2,9 @@
 // Features Red Riding Hood's painted 56x56 animated portrait, directional hit arcs,
 // boss bar, classic floating messages, and toggleable Automap!
 
-import { VIEW_W, VIEW_H, HUD_H, isDoorTile, isSeeThroughWall } from '../engine/raycaster.js';
-import { getWeaponDef } from './weapons.js';
-import { ARTIFACT_DEFS, getOwnedArtifacts } from './artifacts.js';
+import { VIEW_W, VIEW_H, HUD_H, isDoorTile, isSeeThroughWall } from '../engine/raycaster.js?v=polish';
+import { getWeaponDef } from './weapons.js?v=polish';
+import { ARTIFACT_DEFS, getOwnedArtifacts } from './artifacts.js?v=polish';
 
 function getPortraitTier(hp) {
   if (hp <= 0) return 'dead';
@@ -135,6 +135,14 @@ export function renderHudAndOverlays(ctx, game) {
     const rg = ctx.createRadialGradient(VIEW_W / 2, VIEW_H / 2, VIEW_H * 0.34, VIEW_W / 2, VIEW_H / 2, VIEW_W * 0.62);
     rg.addColorStop(0, 'rgba(180, 10, 26, 0)');
     rg.addColorStop(1, `rgba(215, 22, 42, ${pulse.toFixed(3)})`);
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  }
+  if (game.mode === 'playing' && (game.chillTimer || 0) > 0) {
+    const pulse = 0.18 + 0.06 * Math.sin(time * 8.0);
+    const rg = ctx.createRadialGradient(VIEW_W / 2, VIEW_H / 2, VIEW_H * 0.3, VIEW_W / 2, VIEW_H / 2, VIEW_W * 0.62);
+    rg.addColorStop(0, 'rgba(90, 195, 255, 0)');
+    rg.addColorStop(1, `rgba(115, 220, 255, ${pulse.toFixed(3)})`);
     ctx.fillStyle = rg;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   }
@@ -424,6 +432,16 @@ export function renderHudAndOverlays(ctx, game) {
       ctx.strokeRect(pos.x + 0.5, pos.y + 0.5, 55, 11);
       ctx.fillStyle = '#ff8a96';
       ctx.fillText(`RAGE ${Math.ceil(game.berserkTimer)}s`, pos.x + 4, pos.y + 9);
+    }
+    if ((game.chillTimer || 0) > 0) {
+      const pos = placeBadge(56);
+      ctx.fillStyle = 'rgba(10, 34, 52, 0.88)';
+      ctx.fillRect(pos.x, pos.y, 56, 12);
+      ctx.strokeStyle = '#7ce2ff';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(pos.x + 0.5, pos.y + 0.5, 55, 11);
+      ctx.fillStyle = '#b4f0ff';
+      ctx.fillText(`CHILL ${Math.ceil(game.chillTimer)}s`, pos.x + 4, pos.y + 9);
     }
 
     // HEXEN TACTICAL ARTIFACT BELT WIDGET (Bottom-Right corner above status bar!)

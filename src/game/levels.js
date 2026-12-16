@@ -3,7 +3,7 @@
 // Features per-tile variable floor elevation, real-time moving stone lifts, oscillating iron crushers,
 // toxic acid bogs, molten oven lava, glowing teleport rune pads, shootable/push switches, and multi-key secrets!
 
-import { EP2_RAW_LEVELS } from './levels_ep2.js?v=trinity';
+import { EP2_RAW_LEVELS } from './levels_ep2.js?v=polish';
 
 export const EPISODES = [
   { id: 1, code: 'EP1', name: 'GRIMM WOODS', subtitle: 'The Big Bad Wolf', startIndex: 0, count: 9, unlocked: true },
@@ -465,7 +465,7 @@ const RAW_LEVELS = [
       '#Kb.q.cK#K.t..h.K#K.t.v.X#',
       '#K..w..D...w..i.K#K..o..K#',
       '#K.m.VtK#K..o..VK#K.m.p.K#',
-      '#KKKKKKK#KKKDDKKK#KK3KKKK#',
+      '#KKKK$KK#KKKDDKKK#KK3KKKK#',
       '#KJaYp.K#K..t...K#K..5..K#',
       '#KKK?KKK#K.G..G.K#K..t..K#',
       '#K...t.K#K.w..i.K#K.R..wK#',
@@ -478,7 +478,7 @@ const RAW_LEVELS = [
       '#KK?KKKK#K......K#K.m.V.K#',
       '#K.y..vD...h..w.K#KKKKKKK#',
       '#K.t.o.K#K..R..7K#K4e.k.K#',
-      '#K.m.p.K#K.t..q.D...aYq.K#',
+      '#K.m.p.K#K.t..q.=...aYq.K#',
       '#KKKKKKK#KKKKKKKK#KKKKKKK#',
       '##########################',
     ],
@@ -494,7 +494,7 @@ const RAW_LEVELS = [
     story: 'Every haunted ward is cleared and the coal cellar is smoking. Ahead rises the iron curtain of the Briarwatch Fortress.',
     outdoor: false,
     hasLightning: false,
-    musicMode: 'e1m3',
+    musicMode: 'e1_fortress',
     floorTex: 'wood',
     ceilTex: 'wood',
     ambient: [0.46, 0.40, 0.54],
@@ -570,7 +570,7 @@ const RAW_LEVELS = [
     story: 'You shattered the Briarwatch garrison and raised the inner portcullis. Ahead sprawl the storm-swept grounds of the Moonlit Estate.',
     outdoor: true,
     hasLightning: true,
-    musicMode: 'e1m2',
+    musicMode: 'e1_fortress',
     floorTex: 'cobble',
     ceilTex: 'stone',
     ambient: [0.48, 0.46, 0.68],
@@ -616,12 +616,16 @@ const RAW_LEVELS = [
       // Central War Courtyard Twin Hydraulic Bridge Lift (-0.24m <-> +0.24m!)
       { x0: 13, y0: 11, x1: 14, y1: 12, lowH: -0.24, highH: 0.24, speed: 0.34, autoCycle: true, dwell: 3.2 },
     ],
+    crushers: [
+      // Inner Keep Spiked Iron Gatehouse Crusher!
+      { x0: 12, y0: 5, x1: 15, y1: 5, highH: 2.55, lowH: 0.44, speed: 1.38, dwell: 1.3 },
+    ],
     rows: [
       '############################',
       '#SSSSSS##SSGGGGGSSS##GGGGG##',
       '#Sy.e.S##S.t.X..t.S##G.t.rG#',
       '#S..v.S##S..v..R..S##G.v..G#',
-      '#S.m.qS##S..o..o..S##G..o.G#',
+      '#S.m.nS##S..o..o..S##G..o.G#',
       '#S..o.S##S.p....q.S##G.R..G#',
       '#S.R..S##S..t.Vt..S##G.m.pG#',
       '#S.h..S##SSSS33SSSS##G..h.G#',
@@ -653,7 +657,7 @@ const RAW_LEVELS = [
     story: 'The hedge maze is mulched and the outer estate gates stand wide open. Only Grandma\'s Manor—and whatever is wearing her nightgown—remains.',
     outdoor: true,
     hasLightning: true,
-    musicMode: 'e1m1',
+    musicMode: 'e1_fortress',
     floorTex: 'forest',
     ceilTex: 'stone',
     ambient: [0.50, 0.48, 0.70],
@@ -693,15 +697,22 @@ const RAW_LEVELS = [
       { x0: 8, y0: 1, x1: 24, y1: 5, floor: 3, ceil: 0, floorH: 0.22, ceilH: 0 },
       { x0: 19, y0: 6, x1: 24, y1: 6, floor: 3, ceil: 0, floorH: 0.22, ceilH: 0 },
       { x0: 11, y0: 1, x1: 14, y1: 3, floor: 3, ceil: 0, floorH: 0.46, ceilH: 0 },
+      // Paired Blood-Moon Estate Flanking Teleport Runes (Conservatory <-> Hedge Maze!)
+      { x0: 20, y0: 18, x1: 20, y1: 18, floor: 9, ceil: 2, floorH: 0.24, ceilH: 2.35 },
+      { x0: 6, y0: 8, x1: 6, y1: 8, floor: 9, ceil: 0, floorH: 0.0, ceilH: 0 },
     ],
     lifts: [
       // Central Moonlit Fountain Hydraulic Platform (0.0m <-> +0.42m!)
       { x0: 12, y0: 9, x1: 13, y1: 10, lowH: 0.0, highH: 0.42, speed: 0.34, autoCycle: true, dwell: 3.4 },
     ],
+    teleporters: [
+      { x: 20, y: 18, destX: 6.5, destY: 9.5, destAngle: 0 },
+      { x: 6, y: 8, destX: 21.5, destY: 18.5, destAngle: -Math.PI / 2 },
+    ],
     rows: [
       '##########################',
       '#SSSSSSS#SSGGXGGSS#SSSSSS#',
-      '#Sr.e.vS#S.t...t.S#SYf9kS#',
+      '#Sr.e.vS#S.t...t.S#SYl9kS#',
       '#S..o..S#S..v.R..S#S..q.S#',
       '#S.m.p.S#S..o.o..S#S?SSSS#',
       '#SS2SSSS#SSS33SSSS#S..5.S#',
@@ -813,7 +824,8 @@ const RAW_LEVELS = [
     outdoor: true,
     hasLightning: true,
     isArena: true,
-    musicMode: 'boss',
+    skyTex: 'inferno',
+    musicMode: 'e2_oven',
     floorTex: 'cobble',
     ceilTex: 'stone',
     ambient: [0.52, 0.46, 0.68],

@@ -175,6 +175,84 @@ function makeManorBookshelf(seed) {
   });
 }
 
+function makeSkyInferno(seed) {
+  const n = makeTileNoise(seed, 28);
+  const n2 = makeTileNoise(seed + 71, 44);
+  return createSurface(320, 64, (ctx) => {
+    const id = ctx.createImageData(320, 64);
+    const d = id.data;
+    const moonX = 160;
+    const moonY = 23;
+    const levels = 12;
+    const step = 255 / (levels - 1);
+
+    for (let y = 0; y < 64; y++) {
+      const ny = y / 63;
+      for (let x = 0; x < 320; x++) {
+        // Horizontally seamless tiling clouds via periodic trig coords
+        const ang = (x / 320) * Math.PI * 2;
+        const u = Math.cos(ang) * 2.2 + 3.0;
+        const v = Math.sin(ang) * 2.2 + 3.0;
+        const cloud = n(u + ny * 0.4, v + ny * 1.9, 3);
+        const wisp = n2(u * 1.7, v * 1.7 + ny * 2.5, 2);
+
+        // Deep volcanic obsidian zenith fading into furnace ember horizon!
+        let r = 22 + ny * 128 + cloud * 72 + wisp * 34;
+        let g = 6 + ny * 38 + Math.max(0, cloud - 0.35) * 68 + Math.max(0, ny - 0.55) * 60;
+        let b = 12 + (1 - ny) * 26 + Math.max(0, cloud - 0.5) * 22;
+
+        // Distant jagged obsidian volcanic crags hugging bottom horizon
+        const ridge = 54 - Math.floor(Math.abs(Math.sin(ang * 3) * 4.5 + Math.cos(ang * 7) * 2.8 + Math.sin(ang * 13) * 1.6));
+        if (y >= ridge) {
+          const lavaCrack = wisp > 0.68 && y > ridge + 2 ? (wisp - 0.68) * 3.0 : 0;
+          r = 26 + lavaCrack * 210;
+          g = 10 + lavaCrack * 95;
+          b = 14 + lavaCrack * 18;
+        } else {
+          // Iconic Blazing Blood-Eclipse Sun/Moon centered cleanly with aspect-true circle!
+          let dx = x - moonX;
+          if (dx > 160) dx -= 320;
+          if (dx < -160) dx += 320;
+          const dy = (y - moonY) * 1.32;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 28) {
+            const glow = Math.pow(Math.max(0, 1 - dist / 28), 1.7);
+            r += glow * 195;
+            g += glow * 92;
+            b += glow * 26;
+          }
+          if (dist < 13.5 && dist > 9.4) {
+            // Fiery solar eclipse corona ring!
+            const ring = 1 - Math.abs(dist - 11.4) / 2.2;
+            r = Math.min(255, r + ring * 220);
+            g = Math.min(255, g + ring * 165);
+            b = Math.min(255, b + ring * 65);
+          } else if (dist <= 9.4) {
+            // Pitch-black eclipsed blood-moon core with subtle crimson rim
+            const edge = Math.pow(dist / 9.4, 3.2);
+            r = 18 + edge * 185;
+            g = 6 + edge * 36;
+            b = 14 + edge * 24;
+          }
+          // Glowing drifting furnace embers across the sky
+          if (((x * 37 + y * 91) % 211) === 0 && y < ridge - 2) {
+            r = 255; g = 188; b = 72;
+          }
+        }
+
+        // Authentic 1993 4x4 Ordered Bayer VGA palette quantization!
+        const dith = bayerAt(x, y) * 20;
+        const idx = (y * 320 + x) * 4;
+        d[idx] = clamp(Math.round(clamp(r + dith, 0, 255) / step) * step, 0, 255);
+        d[idx + 1] = clamp(Math.round(clamp(g + dith, 0, 255) / step) * step, 0, 255);
+        d[idx + 2] = clamp(Math.round(clamp(b + dith, 0, 255) / step) * step, 0, 255);
+        d[idx + 3] = 255;
+      }
+    }
+    ctx.putImageData(id, 0, 0);
+  });
+}
+
 function makeFloorForest(seed) {
   const n1 = makeTileNoise(seed, 8);
   const n2 = makeTileNoise(seed + 17, 16);
@@ -625,7 +703,8 @@ export async function loadTextures() {
   const skyWitchMire = imgs.sky_witch_mire
     ? imgToRetroSurface(imgs.sky_witch_mire, 320, 64, { levels: 12, contrast: 1.22, sat: 1.2, dither: 22, sharpen: 0.28 })
     : sky;
-  const skies = { storm: sky, witch_mire: skyWitchMire };
+  const skyInferno = makeSkyInferno(409);
+  const skies = { storm: sky, witch_mire: skyWitchMire, inferno: skyInferno };
 
   return { size: TEX_SIZE, walls, animWalls, floors, ceilings, sky, skies };
 }

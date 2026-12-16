@@ -1193,12 +1193,24 @@ export class Raycaster {
             const g = Math.min(255, ((abgr >> 8) & 255) * 0.5 + 36);
             const b = Math.min(255, ((abgr >> 16) & 255) * 0.5 + 36);
             buf[idx] = 0xff000000 | ((b | 0) << 16) | ((g | 0) << 8) | (r | 0);
+            pixelOccZ[idx] = transformY;
+          } else if (s.spectre) {
+            // Classic 1993 DOOM Spectre Partial-Invisibility Shadow-Fuzz!
+            const fuzzShift = (((stripe * 13 + y * 7 + ((time * 24) | 0)) & 3) === 0) ? 1 : 0;
+            const bg = buf[Math.max(0, Math.min(buf.length - 1, idx + fuzzShift))];
+            const sr = abgr & 255, sg = (abgr >> 8) & 255, sb = (abgr >> 16) & 255;
+            const br = bg & 255, bgc = (bg >> 8) & 255, bb = (bg >> 16) & 255;
+            const nr = (br * 0.54 + sr * 0.22) | 0;
+            const ng = (bgc * 0.52 + sg * 0.18) | 0;
+            const nb = Math.min(255, (bb * 0.58 + sb * 0.28 + 14) | 0);
+            buf[idx] = 0xff000000 | (nb << 16) | (ng << 8) | nr;
           } else if (s.fullbright) {
             buf[idx] = abgr;
+            pixelOccZ[idx] = transformY;
           } else {
             buf[idx] = Raycaster.shadeRGB(abgr, lr, lg, lb, fogFactor, fogR, fogG, fogB);
+            pixelOccZ[idx] = transformY;
           }
-          pixelOccZ[idx] = transformY;
         }
       }
 

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>RED RIDING DOOM — 2.5D Gothic Fairy-Tale Shooter</title>
-  <link rel="stylesheet" href="styles.css?v=trinity2" />
+  <link rel="stylesheet" href="styles.css?v=polish" />
 </head>
 <body>
   <div id="game-shell">
@@ -65,19 +65,20 @@
             <button id="btn-start" class="primary-btn">ENTER THE WOODS</button>
 
             <div class="controls-strip">
-              <span><kbd>WASD</kbd> Move</span>
+              <span><kbd>WASD</kbd> Run</span>
               <span><kbd>Mouse</kbd> 3D Look</span>
               <span><kbd>Space</kbd> Jump</span>
               <span><kbd>Shift</kbd>/<kbd>X</kbd> Dash</span>
               <span><kbd>C</kbd> Crouch</span>
               <span><kbd>L-Click</kbd>/<kbd>F</kbd> Fire</span>
-              <span><kbd>R-Click</kbd>/<kbd>V</kbd> Axe / Parry / Backstab</span>
+              <span><kbd>R-Click</kbd>/<kbd>V</kbd> Quick Parry</span>
+              <span><kbd>T</kbd> Taunt/Provoke</span>
               <span><kbd>Z</kbd> Artifact</span>
-              <span><kbd>[</kbd><kbd>]</kbd> Cycle Belt</span>
+              <span><kbd>[</kbd><kbd>]</kbd> Belt</span>
               <span><kbd>H</kbd> Flask</span>
-              <span><kbd>Q</kbd> Overdrive</span>
-              <span><kbd>E</kbd> Doors/Pushwalls</span>
-              <span><kbd>1–8</kbd> Weapons</span>
+              <span><kbd>Q</kbd> Bloodlust</span>
+              <span><kbd>E</kbd> Doors/Secrets</span>
+              <span><kbd>1–8</kbd> Arsenal</span>
               <span><kbd>Tab</kbd> Map</span>
             </div>
           </div>
@@ -97,6 +98,25 @@
               <span id="sens-val">1.0x</span>
             </div>
             <button id="btn-restart-level" class="secondary-btn">RESTART LEVEL</button>
+            <button id="btn-toggle-guide" class="secondary-btn">ARSENAL &amp; TACTICS GUIDE</button>
+            <div id="pause-guide" class="pause-guide hidden">
+              <div class="guide-grid">
+                <div><b>[1] Hatchet</b> — 48 cleave, +Fury, +4 HP kill, 3x Backstab, 4x Berserk</div>
+                <div><b>[2] Flintlock</b> — Pinpoint 2.2x headshot &amp; Silver Armor-Pierce</div>
+                <div><b>[3] Shotgun</b> — 160-dmg twin buckshot obliterator</div>
+                <div><b>[4] Crossbow</b> — 100% Silent, pierces entire corridors</div>
+                <div><b>[5] Lantern</b> — Zero self-dmg, ignites foes (1.5x vs Wraiths)</div>
+                <div><b>[6] Crank-Gun</b> — Spin-up hitscan suppression</div>
+                <div><b>[7] Mortar</b> — 3-bounce siege blast (1.35x vs Golems)</div>
+                <div><b>[8] Grimoire</b> — BFG chain-lightning room clearer</div>
+              </div>
+              <div class="guide-tips">
+                <span><kbd>Shift</kbd> Dash (cleanses Frost Chill)</span>
+                <span><kbd>T</kbd> Taunt (lures foes, breaks Knight shields, +25% dmg)</span>
+                <span><kbd>Q</kbd> Bloodlust Overdrive (Life Siphon + free ammo)</span>
+                <span><kbd>Z</kbd> Use Artifact • <kbd>[</kbd><kbd>]</kbd> Cycle • <kbd>H</kbd> Flask</span>
+              </div>
+            </div>
             <button id="btn-toggle-music" class="secondary-btn">MUSIC: ON</button>
             <button id="btn-toggle-voice" class="secondary-btn">RED QUIPS: VOICE + CAPTIONS</button>
             <button id="btn-toggle-vga" class="secondary-btn">VGA DITHERING: ON</button>
@@ -168,6 +188,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=trinity3"></script>
+  <script type="module" src="src/main.js?v=polish"></script>
 </body>
 </html>

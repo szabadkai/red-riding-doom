@@ -1,11 +1,11 @@
-import { loadTextures } from './assets/textures.js?v=trinity';
-import { loadSprites } from './assets/sprites.js?v=trinity';
+import { loadTextures } from './assets/textures.js?v=polish';
+import { loadSprites } from './assets/sprites.js?v=polish';
 import { packABGR } from './assets/pixelArt.js';
-import { Raycaster, isDoorTile, isSeeThroughWall, SWITCH_OFF_TILE, SWITCH_ON_TILE, SWITCH_DOOR_TILE, PUSHWALL_TILE } from './engine/raycaster.js?v=trinity';
-import { SoundEngine } from './engine/audio.js?v=trinity';
-import { VoiceEngine } from './engine/voices.js?v=trinity';
-import { parseLevel, EPISODES, LEVEL_COUNT, CAMPAIGN_COUNT, ARENA_INDEX, getFloorHeight, getCeilHeight } from './game/levels.js?v=trinity';
-import { WEAPON_LIST, fireCurrentWeapon, triggerQuickMelee, renderWeaponViewmodel, getCrosshairTargetKind } from './game/weapons.js?v=trinity';
+import { Raycaster, isDoorTile, isSeeThroughWall, SWITCH_OFF_TILE, SWITCH_ON_TILE, SWITCH_DOOR_TILE, PUSHWALL_TILE } from './engine/raycaster.js?v=polish';
+import { SoundEngine } from './engine/audio.js?v=polish';
+import { VoiceEngine } from './engine/voices.js?v=polish';
+import { parseLevel, EPISODES, LEVEL_COUNT, CAMPAIGN_COUNT, ARENA_INDEX, getFloorHeight, getCeilHeight } from './game/levels.js?v=polish';
+import { WEAPON_LIST, fireCurrentWeapon, triggerQuickMelee, renderWeaponViewmodel, getCrosshairTargetKind } from './game/weapons.js?v=polish';
 import {
   createEnemyInstance,
   updateEnemies,
@@ -13,7 +13,7 @@ import {
   updateProjectiles,
   hasLineOfSight,
   isPointWalkable,
-} from './game/enemies.js?v=trinity';
+} from './game/enemies.js?v=polish';
 import {
   ARTIFACT_DEFS,
   createEmptyInventory,
@@ -21,8 +21,8 @@ import {
   cycleArtifact,
   useActiveArtifact,
   updateArtifactSystems,
-} from './game/artifacts.js?v=trinity';
-import { renderHudAndOverlays } from './game/hud.js?v=trinity3';
+} from './game/artifacts.js?v=polish';
+import { renderHudAndOverlays } from './game/hud.js?v=polish';
 
 const DIFFICULTIES = {
   easy: { name: 'Storybook', enemyHp: 0.75, enemyDamage: 0.65, enemySpeed: 0.88, ammoMult: 1.5 },
@@ -67,6 +67,9 @@ class RedRidingDoom {
     this.tomeTimer = 0;
     this.wardTimer = 0;
     this.berserkTimer = 0;
+    this.chillTimer = 0;
+    this.siphonCooldown = 0;
+    this._shownShieldTip = false;
     this.ambushAlarm = 0;
     this.godMode = false;
     this._cheatBuf = '';
@@ -358,6 +361,8 @@ class RedRidingDoom {
     this.wardTimer = 0;
     this.berserkTimer = 0;
     this.ambushAlarm = 0;
+    this.chillTimer = 0;
+    this.siphonCooldown = 0;
     this.nextAmbientTimer = 8 + Math.random() * 8;
     if (this._tallyTimerId) { clearInterval(this._tallyTimerId); this._tallyTimerId = null; }
     this.bossDefeated = !this.level.bossRequired;
@@ -539,6 +544,14 @@ class RedRidingDoom {
     });
 
     document.getElementById('btn-toggle-music').addEventListener('click', () => this._toggleMusic());
+    const guideBtn = document.getElementById('btn-toggle-guide');
+    const guideBox = document.getElementById('pause-guide');
+    if (guideBtn && guideBox) {
+      guideBtn.addEventListener('click', () => {
+        const hidden = guideBox.classList.toggle('hidden');
+        guideBtn.textContent = hidden ? 'ARSENAL & TACTICS GUIDE' : 'HIDE ARSENAL & TACTICS GUIDE';
+      });
+    }
     document.getElementById('btn-toggle-crt').addEventListener('click', () => this._toggleCRT());
     const vgaBtn = document.getElementById('btn-toggle-vga');
     if (vgaBtn) vgaBtn.addEventListener('click', () => this._toggleVGA());
@@ -956,14 +969,14 @@ class RedRidingDoom {
   _triggerOverdrive() {
     if (this.overdriveTimer > 0 || this.fury < 100) return;
     this.fury = 0;
-    this.overdriveTimer = 6.2;
+    this.overdriveTimer = 6.5;
     this.audio.playOverdrive();
     this.addShake(6.5);
     this.pickupFlash = 0.7;
     this.player.faceExpr = 'grin';
     this.player.faceTimer = 1.4;
-    this.showCallout('BLOOD MOON OVERDRIVE!', '#ff596c', 1.55);
-    this.addMessage('OVERDRIVE ACTIVE: RAPID FIRE + INFINITE AMMO + SPEED!', 3.2, '#ffe078');
+    this.showCallout('BLOODLUST OVERDRIVE!', '#ff596c', 1.55);
+    this.addMessage('BLOODLUST ACTIVE: LIFE SIPHON + RAPID FIRE + FREE AMMO + SPEED!', 3.4, '#ffe078');
     this.voices.say('overdrive', { force: true });
   }
 
@@ -972,17 +985,32 @@ class RedRidingDoom {
     this.player.faceExpr = 'grin';
     this.player.faceTimer = 1.2;
     this.showCallout('COME GET SOME!', '#ffe275', 1.0);
-    // Taunting draws nearby monsters with open sightlines and awards +6 Fury!
+    // Tactical Taunt: sound-lures nearby monsters into traps/barrels/crushers & PROVOKES them
+    // (+25% damage taken & drops Cinder Knight shields for 4s!), awarding +12 Fury!
     let heard = 0;
+    let provoked = 0;
+    const level = this.level;
     for (const e of this.enemies) {
       if (!e.alive) continue;
-      if (Math.hypot(e.x - this.player.x, e.y - this.player.y) < 9.5) {
-        if (e.alerted) heard++;
+      const d = Math.hypot(e.x - this.player.x, e.y - this.player.y);
+      if (d < 10.5 && (e.alerted || hasLineOfSight(level, this.player.x, this.player.y, e.x, e.y) || d < 5.5)) {
+        if (!e.alerted) {
+          e.alerted = true;
+          e.state = 'chase';
+          e.lastSeenX = this.player.x;
+          e.lastSeenY = this.player.y;
+          this.audio.withSpatial(e.x, e.y, this.player, () => this.audio.playEnemyAlert(e.type));
+        }
+        e.provokedTimer = Math.max(e.provokedTimer || 0, 4.2);
+        this.spawnParticles(e.x, e.y, (e.z || 0) + e.scale * 0.75, 6, packABGR(255, 72, 88));
+        heard++;
+        provoked++;
       }
     }
     if (heard > 0 && this.tauntFuryCooldown <= 0) {
-      this.addFury(8);
-      this.tauntFuryCooldown = 4.5;
+      this.addFury(12);
+      this.tauntFuryCooldown = 4.0;
+      this.addMessage(`PROVOKED ${provoked} FOE${provoked > 1 ? 'S' : ''}! (+25% DMG, SHIELDS BROKEN, +12 FURY)`, 2.5, '#ff8a96');
     }
   }
 
@@ -1241,9 +1269,13 @@ class RedRidingDoom {
     if (!this.player.weapons.has(id) || this.player.weapon === id) return;
     this.player.weapon = id;
     this.player.weaponSwitchOffset = 1.0;
-    this.player.weaponCooldown = Math.max(this.player.weaponCooldown, 0.16);
+    this.player.weaponCooldown = Math.max(this.player.weaponCooldown, 0.15);
+    this.player.crankHeat = 0;
     const def = WEAPON_LIST.find((w) => w.id === id);
-    if (def) this.weaponToast = { text: `[${def.slot}] ${def.name.toUpperCase()}`, timer: 1.5 };
+    if (def) {
+      const role = def.role ? ` • ${def.role}` : '';
+      this.weaponToast = { text: `[${def.slot}] ${def.name.toUpperCase()}${role}`, timer: 1.75 };
+    }
   }
 
   autoSwitchWeapon() {
@@ -1341,6 +1373,10 @@ class RedRidingDoom {
     p.dashTimer = 0.15;
     p.dashCooldown = 1.35;
     this.dashFlash = 0.65;
+    if (this.chillTimer > 0) {
+      this.chillTimer = 0;
+      this.addMessage('CLOAK DASH SHATTERED FROST CHILL!', 1.8, '#9ce8ff');
+    }
     this.audio.playDash();
   }
 
@@ -1349,15 +1385,37 @@ class RedRidingDoom {
     const isInfight = !!opts.infighter;
     // Counter-Shot Critical Bonus when blasting a pouncing/mid-air enemy, OR 3D Headshot!
     let finalDmg = amount;
-    // Shielded Cinder Knight blocks 55% of light frontal hitscan unless staggered or hit with armor-piercing/explosives!
-    if (!isInfight && e.shielded && !opts.armorPierce && e.state !== 'hurt' && e.state !== 'attack') {
+    const provoked = (e.provokedTimer || 0) > 0;
+    // Shielded Cinder Knight blocks 55% of light frontal hitscan unless Provoked, staggered, or hit with Silver/Pierce/Explosives!
+    if (!isInfight && e.shielded && !opts.armorPierce && !provoked && e.state !== 'hurt' && e.state !== 'attack') {
       finalDmg = Math.max(4, Math.round(finalDmg * 0.45));
-      this.spawnParticles(e.x, e.y, (e.z || 0) + e.scale * 0.55, 5, packABGR(220, 235, 255));
+      this.spawnParticles(e.x, e.y, (e.z || 0) + e.scale * 0.55, 7, packABGR(220, 235, 255));
+      if (this.audio && typeof this.audio.playShieldClang === 'function') {
+        this.audio.withSpatial(e.x, e.y, this.player, () => this.audio.playShieldClang());
+      }
+      if (!this._shownShieldTip) {
+        this._shownShieldTip = true;
+        this.addMessage('KNIGHT SHIELDED! PIERCE WITH SILVER [2], CROSSBOW [4], EXPLOSIVES OR TAUNT [T]!', 3.6, '#9ce8ff');
+      }
     } else if (!isInfight && e.armored && !opts.armorPierce) {
       finalDmg = Math.max(5, Math.round(finalDmg * 0.72));
     }
+    // Elemental & Tactical Counters!
+    if (!isInfight && provoked) {
+      finalDmg = Math.round(finalDmg * 1.25);
+    }
+    if (!isInfight && opts.fire && e.type === 'wraith') {
+      finalDmg = Math.round(finalDmg * 1.5);
+    }
+    if (!isInfight && opts.explosive && e.type === 'golem') {
+      finalDmg = Math.round(finalDmg * 1.35);
+    }
+    if (!isInfight && opts.fire && !opts.isBurnTick) {
+      e.burnTimer = Math.max(e.burnTimer || 0, 3.0);
+      if (!e.burnTick) e.burnTick = 0.52;
+    }
     if (!isInfight && e.state === 'pounce') {
-      finalDmg = Math.round(amount * 1.5);
+      finalDmg = Math.round(finalDmg * 1.5);
       e.state = 'hurt';
       e.stateTimer = 0.24;
       this.hitStopTimer = 0.032;
@@ -1366,13 +1424,18 @@ class RedRidingDoom {
       this.voices.say('counter', { chance: 0.35 });
     } else if (!isInfight && opts.headshot) {
       const hm = opts.headshotMult || 1.6;
-      finalDmg = Math.round(amount * hm);
+      finalDmg = Math.round(finalDmg * hm);
       this.headshotCount++;
       this.totalHeadshots++;
       this.addFury(14);
       if (!this.callout || this.callout.timer < 0.75) {
         this.showCallout(`HEADSHOT! ${hm.toFixed(1)}x`, '#ffdf6b', 0.95);
       }
+    }
+    // Bloodlust Overdrive Life-Siphon on hit!
+    if (!isInfight && !opts.isBurnTick && (this.overdriveTimer || 0) > 0 && this.siphonCooldown <= 0 && this.player.hp < this.player.maxHp) {
+      this.player.hp = Math.min(this.player.maxHp, this.player.hp + 2);
+      this.siphonCooldown = 0.16;
     }
     e.hp -= finalDmg;
     e.alerted = true;
@@ -1423,6 +1486,13 @@ class RedRidingDoom {
 
       // Killstreak Combo & Crimson Bloodlust Siphon on player kills!
       if (!isInfight) {
+        if ((this.overdriveTimer || 0) > 0 && this.player.hp < this.player.maxHp) {
+          this.player.hp = Math.min(this.player.maxHp, this.player.hp + 6);
+          this.pickupFlash = Math.max(this.pickupFlash, 0.35);
+        } else if (opts.meleeBloodlust && this.player.hp < this.player.maxHp) {
+          this.player.hp = Math.min(this.player.maxHp, this.player.hp + 4);
+          this.pickupFlash = Math.max(this.pickupFlash, 0.28);
+        }
         this.addFury(e.isBoss ? 100 : e.elite ? 34 : 20);
         this.killStreak++;
         this.killStreakTimer = 4.6;
@@ -1516,7 +1586,7 @@ class RedRidingDoom {
     }
   }
 
-  triggerExplosion(x, y, radius, damage, z = null, leaveFire = false) {
+  triggerExplosion(x, y, radius, damage, z = null, leaveFire = false, opts = {}) {
     const ez = z !== null ? z : getFloorHeight(this.level, x, y);
     this.audio.playExplosion();
     this.addShake(10.5);
@@ -1535,7 +1605,12 @@ class RedRidingDoom {
       const d = Math.hypot(e.x - x, e.y - y, ((e.z ?? 0) - ez) * 0.7);
       if (d < radius) {
         const dmg = Math.round(damage * (1 - d / (radius * 1.25)));
-        this.damageEnemy(e, dmg, e.x - x, e.y - y, { armorPierce: true });
+        this.damageEnemy(e, dmg, e.x - x, e.y - y, {
+          armorPierce: true,
+          explosive: true,
+          fire: !!opts.fire || leaveFire,
+          kbMult: opts.kbMult || 1.4,
+        });
       }
     }
 
@@ -1551,10 +1626,12 @@ class RedRidingDoom {
       }
     }
 
-    const pd = Math.hypot(this.player.x - x, this.player.y - y, ((this.player.z || 0) - ez) * 0.7);
-    if (pd < radius * 0.85) {
-      const dmg = Math.round(damage * 0.35 * (1 - pd / radius));
-      if (dmg > 2) this.damagePlayer(dmg, x, y, 'Blast Fire');
+    if (!opts.noSelfDmg) {
+      const pd = Math.hypot(this.player.x - x, this.player.y - y, ((this.player.z || 0) - ez) * 0.7);
+      if (pd < radius * 0.85) {
+        const dmg = Math.round(damage * 0.35 * (1 - pd / radius));
+        if (dmg > 2) this.damagePlayer(dmg, x, y, 'Blast Fire');
+      }
     }
   }
 
@@ -1634,6 +1711,9 @@ class RedRidingDoom {
     let remaining = amount;
     if ((this.wardTimer || 0) > 0) {
       remaining = Math.max(1, Math.round(remaining * 0.75));
+    }
+    if ((this.berserkTimer || 0) > 0) {
+      remaining = Math.max(1, Math.round(remaining * 0.65));
     }
     if (this.player.armor > 0) {
       const absorbed = Math.min(this.player.armor, Math.ceil(remaining * 0.55));
@@ -2628,15 +2708,17 @@ class RedRidingDoom {
     if (this.keysDown.has('KeyD')) strafe += 1;
     if (this.keysDown.has('KeyA')) strafe -= 1;
 
-    // Authentic 1993 DOOM Momentum, Friction, Strafe-Run Boost (SR40) & Smooth Corner-Bevel Wall Sliding!
+    // Authentic 1993 DOOM Always-Run Momentum, Friction, SR40 Strafe-Run Boost & Smooth Corner-Bevel Wall Sliding!
+    // Shift / X is cleanly dedicated to Cloak Dash (never steals sprint!); hold Alt to precision-walk ledges!
     let wishX = cos * forward - sin * strafe;
     let wishY = sin * forward + cos * strafe;
     const wishMag = Math.hypot(wishX, wishY);
-    const sprinting = !wantCrouch && (this.keysDown.has('ShiftLeft') || this.keysDown.has('ShiftRight'));
-    const odSpeed = this.overdriveTimer > 0 ? 1.28 : 1.0;
-    // Slight classic DOOM strafe-running bonus (+12%) when combining forward + strafe!
+    const slowWalk = !wantCrouch && (this.keysDown.has('AltLeft') || this.keysDown.has('AltRight'));
+    const odSpeed = this.overdriveTimer > 0 ? 1.3 : 1.0;
+    const chillMult = (this.chillTimer || 0) > 0 ? 0.65 : 1.0;
+    // Classic DOOM strafe-running bonus (+12%) when combining forward + strafe!
     const srBonus = (forward !== 0 && strafe !== 0) ? 1.12 : 1.0;
-    const maxSpeed = (wantCrouch ? 2.2 : (sprinting ? 5.15 : 3.75)) * odSpeed * srBonus;
+    const maxSpeed = (wantCrouch ? 2.35 : (slowWalk ? 2.65 : 4.55)) * odSpeed * chillMult * srBonus;
 
     const accel = p.onGround ? 30.0 : 11.0;
     const fric = p.onGround ? 11.5 : 2.2;
@@ -2697,7 +2779,7 @@ class RedRidingDoom {
         }
 
         if (p.onGround) {
-          p.bobPhase += dt * (sprinting ? 12.8 : wantCrouch ? 6.8 : 9.4) * Math.min(1.15, speedNow / 3.4);
+          p.bobPhase += dt * (slowWalk ? 8.2 : wantCrouch ? 6.8 : 11.2) * Math.min(1.18, speedNow / 3.8);
           p.bobMag = Math.min(1, p.bobMag + dt * 7);
           p.bobY = Math.sin(p.bobPhase * 2) * (wantCrouch ? 0.32 : 0.58);
 
@@ -2761,6 +2843,8 @@ class RedRidingDoom {
 
     if ((this.mouseDown || this.keysDown.has('KeyF')) && p.weaponCooldown <= 0) {
       fireCurrentWeapon(this);
+    } else if (!(this.mouseDown || this.keysDown.has('KeyF'))) {
+      p.crankHeat = Math.max(0, (p.crankHeat || 0) - dt * 1.6);
     }
 
     // Smooth strafe banking & mouse turn sway on weapon viewmodel
@@ -2787,6 +2871,8 @@ class RedRidingDoom {
     if (this.hitmarkerTimer > 0) this.hitmarkerTimer = Math.max(0, this.hitmarkerTimer - dt);
     if (this.headshotHitmarker > 0) this.headshotHitmarker = Math.max(0, this.headshotHitmarker - dt);
     if (this.overdriveTimer > 0) this.overdriveTimer = Math.max(0, this.overdriveTimer - dt);
+    if (this.chillTimer > 0) this.chillTimer = Math.max(0, this.chillTimer - dt);
+    if (this.siphonCooldown > 0) this.siphonCooldown = Math.max(0, this.siphonCooldown - dt);
     if (this.ambushAlarm > 0) this.ambushAlarm = Math.max(0, this.ambushAlarm - dt);
     // Hexen Living Gothic Ambient Soundscape (subtle distant howls, church bells, swamp bubbles, haunted wind!)
     if (this.mode === 'playing') {
@@ -2882,7 +2968,7 @@ class RedRidingDoom {
         for (const e of this.enemies) {
           if (!e.alive) continue;
           if (Math.hypot(e.x - fp.x, e.y - fp.y) < fp.radius + e.radius * 0.5 && Math.abs((e.z || 0) - fp.z) < 0.75) {
-            this.damageEnemy(e, 9, e.x - fp.x, e.y - fp.y);
+            this.damageEnemy(e, 9, e.x - fp.x, e.y - fp.y, { fire: true, armorPierce: true });
           }
         }
       }
@@ -3120,6 +3206,10 @@ class RedRidingDoom {
       const surf = getEnemySprite(e, this.sprites);
       const gz = getFloorHeight(level, e.x, e.y);
       const hoverLift = e.alive && e.hover ? 0.18 + Math.sin(this.time * 4.6 + e.id) * 0.08 : 0;
+      const isSpectre = e.alive && e.type === 'stalker' && e.state !== 'pounce' && e.state !== 'attack' && e.state !== 'hurt' &&
+        Math.hypot(e.x - this.player.x, e.y - this.player.y) > 2.3;
+      const isBurning = e.alive && (e.burnTimer || 0) > 0;
+      const isProvoked = e.alive && (e.provokedTimer || 0) > 0;
 
       out.push({
         x: e.x,
@@ -3128,11 +3218,12 @@ class RedRidingDoom {
         groundZ: gz,
         surface: surf,
         scale: e.scale,
-        shadow: e.alive,
+        shadow: e.alive && !isSpectre,
+        spectre: isSpectre,
         hurtFlash: e.state === 'hurt',
         fullbright: e.state === 'attack' || e.state === 'pounce',
-        bloom: e.alive && (e.state === 'windup' || e.state === 'attack' || e.frenzied || (e.isBoss && e.bossPhase === 2))
-          ? (e.type === 'reaper' ? 'rgba(90, 255, 110, 0.26)' : 'rgba(255, 58, 52, 0.26)') : null,
+        bloom: e.alive && (isBurning || isProvoked || e.state === 'windup' || e.state === 'attack' || e.frenzied || (e.isBoss && e.bossPhase === 2))
+          ? (isBurning ? 'rgba(255, 142, 36, 0.34)' : e.type === 'reaper' ? 'rgba(90, 255, 110, 0.26)' : 'rgba(255, 58, 52, 0.28)') : null,
         hpBar: e.alive && e.elite && e.hp < e.maxHp ? { ratio: e.hp / e.maxHp, name: e.name } : null,
       });
     }

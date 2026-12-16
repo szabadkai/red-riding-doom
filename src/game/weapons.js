@@ -2,49 +2,55 @@
 // Camera Shake, Dynamic Sector-Light Tinting on Weapon Viewmodels!
 
 import { packABGR } from '../assets/pixelArt.js';
-import { isDoorTile, isSeeThroughWall, LOW_WALL_TILE, SWITCH_OFF_TILE, PUSHWALL_TILE, VIEW_W, VIEW_H } from '../engine/raycaster.js';
-import { getFloorHeight, getCeilHeight } from './levels.js';
+import { isDoorTile, isSeeThroughWall, LOW_WALL_TILE, SWITCH_OFF_TILE, PUSHWALL_TILE, VIEW_W, VIEW_H } from '../engine/raycaster.js?v=polish';
+import { getFloorHeight, getCeilHeight } from './levels.js?v=polish';
 
 export const WEAPON_LIST = [
   {
     id: 'hatchet',
     slot: 1,
     name: "Woodsman's Hatchet",
+    role: 'CLEAVE • PARRY • BACKSTAB',
     ammoType: null,
     ammoCost: 0,
-    cooldown: 0.42,
-    damage: 36,
-    range: 1.85,
+    cooldown: 0.38,
+    damage: 48,
+    range: 2.0,
     kind: 'melee',
+    silent: true,
     kick: 0.08,
-    shake: 2.0,
+    shake: 2.2,
     muzzle: 0,
   },
   {
     id: 'flintlock',
     slot: 2,
     name: 'Silver Flintlock',
+    role: 'SILVER ARMOR-PIERCE',
     ammoType: 'shells',
     ammoCost: 1,
-    cooldown: 0.36,
-    damage: 30,
+    cooldown: 0.34,
+    damage: 36,
     pellets: 1,
-    spread: 0.016,
+    spread: 0.004,
+    armorPierce: true,
+    headshotMult: 2.2,
     kind: 'hitscan',
-    kick: 0.16,
-    shake: 3.5,
+    kick: 0.15,
+    shake: 3.4,
     muzzle: 0.85,
   },
   {
     id: 'shotgun',
     slot: 3,
     name: "Huntsman's Shotgun",
+    role: 'CLOSE-RANGE BURST',
     ammoType: 'shells',
     ammoCost: 2,
-    cooldown: 0.88,
+    cooldown: 0.86,
     damage: 20,
     pellets: 8,
-    spread: 0.13,
+    spread: 0.125,
     kind: 'hitscan',
     kick: 0.38,
     shake: 7.5,
@@ -54,71 +60,82 @@ export const WEAPON_LIST = [
     id: 'crossbow',
     slot: 4,
     name: 'Crimson Crossbow',
+    role: 'SILENT CORRIDOR PIERCE',
     ammoType: 'bolts',
     ammoCost: 1,
-    cooldown: 0.18,
-    damage: 26,
-    speed: 16.0,
+    cooldown: 0.36,
+    damage: 54,
+    speed: 19.5,
+    pierceAll: true,
+    silent: true,
     kind: 'projectile',
     projType: 'bolt',
-    kick: 0.08,
-    shake: 1.6,
-    muzzle: 0.35,
+    kick: 0.09,
+    shake: 1.8,
+    muzzle: 0.28,
   },
   {
     id: 'lantern',
     slot: 5,
     name: 'Sunfire Lantern',
+    role: 'INCINERATE • NO SELF-DMG',
     ammoType: 'embers',
     ammoCost: 1,
-    cooldown: 0.78,
-    damage: 90,
-    splashRadius: 2.5,
-    speed: 9.6,
+    cooldown: 0.56,
+    damage: 72,
+    splashRadius: 2.1,
+    speed: 13.5,
+    noSelfDmg: true,
+    fire: true,
     kind: 'projectile',
     projType: 'sunfire',
-    kick: 0.24,
-    shake: 5.5,
+    kick: 0.2,
+    shake: 4.8,
     muzzle: 1.0,
   },
   {
     id: 'crankgun',
     slot: 6,
     name: 'Silver Crank-Gun',
+    role: 'SPIN-UP SUPPRESSION',
     ammoType: 'bolts',
     ammoCost: 1,
-    cooldown: 0.095,
-    damage: 17,
+    cooldown: 0.105,
+    minCooldown: 0.066,
+    damage: 16,
     pellets: 1,
-    spread: 0.055,
+    spread: 0.052,
     kind: 'hitscan',
-    kick: 0.05,
-    shake: 1.8,
+    kick: 0.045,
+    shake: 1.7,
     muzzle: 0.72,
   },
   {
     id: 'mortar',
     slot: 7,
     name: 'Brimstone Mortar',
+    role: 'BANK-SHOT SIEGE',
     ammoType: 'embers',
-    ammoCost: 1,
-    cooldown: 0.82,
-    damage: 118,
-    splashRadius: 3.15,
-    speed: 10.4,
+    ammoCost: 2,
+    cooldown: 0.92,
+    damage: 145,
+    splashRadius: 3.5,
+    speed: 10.6,
+    kbMult: 2.8,
     kind: 'projectile',
     projType: 'mortar_bomb',
     gravity: 9.6,
-    lobVz: 2.4,
+    lobVz: 2.5,
     bounces: 3,
-    kick: 0.32,
-    shake: 6.5,
-    muzzle: 1.15,
+    kick: 0.34,
+    shake: 7.4,
+    muzzle: 1.2,
   },
   {
     id: 'grimoire',
     slot: 8,
     name: 'Blood Moon Grimoire',
+    role: 'BFG CHAIN WRATH',
     ammoType: 'embers',
     ammoCost: 4,
     cooldown: 1.25,
@@ -202,7 +219,7 @@ export function fireCurrentWeapon(game) {
 
   if (wDef.ammoType && !inOverdrive) {
     if ((player.ammo[wDef.ammoType] || 0) < wDef.ammoCost) {
-      if (!(wDef.id === 'shotgun' && player.ammo.shells === 1)) {
+      if (!((wDef.id === 'shotgun' && player.ammo.shells === 1) || (wDef.id === 'mortar' && player.ammo.embers === 1))) {
         game.autoSwitchWeapon();
         return false;
       }
@@ -210,7 +227,14 @@ export function fireCurrentWeapon(game) {
     player.ammo[wDef.ammoType] = Math.max(0, player.ammo[wDef.ammoType] - wDef.ammoCost);
   }
 
-  const cd = inOverdrive ? wDef.cooldown * 0.64 : wDef.cooldown;
+  let baseCd = wDef.cooldown;
+  if (wDef.id === 'crankgun' && wDef.minCooldown) {
+    player.crankHeat = Math.min(1, (player.crankHeat || 0) + 0.14);
+    baseCd = wDef.cooldown - (wDef.cooldown - wDef.minCooldown) * player.crankHeat;
+  } else {
+    player.crankHeat = 0;
+  }
+  const cd = inOverdrive ? baseCd * 0.62 : baseCd;
   player.weaponCooldown = cd;
   player.weaponAnimTimer = cd;
   player.weaponAnimTotal = cd;
@@ -263,8 +287,8 @@ export function fireCurrentWeapon(game) {
   }
 
   // True DOOM Sound Propagation: Gunfire floods ONLY through open floor tiles & currently OPEN doors!
-  // Enemies behind closed doors remain silent & hidden until you open the door!
-  if (wDef.kind !== 'melee') {
+  // Silent weapons (Hatchet [1] & Crimson Crossbow [4]) never alert unspotted enemies in other rooms!
+  if (!wDef.silent) {
     const level = game.level;
     const visited = new Uint8Array(level.w * level.h);
     const sx = Math.floor(player.x);
@@ -386,6 +410,10 @@ export function fireCurrentWeapon(game) {
         gravity: wDef.gravity || 0,
         bounces: wDef.bounces || 0,
         bfgChain: !!wDef.bfgChain,
+        pierceAll: !!wDef.pierceAll,
+        noSelfDmg: !!wDef.noSelfDmg,
+        fire: !!wDef.fire,
+        kbMult: wDef.kbMult || 1.4,
         tomeBoost: inTome,
         homingPlayer: inTome && wDef.id === 'lantern',
         clusterBombs: inTome && (wDef.id === 'mortar' || wDef.id === 'lantern') ? 3 : 0,
@@ -400,7 +428,7 @@ export function fireCurrentWeapon(game) {
   return true;
 }
 
-function handleMeleeStrike(game, wDef) {
+function handleMeleeStrike(game, wDef, isQuick = false) {
   const { player, level, enemies, barrels, projectiles, audio } = game;
   let hitAnything = false;
   let parriedAny = false;
@@ -415,11 +443,11 @@ function handleMeleeStrike(game, wDef) {
     const dx = p.x - player.x;
     const dy = p.y - player.y;
     const dist = Math.hypot(dx, dy);
-    if (dist > 2.25) continue;
+    if (dist > 2.35) continue;
     let diff = Math.atan2(dy, dx) - player.angle;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
-    if (Math.abs(diff) <= 0.85) {
+    if (Math.abs(diff) <= 0.88) {
       const spd = Math.max(12.5, Math.hypot(p.vx, p.vy) * 1.85);
       p.fromPlayer = true;
       p.homing = false;
@@ -448,34 +476,41 @@ function handleMeleeStrike(game, wDef) {
     if (game.voices) game.voices.say('parry', { chance: 0.7 });
   }
 
+  // Equipped [1] Hatchet = Heavy Lumberjack Cleave (48 dmg, wide arc, +8 Fury, +4 HP bloodlust on kill, 3x Backstab, 4x Berserk)!
+  // Quick-Melee (RMB/V)  = Fast defensive parry/shove (22 dmg, launches barrels, smashes urns) so [1] Hatchet has true unique value!
   const inBerserk = (game.berserkTimer || 0) > 0;
+  const cleaveArc = isQuick ? 0.58 : 0.78;
+  const strikeDmg = isQuick ? 22 : wDef.damage;
+  const strikeRange = isQuick ? 1.72 : wDef.range;
   for (const e of enemies) {
     if (Math.abs(pz - (e.z || 0)) > 0.9) continue;
     const dx = e.x - player.x;
     const dy = e.y - player.y;
     const dist = Math.hypot(dx, dy);
-    if (dist > wDef.range + e.radius) continue;
+    if (dist > strikeRange + e.radius) continue;
     let diff = Math.atan2(dy, dx) - player.angle;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
-    if (Math.abs(diff) <= 0.6) {
+    if (Math.abs(diff) <= cleaveArc) {
       if (e.alive) {
         // Wolf3D Stealth Backstab (3x!) on unalerted monsters OR DOOM Berserk (4x!) super-cleave!
-        const isBackstab = !e.alerted && !e.isBoss;
-        let dmg = wDef.damage;
-        if (inBerserk) dmg = Math.round(dmg * 4.0);
+        const isBackstab = !isQuick && !e.alerted && !e.isBoss;
+        let dmg = strikeDmg;
+        if (inBerserk) dmg = Math.round(dmg * (isQuick ? 2.2 : 4.0));
         if (isBackstab) dmg = Math.round(dmg * 3.0);
         game.damageEnemy(e, dmg, dx / Math.max(0.1, dist), dy / Math.max(0.1, dist), {
-          kbMult: inBerserk ? 4.2 : 2.3,
+          kbMult: inBerserk ? 4.2 : isQuick ? 2.8 : 2.3,
           armorPierce: true,
           backstab: isBackstab,
+          meleeBloodlust: !isQuick,
         });
+        if (!isQuick) game.addFury(8);
         if (isBackstab) {
           game.hitStopTimer = 0.045;
           game.addFury(26);
           game.showCallout('BACKSTAB! 3x', '#ffe275', 1.3);
           audio.playHeadshot();
-        } else if (inBerserk) {
+        } else if (inBerserk && !isQuick) {
           game.hitStopTimer = 0.036;
           game.addShake(6.5);
         }
@@ -538,13 +573,13 @@ export function triggerQuickMelee(game) {
   const { player, audio } = game;
   if (player.quickMeleeTimer > 0) return false;
   const hatchetDef = WEAPON_LIST[0];
-  player.quickMeleeTimer = 0.38;
-  player.quickMeleeTotal = 0.38;
+  player.quickMeleeTimer = 0.42;
+  player.quickMeleeTotal = 0.42;
   player.pitchKick = Math.min(0.42, player.pitchKick + 0.12);
   player.faceExpr = 'angry';
   player.faceTimer = 0.28;
   audio.playWeapon('hatchet');
-  handleMeleeStrike(game, hatchetDef);
+  handleMeleeStrike(game, hatchetDef, true);
   return true;
 }
 
@@ -696,9 +731,14 @@ function handleHitscan(game, wDef, inTome = false) {
       const headLine = (bestEntity.z || 0) + (bestEntity.scale || 1.0) * 0.66;
       const isHeadshot = bestAimZ >= headLine && bestAimZ <= (bestEntity.z || 0) + (bestEntity.scale || 1.0) + 0.18;
       if (isHeadshot) anyHeadshot = true;
-      const hsMult = wDef.id === 'flintlock' ? 2.0 : 1.6;
+      const hsMult = wDef.headshotMult || (wDef.id === 'flintlock' ? 2.2 : 1.6);
       const baseDmg = isTomeIncendiary ? Math.round(wDef.damage * 1.4) : wDef.damage;
-      game.damageEnemy(bestEntity, baseDmg, dirX, dirY, { headshot: isHeadshot, headshotMult: hsMult, armorPierce: isTomeIncendiary });
+      game.damageEnemy(bestEntity, baseDmg, dirX, dirY, {
+        headshot: isHeadshot,
+        headshotMult: hsMult,
+        armorPierce: !!wDef.armorPierce || isTomeIncendiary,
+        fire: isTomeIncendiary,
+      });
       if (isTomeIncendiary && i === 0) {
         game.spawnParticles(bestEntity.x, bestEntity.y, bestAimZ, 10, packABGR(255, 138, 36));
         if (wDef.id === 'shotgun' && game.firePools) {

@@ -243,6 +243,36 @@ export class SoundEngine {
           293.66, 277.18, 261.63, 0, 233.08, 246.94, 261.63, 0,
         ],
       },
+      e1_fortress: {
+        tempo: 118,
+        riff: [
+          82.41, 82.41, 82.41, 123.47, 82.41, 82.41, 110.0, 98.0,
+          82.41, 82.41, 82.41, 130.81, 123.47, 110.0, 98.0, 73.42,
+          73.42, 73.42, 110.0, 73.42, 65.41, 65.41, 98.0, 65.41,
+          82.41, 98.0, 110.0, 123.47, 110.0, 98.0, 82.41, 73.42,
+        ],
+        lead: [
+          329.63, 0, 392.0, 440.0, 493.88, 0, 440.0, 392.0,
+          329.63, 0, 293.66, 329.63, 392.0, 0, 329.63, 0,
+          587.33, 0, 523.25, 493.88, 440.0, 0, 392.0, 329.63,
+          293.66, 329.63, 392.0, 440.0, 329.63, 0, 246.94, 0,
+        ],
+      },
+      e2_oven: {
+        tempo: 112,
+        riff: [
+          61.74, 61.74, 65.41, 61.74, 61.74, 92.5, 87.31, 61.74,
+          61.74, 61.74, 98.0, 92.5, 87.31, 65.41, 61.74, 58.27,
+          61.74, 61.74, 123.47, 61.74, 65.41, 65.41, 130.81, 65.41,
+          92.5, 87.31, 73.42, 65.41, 61.74, 65.41, 73.42, 55.0,
+        ],
+        lead: [
+          246.94, 0, 261.63, 0, 369.99, 349.23, 293.66, 261.63,
+          246.94, 0, 392.0, 369.99, 349.23, 293.66, 246.94, 0,
+          493.88, 0, 466.16, 440.0, 369.99, 0, 349.23, 293.66,
+          261.63, 246.94, 220.0, 0, 246.94, 261.63, 185.0, 0,
+        ],
+      },
       boss: {
         tempo: 108,
         riff: [
@@ -268,7 +298,7 @@ export class SoundEngine {
       const now = this.ctx.currentTime;
       const idx = this.step % riff.length;
       const bar = Math.floor(this.step / 16) % 4;
-      const isBoss = this.musicMode === 'boss';
+      const isBoss = this.musicMode === 'boss' || this.musicMode === 'e2_oven';
 
       // 1. Heavy Overdriven Drop-D Rhythm Guitar Chug + Warm Sub-Bass!
       const f = riff[idx];
@@ -1006,6 +1036,37 @@ export class SoundEngine {
     if (!this.ctx || this.ctx.state !== 'running') return;
     this._tone(155, 44, 0.14, 'sine', 0.52, 0, 0.25, true);
     this._noise(0.08, 1800, 480, 'bandpass', 0.32, 0, 1.6, 0.3);
+  }
+
+  playShieldClang() {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    // Crisp iron buckler deflection clang!
+    this._tone(1180, 740, 0.14, 'triangle', 0.34, 0, 0.5);
+    this._tone(1820, 1640, 0.18, 'sine', 0.24, 0.01, 0.6);
+    this._noise(0.06, 4200, 1800, 'highpass', 0.3, 0, 1.8);
+  }
+
+  playEnemyCast(kind = 'fire') {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    if (kind === 'hex') {
+      // Wicked emerald-violet witch hex warble
+      this._tone(520, 210, 0.24, 'sawtooth', 0.24, 0, 0.55);
+      this._tone(780, 340, 0.18, 'triangle', 0.18, 0.03, 0.6);
+      this._noise(0.16, 1800, 720, 'bandpass', 0.22, 0, 2.2, 0.45);
+    } else if (kind === 'frost') {
+      // Crystalline icy cryo-shard shatter launch
+      this._tone(1680, 920, 0.16, 'sine', 0.24, 0, 0.65);
+      this._tone(2350, 1420, 0.12, 'triangle', 0.18, 0.02, 0.65);
+      this._noise(0.11, 5200, 2600, 'highpass', 0.26, 0, 1.8, 0.4);
+    } else if (kind === 'bone') {
+      // Brutal snarling bone-lance throw
+      this._noise(0.13, 1450, 420, 'bandpass', 0.38, 0, 1.6, 0.35);
+      this._tone(220, 92, 0.16, 'sawtooth', 0.28, 0, 0.3, true);
+    } else {
+      // Hellfire / cinder blast cast
+      this._noise(0.18, 950, 280, 'bandpass', 0.38, 0, 1.3, 0.45, true);
+      this._tone(185, 68, 0.2, 'sawtooth', 0.32, 0, 0.4, true);
+    }
   }
 
   playAmbientAccent(kind = 'wind') {

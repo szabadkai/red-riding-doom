@@ -514,3 +514,37 @@ kbd {
 #pointer-hint.hidden {
   opacity: 0;
 }
+
+.pause-guide {
+  text-align: left;
+  background: rgba(8, 4, 12, 0.72);
+  border: 1px solid #59323e;
+  padding: 8px 10px;
+  font-size: 9.5px;
+  line-height: 1.38;
+  color: #dfd0d6;
+}
+
+.pause-guide.hidden {
+  display: none;
+}
+
+.guide-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 10px;
+  margin-bottom: 6px;
+}
+
+.guide-grid b {
+  color: var(--gold);
+}
+
+.guide-tips {
+  padding-top: 5px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.14);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  color: #f3d79b;
+}

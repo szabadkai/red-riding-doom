@@ -8,9 +8,9 @@
 //   5-shot crimson fans, charge slams, and 360-degree Blood-Moon Novas!
 
 import { packABGR } from '../assets/pixelArt.js';
-import { isDoorTile, isSeeThroughWall, SWITCH_OFF_TILE, PUSHWALL_TILE } from '../engine/raycaster.js';
-import { getFloorHeight } from './levels.js';
-import { spawnGasCloud } from './artifacts.js';
+import { isDoorTile, isSeeThroughWall, SWITCH_OFF_TILE, PUSHWALL_TILE } from '../engine/raycaster.js?v=polish';
+import { getFloorHeight } from './levels.js?v=polish';
+import { spawnGasCloud } from './artifacts.js?v=polish';
 
 export const ENEMY_SPECS = {
   wolf: {
@@ -417,6 +417,37 @@ export function updateEnemies(game, dt) {
     if (e.cooldown > 0) e.cooldown -= dt;
     if (e.blinkCooldown > 0) e.blinkCooldown -= dt;
     if (e.doorCooldown > 0) e.doorCooldown -= dt;
+    if (e.provokedTimer > 0) {
+      e.provokedTimer = Math.max(0, e.provokedTimer - dt);
+      if (Math.random() < dt * 8) {
+        game.particles.push({
+          x: e.x + (Math.random() - 0.5) * 0.3,
+          y: e.y + (Math.random() - 0.5) * 0.3,
+          z: (e.z || 0) + e.scale * 0.85,
+          vx: (Math.random() - 0.5) * 0.4, vy: (Math.random() - 0.5) * 0.4, vz: 0.9,
+          life: 0.24, size: 2.2, abgr: packABGR(255, 68, 86), float: true,
+        });
+      }
+    }
+    // Sunfire Lantern Burning DoT (sizzling flames + bonus melt vs Frost Wraiths!)
+    if (e.burnTimer > 0) {
+      e.burnTimer = Math.max(0, e.burnTimer - dt);
+      e.burnTick = (e.burnTick || 0.5) - dt;
+      if (Math.random() < dt * 16) {
+        game.particles.push({
+          x: e.x + (Math.random() - 0.5) * 0.34,
+          y: e.y + (Math.random() - 0.5) * 0.34,
+          z: (e.z || 0) + 0.25 + Math.random() * (e.scale * 0.65),
+          vx: (Math.random() - 0.5) * 0.35, vy: (Math.random() - 0.5) * 0.35, vz: 1.2 + Math.random() * 0.7,
+          life: 0.24, size: 2.6, abgr: Math.random() > 0.35 ? packABGR(255, 138, 32) : packABGR(255, 224, 96), float: true,
+        });
+      }
+      if (e.burnTick <= 0) {
+        e.burnTick = 0.52;
+        game.damageEnemy(e, 7, 0, 0, { fire: true, armorPierce: true, isBurnTick: true, kbMult: 0.05 });
+        if (!e.alive) continue;
+      }
+    }
     // Skip AI walk while flying backward from Silver Repulsion Bell shockwave!
     if (e.kbTimer > 0) continue;
 
@@ -645,7 +676,7 @@ export function updateEnemies(game, dt) {
     const len = Math.hypot(moveX, moveY) || 1;
     const vxNorm = moveX / len;
     const vyNorm = moveY / len;
-    const step = e.speed * dt;
+    const step = e.speed * ((e.provokedTimer || 0) > 0 ? 1.22 : 1.0) * dt;
     const nx = e.x + vxNorm * step;
     const ny = e.y + vyNorm * step;
 
@@ -756,7 +787,7 @@ function performEnemyAttack(game, e, tgt, tgtIsPlayer, dx, dy, dist, canSee) {
       audio.withSpatial(e.x, e.y, game.player, () => audio.playMeleeHit());
       return false;
     }
-    audio.withSpatial(e.x, e.y, game.player, () => audio.playWeapon('lantern'));
+    audio.withSpatial(e.x, e.y, game.player, () => audio.playEnemyCast('hex'));
     for (const off of [-0.26, 0.26]) {
       spawnEnemyProj(game, e, tgt, angle + off, e.projSpeed, 'wisp', { homing: true, speed: e.projSpeed, life: 3.8 });
     }
@@ -771,7 +802,7 @@ function performEnemyAttack(game, e, tgt, tgtIsPlayer, dx, dy, dist, canSee) {
     }
     const count = e.frenzied ? 3 : 1;
     const half = (count - 1) / 2;
-    audio.withSpatial(e.x, e.y, game.player, () => audio.playWeapon('crossbow'));
+    audio.withSpatial(e.x, e.y, game.player, () => audio.playEnemyCast('bone'));
     for (let i = 0; i < count; i++) {
       spawnEnemyProj(game, e, tgt, angle + (i - half) * 0.16, e.projSpeed, 'bone');
     }
@@ -779,7 +810,7 @@ function performEnemyAttack(game, e, tgt, tgtIsPlayer, dx, dy, dist, canSee) {
   }
 
   if (e.mode === 'witch') {
-    audio.withSpatial(e.x, e.y, game.player, () => audio.playWeapon('lantern'));
+    audio.withSpatial(e.x, e.y, game.player, () => audio.playEnemyCast('hex'));
     for (const off of [-0.18, 0.18]) {
       spawnEnemyProj(game, e, tgt, angle + off, e.projSpeed, 'hex', { split: true });
     }
@@ -787,32 +818,43 @@ function performEnemyAttack(game, e, tgt, tgtIsPlayer, dx, dy, dist, canSee) {
   }
 
   if (e.mode === 'golem') {
-    if (dist <= e.meleeRange + 0.4 && Math.abs((tgt.z || 0) - e.z) < 0.9) {
+    if (dist <= e.meleeRange + 0.45 && Math.abs((tgt.z || 0) - e.z) < 0.9) {
       hitTarget(e.damage + 6);
       audio.withSpatial(e.x, e.y, game.player, () => audio.playCrusherThud());
       game.addShake(6.5);
       return false;
     }
-    audio.withSpatial(e.x, e.y, game.player, () => audio.playWeapon('mortar'));
-    spawnEnemyProj(game, e, tgt, angle, e.projSpeed, 'fireball', { splashRadius: 1.6 });
+    // Signature Seismic Ground-Slam at mid-close range (< 4.6m): shakes the room & hurls twin low lava rollers!
+    if (dist < 4.6) {
+      audio.withSpatial(e.x, e.y, game.player, () => audio.playCrusherThud());
+      game.addShake(5.5);
+      game.spawnParticles(e.x, e.y, (e.z || 0) + 0.15, 16, packABGR(255, 145, 42));
+      for (const off of [-0.22, 0.22]) {
+        spawnEnemyProj(game, e, tgt, angle + off, 7.2, 'fireball', { splashRadius: 1.45, life: 1.5 });
+      }
+      return false;
+    }
+    audio.withSpatial(e.x, e.y, game.player, () => audio.playEnemyCast('fire'));
+    spawnEnemyProj(game, e, tgt, angle, e.projSpeed, 'fireball', { splashRadius: 1.7 });
     return false;
   }
 
   if (e.mode === 'wraith') {
-    audio.withSpatial(e.x, e.y, game.player, () => audio.playWeapon('crossbow'));
-    for (let i = -1; i <= 1; i++) {
-      spawnEnemyProj(game, e, tgt, angle + i * 0.11, e.projSpeed, 'frost');
+    // Signature Cryo-Chill Converging Shard Burst: slows Red for 2.2s on hit (dash or Ironbark Ward shatters chill!)
+    audio.withSpatial(e.x, e.y, game.player, () => audio.playEnemyCast('frost'));
+    for (const off of [-0.075, 0.075]) {
+      spawnEnemyProj(game, e, tgt, angle + off, e.projSpeed * 1.08, 'frost', { chills: true });
     }
     return false;
   }
 
   if (e.mode === 'knight') {
-    if (dist <= e.meleeRange + 0.35 && Math.abs((tgt.z || 0) - e.z) < 0.85) {
-      hitTarget(e.damage + 4);
+    if (dist <= e.meleeRange + 0.4 && Math.abs((tgt.z || 0) - e.z) < 0.85) {
+      hitTarget(e.damage + 5);
       audio.withSpatial(e.x, e.y, game.player, () => audio.playMeleeHit());
       return false;
     }
-    audio.withSpatial(e.x, e.y, game.player, () => audio.playWeapon('lantern'));
+    audio.withSpatial(e.x, e.y, game.player, () => audio.playEnemyCast('fire'));
     for (const off of [-0.14, 0, 0.14]) {
       spawnEnemyProj(game, e, tgt, angle + off, e.projSpeed, 'cinder');
     }
@@ -920,7 +962,7 @@ function performEnemyAttack(game, e, tgt, tgtIsPlayer, dx, dy, dist, canSee) {
     return false;
   }
 
-  audio.withSpatial(e.x, e.y, game.player, () => audio.playWeapon('crossbow'));
+  audio.withSpatial(e.x, e.y, game.player, () => audio.playEnemyCast('fire'));
   spawnEnemyProj(game, e, tgt, angle, e.projSpeed, e.projType || 'fireball');
   return false;
 }
@@ -947,7 +989,11 @@ export function updateProjectiles(game, dt) {
       if (p.flechette) {
         spawnGasCloud(game, p.x, p.y, p.z);
       } else if (p.splashRadius > 0 && p.fromPlayer) {
-        game.triggerExplosion(p.x, p.y, p.splashRadius, p.damage, p.z, p.type === 'sunfire' || p.type === 'mortar_bomb');
+        game.triggerExplosion(p.x, p.y, p.splashRadius, p.damage, p.z, p.type === 'sunfire' || p.type === 'mortar_bomb', {
+          noSelfDmg: !!p.noSelfDmg,
+          fire: !!p.fire,
+          kbMult: p.kbMult || 1.4,
+        });
         if (p.bfgChain && typeof game.triggerBfgChain === 'function') game.triggerBfgChain(p.x, p.y, p.z, p.tomeBoost ? 10.2 : 7.8);
         if (p.clusterBombs > 0) spawnClusterBomblets(game, p);
       }
@@ -1099,7 +1145,11 @@ export function updateProjectiles(game, dt) {
       if (p.flechette) {
         spawnGasCloud(game, p.x, p.y, nz);
       } else if (p.splashRadius > 0) {
-        game.triggerExplosion(p.x, p.y, p.splashRadius, p.damage, nz, p.type === 'sunfire' || p.type === 'mortar_bomb');
+        game.triggerExplosion(p.x, p.y, p.splashRadius, p.damage, nz, p.type === 'sunfire' || p.type === 'mortar_bomb', {
+          noSelfDmg: !!p.noSelfDmg,
+          fire: !!p.fire,
+          kbMult: p.kbMult || 1.4,
+        });
         if (p.bfgChain && typeof game.triggerBfgChain === 'function') game.triggerBfgChain(p.x, p.y, nz, p.tomeBoost ? 10.2 : 7.8);
         if (p.clusterBombs > 0) spawnClusterBomblets(game, p);
       } else {
@@ -1135,7 +1185,11 @@ export function updateProjectiles(game, dt) {
             spawnGasCloud(game, p.x, p.y, p.z);
             hit = true;
           } else if (p.splashRadius > 0) {
-            game.triggerExplosion(p.x, p.y, p.splashRadius, p.damage, p.z, p.type === 'sunfire' || p.type === 'mortar_bomb');
+            game.triggerExplosion(p.x, p.y, p.splashRadius, p.damage, p.z, p.type === 'sunfire' || p.type === 'mortar_bomb', {
+              noSelfDmg: !!p.noSelfDmg,
+              fire: !!p.fire,
+              kbMult: p.kbMult || 1.4,
+            });
             if (p.bfgChain && typeof game.triggerBfgChain === 'function') game.triggerBfgChain(p.x, p.y, p.z, p.tomeBoost ? 10.2 : 7.8);
             if (p.clusterBombs > 0) spawnClusterBomblets(game, p);
             hit = true;
@@ -1191,6 +1245,10 @@ export function updateProjectiles(game, dt) {
       const pHead = (player.eyeZ || 0.54) + 0.12;
       if (Math.hypot(player.x - p.x, player.y - p.y) < 0.42 && p.z >= pFeet - 0.1 && p.z <= pHead) {
         game.damagePlayer(p.damage, p.x, p.y, p.sourceName || 'Dark Magic');
+        if (p.chills && (game.wardTimer || 0) <= 0) {
+          game.chillTimer = Math.max(game.chillTimer || 0, 2.2);
+          game.addMessage('FROST CHILL! DASH [SHIFT] TO SHATTER ICE!', 2.0, '#9ce8ff');
+        }
         projectiles.splice(i, 1);
       } else {
         // Classic DOOM Monster Infighting: stray enemy fire hitting another monster sparks a brawl!
