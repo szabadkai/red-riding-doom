@@ -385,10 +385,14 @@ export class Raycaster {
     const bobPx = Math.round(player.bobY * 4.5 + player.pitchKick * 15 + (shakeY || 0));
     const horizon = Math.floor(VIEW_H / 2) + pitchPx + bobPx;
 
-    const fogR = Math.min(255, level.fog[0] + lightning * 70);
-    const fogG = Math.min(255, level.fog[1] + lightning * 72);
-    const fogB = Math.min(255, level.fog[2] + lightning * 105);
-    const fogDist = level.fogDist || 14.5;
+    const subDepth = eyeZ < -0.35 ? Math.min(1, (-eyeZ - 0.35) / 1.35) : 0;
+    const baseFogR = level.fog[0] * (1 - subDepth * 0.65) + 5 * (subDepth * 0.65);
+    const baseFogG = level.fog[1] * (1 - subDepth * 0.55) + 12 * (subDepth * 0.55);
+    const baseFogB = level.fog[2] * (1 - subDepth * 0.45) + 18 * (subDepth * 0.45);
+    const fogR = Math.min(255, baseFogR + lightning * 70 * (1 - subDepth));
+    const fogG = Math.min(255, baseFogG + lightning * 72 * (1 - subDepth));
+    const fogB = Math.min(255, baseFogB + lightning * 105 * (1 - subDepth));
+    const fogDist = (level.fogDist || 14.5) * (1 - subDepth * 0.36);
 
     const skyKey = level.skyTex || (level.episode === 2 ? 'witch_mire' : 'storm');
     const sky = this.textures.skies?.[skyKey] || this.textures.sky;
@@ -414,12 +418,15 @@ export class Raycaster {
     const acidF = Math.floor(time * 4.2) % (floors.acid?.length || 1);
     const lavaF = Math.floor(time * 4.8) % (floors.lava?.length || 1);
     const teleF = Math.floor(time * 6.5) % (floors.telepad?.length || 1);
+    const sewerF = Math.floor(time * 3.4) % (floors.sewer?.length || 1);
+    const rootF = Math.floor(time * 2.6) % (animWalls[27]?.length || 1);
     const getWallU32 = (tile) => {
       if (tile === 14 && animWalls[14]) return animWalls[14][portalF].u32;
       if (tile === 4 && animWalls[4]) return animWalls[4][Math.abs(winF) % animWalls[4].length].u32;
       if (tile === 6 && animWalls[6]) return animWalls[6][glassF].u32;
       if (tile === 15 && animWalls[15]) return animWalls[15][runeF].u32;
       if (tile === 20 && animWalls[20]) return animWalls[20][ovenF].u32;
+      if (tile === 27 && animWalls[27]) return animWalls[27][rootF].u32;
       return (walls[tile] || walls[1]).u32;
     };
 
@@ -682,6 +689,7 @@ export class Raycaster {
       if (fc === 7 && floors.marble) return floors.marble.u32;
       if (fc === 8 && floors.basalt) return floors.basalt.u32;
       if (fc === 9 && floors.telepad) return floors.telepad[teleF].u32;
+      if (fc === 10 && floors.sewer) return floors.sewer[sewerF].u32;
       return defaultFloor;
     };
 
@@ -733,10 +741,10 @@ export class Raycaster {
 
       let yTop = 0;
       let yBot = VIEW_H - 1;
-      let curFloorH = (startMapY >= 0 && startMapY < mapH && startMapX >= 0 && startMapX < mapW)
-        ? floorHGrid[startMapY][startMapX] : 0;
-      let curCeilH = (startMapY >= 0 && startMapY < mapH && startMapX >= 0 && startMapX < mapW)
-        ? ceilHGrid[startMapY][startMapX] : 0;
+      const inStart = startMapY >= 0 && startMapY < mapH && startMapX >= 0 && startMapX < mapW;
+      let curFloorH = inStart ? floorHGrid[startMapY][startMapX] : 0;
+      let curCeilH = inStart ? ceilHGrid[startMapY][startMapX] : 0;
+      let curHasCeil = inStart ? ((ceilMap?.[startMapY]?.[startMapX] || 0) > 0) : false;
       let curFloorTex = getFloorTex(startMapX, startMapY);
       let curCeilTex = getCeilTex(startMapX, startMapY);
       let curX = startMapX;
@@ -744,7 +752,7 @@ export class Raycaster {
       let finalZ = 100.0;
 
       // Check if standing inside a partially open door tile
-      if (startMapY >= 0 && startMapY < mapH && startMapX >= 0 && startMapX < mapW && isDoorTile(map[startMapY][startMapX])) {
+      if (inStart && isDoorTile(map[startMapY][startMapX])) {
         const door = doors.get(`${startMapX},${startMapY}`);
         const dHit = Raycaster.intersectDoor(door, startMapX, startMapY, posX, posY, rayDirX, rayDirY);
         if (dHit) {
@@ -758,7 +766,7 @@ export class Raycaster {
             const lift = dHit.openAmt * (doorTop - curFloorH);
             const raisedBot = curFloorH + lift;
             const syRaisedBot = Math.floor(horizon - ((raisedBot - eyeZ) * VIEW_H) / dDist);
-            if (curCeilH > 0) paintFlatSpan(x, yTop, Math.min(yBot, syTop - 1), curCeilH, false, curCeilTex, rayDirX, rayDirY, curX, curY);
+            if (curHasCeil) paintFlatSpan(x, yTop, Math.min(yBot, syTop - 1), curCeilH, false, curCeilTex, rayDirX, rayDirY, curX, curY);
             else paintSkySpan(x, yTop, Math.min(yBot, syTop - 1));
             const clipTop = Math.max(yTop, syTop);
             drawVerticalWallStrip(x, clipTop, yBot, doorTop + lift, raisedBot, dDist, walls[map[startMapY][startMapX]].u32, texX, tmpLight[0], tmpLight[1], tmpLight[2], fogF, false, true);
@@ -770,7 +778,7 @@ export class Raycaster {
           } else {
             const syBot = Math.floor(horizon - ((curFloorH - eyeZ) * VIEW_H) / dDist);
             paintFlatSpan(x, Math.max(yTop, syBot + 1), yBot, curFloorH, true, curFloorTex, rayDirX, rayDirY, curX, curY);
-            if (curCeilH > 0) paintFlatSpan(x, yTop, Math.min(yBot, syTop - 1), curCeilH, false, curCeilTex, rayDirX, rayDirY, curX, curY);
+            if (curHasCeil) paintFlatSpan(x, yTop, Math.min(yBot, syTop - 1), curCeilH, false, curCeilTex, rayDirX, rayDirY, curX, curY);
             else paintSkySpan(x, yTop, Math.min(yBot, syTop - 1));
             drawVerticalWallStrip(x, yTop, yBot, doorTop, curFloorH, dDist, walls[map[startMapY][startMapX]].u32, texX, tmpLight[0], tmpLight[1], tmpLight[2], fogF, true, true);
             zBuffer[x] = dDist;
@@ -801,7 +809,7 @@ export class Raycaster {
           yBot = Math.min(yBot, syFloorEdge);
         }
 
-        if (curCeilH > 0) {
+        if (curHasCeil) {
           const syCeilEdge = Math.floor(horizon - ((curCeilH - eyeZ) * VIEW_H) / edgeDist);
           if (syCeilEdge > yTop) {
             const cEnd = Math.min(yBot, syCeilEdge - 1);
@@ -815,13 +823,14 @@ export class Raycaster {
         // Out of map bounds -> close with outer boundary wall
         if (mapX < 0 || mapY < 0 || mapX >= mapW || mapY >= mapH) {
           finalZ = edgeDist;
-          if (curCeilH === 0) paintSkySpan(x, yTop, yBot);
+          if (!curHasCeil) paintSkySpan(x, yTop, yBot);
           break;
         }
 
         const cell = map[mapY][mapX];
         const nextFloorH = floorHGrid[mapY][mapX];
         const nextCeilH = ceilHGrid[mapY][mapX];
+        const nextHasCeil = (ceilMap?.[mapY]?.[mapX] || 0) > 0;
         const hitWx = posX + edgeDist * rayDirX;
         const hitWy = posY + edgeDist * rayDirY;
         let wallX = side === 0 ? hitWy : hitWx;
@@ -839,13 +848,13 @@ export class Raycaster {
           if (side === 0 && rayDirX > 0) texX = texSize - texX - 1;
           if (side === 1 && rayDirY < 0) texX = texSize - texX - 1;
 
-          const wallTop = curCeilH > 0
+          const wallTop = curHasCeil
             ? curCeilH
-            : (nextCeilH > 0 ? nextCeilH + 0.16 : getOutdoorWallTop(renderTile, curFloorH));
+            : (nextHasCeil && nextCeilH > curFloorH + 0.9 ? nextCeilH + 0.16 : getOutdoorWallTop(renderTile, curFloorH));
           const syWallTop = Math.floor(horizon - ((wallTop - eyeZ) * VIEW_H) / edgeDist);
 
           // If outdoor sky is visible ABOVE this wall (e.g. cottage wall vs tall sky!), draw sky above it!
-          if (curCeilH === 0 && syWallTop > yTop) {
+          if (!curHasCeil && syWallTop > yTop) {
             paintSkySpan(x, yTop, Math.min(yBot, syWallTop - 1));
           }
 
@@ -855,10 +864,14 @@ export class Raycaster {
           if (renderTile === 4 || renderTile === 6 || renderTile === 14 || renderTile === 20 || renderTile === 23 || renderTile === 24) {
             const pulse = 0.9 + Math.sin(time * 4.2 + hitWx) * 0.08;
             lr = Math.max(lr, pulse); lg = Math.max(lg, pulse * 0.92); lb = Math.max(lb, pulse * 0.88);
+          } else if (renderTile === 27) {
+            // Subtle eerie bioluminescent teal-emerald cave fungi glow on deep root walls!
+            const glow = 0.42 + Math.sin(time * 2.8 + hitWx * 1.3 + hitWy) * 0.12;
+            lr = Math.max(lr, glow * 0.55); lg = Math.max(lg, glow * 1.15); lb = Math.max(lb, glow * 1.1);
           }
           const fogF = Math.min(0.95, Math.max(0, (edgeDist - 1.6) / fogDist));
           const wBucket = wallDecalBuckets.size > 0 ? wallDecalBuckets.get((mapY << 8) | mapX) : null;
-          drawVerticalWallStrip(x, yTop, yBot, wallTop, curFloorH, edgeDist, texU32, texX, lr, lg, lb, fogF, true, curCeilH > 0, false, wBucket, wallX);
+          drawVerticalWallStrip(x, yTop, yBot, wallTop, curFloorH, edgeDist, texU32, texX, lr, lg, lb, fogF, true, curHasCeil, false, wBucket, wallX);
           finalZ = edgeDist;
           yTop = yBot + 1;
           break;
@@ -871,7 +884,7 @@ export class Raycaster {
           if (pHit && yTop <= yBot) {
             const pDist = pHit.dist;
             const pwBase = Math.max(curFloorH, nextFloorH);
-            const fullTop = curCeilH > 0 ? curCeilH : (nextCeilH > 0 ? nextCeilH + 0.14 : pwBase + 1.48);
+            const fullTop = curHasCeil ? curCeilH : (nextHasCeil ? nextCeilH + 0.14 : pwBase + 1.48);
             const sink = pw.progress > 0.56 ? Math.min(1, (pw.progress - 0.56) / 0.44) : 0;
             const pwTop = pwBase + (fullTop - pwBase) * (1 - sink);
             if (pwTop > pwBase + 0.02) {
@@ -917,6 +930,7 @@ export class Raycaster {
                 wx: gHitX,
                 wy: gHitY,
                 baseH: Math.max(curFloorH, nextFloorH),
+                ceilH: nextHasCeil ? nextCeilH : (curHasCeil ? curCeilH : Math.max(curFloorH, nextFloorH) + 1.15),
                 clipTop: yTop,
                 clipBot: yBot,
               });
@@ -945,13 +959,13 @@ export class Raycaster {
           const prevCell = map[curY]?.[curX] || 0;
           const doorBaseH = Math.max(curFloorH, nextFloorH);
           const doorTopH = doorBaseH + 1.12;
-          const roofH = curCeilH > 0 ? curCeilH : (nextCeilH > 0 ? nextCeilH + 0.16 : doorTopH + 0.2);
+          const roofH = curHasCeil ? curCeilH : (nextHasCeil ? nextCeilH + 0.16 : doorTopH + 0.2);
 
           // Draw archway lintel ONLY on exterior/room entry edges — never on the internal seam between double doors!
           if (!isDoorTile(prevCell) && roofH > doorTopH + 0.02) {
             const syRoofTop = Math.floor(horizon - ((roofH - eyeZ) * VIEW_H) / edgeDist);
             const syLintelBot = Math.floor(horizon - ((doorTopH - eyeZ) * VIEW_H) / edgeDist);
-            if (curCeilH === 0 && syRoofTop > yTop) {
+            if (!curHasCeil && syRoofTop > yTop) {
               paintSkySpan(x, yTop, Math.min(yBot, syRoofTop - 1));
             }
             const lTex = level.floorTex === 'wood' ? manorFasciaU32 : (floorMap?.[mapY]?.[mapX] === 2 ? woodStepU32 : stepTexU32);
@@ -1012,16 +1026,17 @@ export class Raycaster {
           }
         }
 
-        // 6. CEILING DROP / EXTERIOR ROOF FASCIA when looking from sky or tall hall into a lower-roofed room!
-        if (nextCeilH > 0 && (curCeilH === 0 || nextCeilH < curCeilH - 0.005)) {
-          const fasciaTop = curCeilH > 0 ? curCeilH : nextCeilH + 0.34;
+        // 6. CEILING DROP / EXTERIOR ROOF FASCIA when looking from sky or tall hall into a lower-roofed room or deep basement stairwell!
+        if (nextHasCeil && (!curHasCeil || nextCeilH < curCeilH - 0.005)) {
+          const fasciaTop = curHasCeil ? curCeilH : nextCeilH + 0.34;
           const syFasciaTop = Math.floor(horizon - ((fasciaTop - eyeZ) * VIEW_H) / edgeDist);
           const syFasciaBot = Math.floor(horizon - ((nextCeilH - eyeZ) * VIEW_H) / edgeDist);
-          if (curCeilH === 0 && syFasciaTop > yTop) {
+          if (!curHasCeil && syFasciaTop > yTop) {
             paintSkySpan(x, yTop, Math.min(yBot, syFasciaTop - 1));
           }
           const cCode = ceilMap?.[mapY]?.[mapX] || 0;
-          const fTex = cCode === 3 ? ironCrusherU32 : (cCode === 1 ? woodStepU32 : stepTexU32);
+          const isCrawlArch = nextFloorH < -0.5 && (nextCeilH - nextFloorH) < 0.78;
+          const fTex = cCode === 3 ? ironCrusherU32 : (isCrawlArch ? getWallU32(27) : (cCode === 1 ? woodStepU32 : stepTexU32));
           const fTexX = Math.min(texSize - 1, Math.max(0, Math.floor(wallX * texSize)));
           this.sampleLight(hitWx - rayDirX * 0.12, hitWy - rayDirY * 0.12, tmpLight);
           const dc = side === 1 ? 0.78 : 1.0;
@@ -1035,6 +1050,7 @@ export class Raycaster {
         curY = mapY;
         curFloorH = nextFloorH;
         curCeilH = nextCeilH;
+        curHasCeil = nextHasCeil;
         curFloorTex = getFloorTex(mapX, mapY);
         curCeilTex = getCeilTex(mapX, mapY);
       }
@@ -1058,7 +1074,7 @@ export class Raycaster {
       for (let hi = hits.length - 1; hi >= 0; hi--) {
         const mh = hits[hi];
         const isLow = mh.tile === LOW_WALL_TILE;
-        const topZ = isLow ? mh.baseH + 0.52 : mh.baseH + 1.15;
+        const topZ = isLow ? mh.baseH + 0.52 : Math.max(mh.baseH + 1.15, mh.ceilH ?? (mh.baseH + 1.15));
         const botZ = mh.baseH;
         const rawStart = Math.floor(horizon - ((topZ - eyeZ) * VIEW_H) / mh.dist);
         const rawEnd = Math.floor(horizon - ((botZ - eyeZ) * VIEW_H) / mh.dist);
@@ -1073,7 +1089,7 @@ export class Raycaster {
         const lr = tmpLight[0] * dc, lg = tmpLight[1] * dc, lb = tmpLight[2] * dc;
         const fogFactor = Math.min(0.95, Math.max(0, (mh.dist - 1.6) / fogDist));
         const srcTex = isLow ? lowWallTex : grateTex;
-        const step = (isLow ? texSize * 0.52 : texSize) / totalH;
+        const step = (isLow ? texSize * 0.52 : texSize * Math.max(1.0, topZ - botZ)) / totalH;
         let texPos = (drawStart - rawStart) * step;
 
         for (let y = drawStart; y <= drawEnd; y++) {

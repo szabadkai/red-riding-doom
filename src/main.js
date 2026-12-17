@@ -1,11 +1,11 @@
-import { loadTextures } from './assets/textures.js?v=relics';
-import { loadSprites } from './assets/sprites.js?v=relics';
+import { loadTextures } from './assets/textures.js?v=basement';
+import { loadSprites } from './assets/sprites.js?v=basement';
 import { packABGR } from './assets/pixelArt.js';
-import { Raycaster, isDoorTile, isSeeThroughWall, SWITCH_OFF_TILE, SWITCH_ON_TILE, SWITCH_DOOR_TILE, PUSHWALL_TILE } from './engine/raycaster.js?v=relics';
-import { SoundEngine } from './engine/audio.js?v=relics';
-import { VoiceEngine } from './engine/voices.js?v=relics';
-import { parseLevel, EPISODES, LEVEL_COUNT, CAMPAIGN_COUNT, ARENA_INDEX, getFloorHeight, getCeilHeight } from './game/levels.js?v=relics';
-import { WEAPON_LIST, fireCurrentWeapon, triggerQuickMelee, renderWeaponViewmodel, getCrosshairTargetKind } from './game/weapons.js?v=relics';
+import { Raycaster, isDoorTile, isSeeThroughWall, SWITCH_OFF_TILE, SWITCH_ON_TILE, SWITCH_DOOR_TILE, PUSHWALL_TILE } from './engine/raycaster.js?v=basement';
+import { SoundEngine } from './engine/audio.js?v=basement';
+import { VoiceEngine } from './engine/voices.js?v=basement';
+import { parseLevel, EPISODES, LEVEL_COUNT, CAMPAIGN_COUNT, ARENA_INDEX, getFloorHeight, getCeilHeight } from './game/levels.js?v=basement';
+import { WEAPON_LIST, fireCurrentWeapon, triggerQuickMelee, renderWeaponViewmodel, getCrosshairTargetKind } from './game/weapons.js?v=basement';
 import {
   createEnemyInstance,
   updateEnemies,
@@ -13,7 +13,7 @@ import {
   updateProjectiles,
   hasLineOfSight,
   isPointWalkable,
-} from './game/enemies.js?v=relics';
+} from './game/enemies.js?v=basement';
 import {
   ARTIFACT_DEFS,
   createEmptyInventory,
@@ -21,8 +21,8 @@ import {
   cycleArtifact,
   useActiveArtifact,
   updateArtifactSystems,
-} from './game/artifacts.js?v=relics';
-import { renderHudAndOverlays } from './game/hud.js?v=relics';
+} from './game/artifacts.js?v=basement';
+import { renderHudAndOverlays } from './game/hud.js?v=basement';
 
 const DIFFICULTIES = {
   easy: { name: 'Storybook', enemyHp: 0.75, enemyDamage: 0.65, enemySpeed: 0.88, ammoMult: 1.5 },
@@ -379,6 +379,7 @@ class RedRidingDoom {
     this.ambushAlarm = 0;
     this.chillTimer = 0;
     this.siphonCooldown = 0;
+    this._enteredBasement = false;
     this.nextAmbientTimer = 8 + Math.random() * 8;
     if (this._tallyTimerId) { clearInterval(this._tallyTimerId); this._tallyTimerId = null; }
     this.bossDefeated = !this.level.bossRequired;
@@ -1206,8 +1207,9 @@ class RedRidingDoom {
           if (ny < 0 || nx < 0 || ny >= level.h || nx >= level.w) continue;
           if (level.grid[ny][nx] !== 0) continue;
           const floorZ = level.floorHGrid[ny][nx];
+          const hasCeil = (level.ceilGrid?.[ny]?.[nx] || 0) > 0;
           const ceilZ = level.ceilHGrid[ny][nx];
-          const topZ = ceilZ > 0 ? Math.min(ceilZ - 0.05, floorZ + 1.85) : floorZ + 1.55;
+          const topZ = hasCeil ? Math.min(ceilZ - 0.05, floorZ + 1.85) : floorZ + 1.55;
           const sx = x + 0.5 + dx * 0.58;
           const sy = y + 0.5 + dy * 0.58;
           if (c === 6) {
@@ -1233,7 +1235,7 @@ class RedRidingDoom {
       shafts.push({
         x: pr.x,
         y: pr.y,
-        zTop: ceilZ > 0 ? Math.min(ceilZ, floorZ + 1.75) : floorZ + 1.45,
+        zTop: ceilZ !== null ? Math.min(ceilZ, floorZ + 1.75) : floorZ + 1.45,
         zBot: floorZ + 0.25,
         wTop: 0.72,
         wBot: 0.42,
@@ -2764,10 +2766,14 @@ class RedRidingDoom {
       p.pitch = Math.max(-0.52, p.pitch - pitchSpeed * dt);
     }
 
-    // Crouch (hold C or Left Ctrl — ducks Red cleanly behind low stone parapets!)
-    const wantCrouch = this.keysDown.has('KeyC') || this.keysDown.has('ControlLeft');
+    // Crouch (hold C or Left Ctrl — ducks Red behind low parapets & crawls through tight subterranean root-tunnels!)
+    const curGndZ = getFloorHeight(this.level, p.x, p.y);
+    const curCeilZ = getCeilHeight(this.level, p.x, p.y);
+    const forcedCrouch = curCeilZ !== null && (curCeilZ - curGndZ) < 0.78;
+    const wantCrouch = forcedCrouch || this.keysDown.has('KeyC') || this.keysDown.has('ControlLeft');
     const targetCrouch = wantCrouch ? 1 : 0;
     p.crouch += (targetCrouch - p.crouch) * Math.min(1, dt * 14);
+    const playerHeadroom = p.crouch > 0.35 ? 0.48 : 0.72;
 
     const cos = Math.cos(p.angle);
     const sin = Math.sin(p.angle);
@@ -2811,21 +2817,21 @@ class RedRidingDoom {
       p.dashTimer = Math.max(0, p.dashTimer - dt);
       const dmx = p.dashVx * dt;
       const dmy = p.dashVy * dt;
-      if (isPointWalkable(this, p.x + dmx, p.y, rad, -1, p.z, 0.38)) p.x += dmx;
-      if (isPointWalkable(this, p.x, p.y + dmy, rad, -1, p.z, 0.38)) p.y += dmy;
+      if (isPointWalkable(this, p.x + dmx, p.y, rad, -1, p.z, 0.38, playerHeadroom)) p.x += dmx;
+      if (isPointWalkable(this, p.x, p.y + dmy, rad, -1, p.z, 0.38, playerHeadroom)) p.y += dmy;
       this._markExplored();
     } else {
       const speedNow = Math.hypot(p.vx, p.vy);
       if (speedNow > 0.02) {
         const mx = p.vx * dt;
         const my = p.vy * dt;
-        if (isPointWalkable(this, p.x + mx, p.y, rad, -1, p.z, 0.34)) {
+        if (isPointWalkable(this, p.x + mx, p.y, rad, -1, p.z, 0.34, playerHeadroom)) {
           p.x += mx;
         } else {
           // Smooth DOOM doorframe corner-bevel nudge so Red never snags on corners!
           let nudged = false;
           for (const off of [0.14, -0.14]) {
-            if (isPointWalkable(this, p.x + mx, p.y + off, rad, -1, p.z, 0.34)) {
+            if (isPointWalkable(this, p.x + mx, p.y + off, rad, -1, p.z, 0.34, playerHeadroom)) {
               p.y += Math.sign(off) * Math.min(Math.abs(mx) * 0.9, 0.06);
               nudged = true;
               break;
@@ -2833,12 +2839,12 @@ class RedRidingDoom {
           }
           if (!nudged) p.vx = 0;
         }
-        if (isPointWalkable(this, p.x, p.y + my, rad, -1, p.z, 0.34)) {
+        if (isPointWalkable(this, p.x, p.y + my, rad, -1, p.z, 0.34, playerHeadroom)) {
           p.y += my;
         } else {
           let nudged = false;
           for (const off of [0.14, -0.14]) {
-            if (isPointWalkable(this, p.x + off, p.y + my, rad, -1, p.z, 0.34)) {
+            if (isPointWalkable(this, p.x + off, p.y + my, rad, -1, p.z, 0.34, playerHeadroom)) {
               p.x += Math.sign(off) * Math.min(Math.abs(my) * 0.9, 0.06);
               nudged = true;
               break;
@@ -2858,7 +2864,7 @@ class RedRidingDoom {
             this.stepAccum = 0;
             const tx = Math.floor(p.x), ty = Math.floor(p.y);
             const fCode = this.level.floorGrid?.[ty]?.[tx] || 0;
-            const surf = fCode === 2 ? 'wood' : fCode === 1 || fCode === 3 ? 'stone' : this.level.floorTex;
+            const surf = fCode === 10 ? 'sewer' : fCode === 2 ? 'wood' : fCode === 1 || fCode === 3 ? 'stone' : this.level.floorTex;
             this.audio.playFootstep(surf);
           }
         } else {
@@ -2881,9 +2887,9 @@ class RedRidingDoom {
       p.onGround = false;
       p.vz -= 13.8 * dt;
       p.z += p.vz * dt;
-      // Headroom check under cabin roofs / arches / ceilings
-      if (ceilZ > 0) {
-        const headroom = 0.72 - p.crouch * 0.22;
+      // Headroom check under cabin roofs / arches / deep subterranean vaults!
+      if (ceilZ !== null) {
+        const headroom = 0.72 - p.crouch * 0.24;
         if (p.z + headroom > ceilZ) {
           p.z = ceilZ - headroom;
           if (p.vz > 0) p.vz = 0;
@@ -2943,16 +2949,24 @@ class RedRidingDoom {
     if (this.chillTimer > 0) this.chillTimer = Math.max(0, this.chillTimer - dt);
     if (this.siphonCooldown > 0) this.siphonCooldown = Math.max(0, this.siphonCooldown - dt);
     if (this.ambushAlarm > 0) this.ambushAlarm = Math.max(0, this.ambushAlarm - dt);
-    // Hexen Living Gothic Ambient Soundscape (subtle distant howls, church bells, swamp bubbles, haunted wind!)
+    // Hexen Living Gothic Ambient Soundscape + Deep Subterranean Tunnel Audio!
     if (this.mode === 'playing') {
+      const inDeepTunnel = (this.player.z || 0) < -0.58;
+      if (inDeepTunnel && !this._enteredBasement) {
+        this._enteredBasement = true;
+        this.addMessage('DESCENDING INTO DEEP SUBTERRANEAN TUNNELS...', 3.2, '#7ef2e2');
+        this.audio.playAmbientAccent('cavern_drip');
+      }
       this.nextAmbientTimer -= dt;
       if (this.nextAmbientTimer <= 0) {
-        this.nextAmbientTimer = 11 + Math.random() * 11;
-        const accent = this.level.episode === 2
-          ? (Math.random() < 0.6 ? 'swamp' : 'wind')
-          : this.level.outdoor
-            ? (Math.random() < 0.45 ? 'howl' : 'wind')
-            : (Math.random() < 0.55 ? 'bell' : 'wind');
+        this.nextAmbientTimer = inDeepTunnel ? (6 + Math.random() * 6) : (11 + Math.random() * 11);
+        const accent = inDeepTunnel
+          ? (Math.random() < 0.65 ? 'cavern_drip' : 'tunnel_whisper')
+          : this.level.episode === 2
+            ? (Math.random() < 0.6 ? 'swamp' : 'wind')
+            : this.level.outdoor
+              ? (Math.random() < 0.45 ? 'howl' : 'wind')
+              : (Math.random() < 0.55 ? 'bell' : 'wind');
         this.audio.playAmbientAccent(accent);
       }
     }
@@ -3043,22 +3057,38 @@ class RedRidingDoom {
       }
     }
 
-    // Occasional Vaulted Crypt / Cellar Ceiling Water Drips!
-    if (this.level.index >= 1 && Math.random() < dt * 5.5) {
+    // Vaulted Crypt / Deep Basement Ceiling Water Drips + Drifting Bioluminescent Cave Spores!
+    const deepUnderground = (this.player.z || 0) < -0.5;
+    if ((deepUnderground || this.level.index >= 1) && Math.random() < dt * (deepUnderground ? 14.0 : 5.5)) {
       const rx = this.player.x + (Math.random() - 0.5) * 9;
       const ry = this.player.y + (Math.random() - 0.5) * 9;
       const mx = Math.floor(rx), my = Math.floor(ry);
       if (my > 0 && mx > 0 && my < this.level.h && mx < this.level.w &&
           this.level.grid[my][mx] === 0 && this.level.ceilGrid[my][mx] === 2) {
         const cz = this.level.ceilHGrid[my][mx];
-        if (cz > 0.9) {
+        const fz = this.level.floorHGrid[my][mx];
+        if (cz - fz > 0.65) {
           this.particles.push({
-            x: rx, y: ry, z: cz - 0.06,
-            vx: 0, vy: 0, vz: -0.6,
+            x: rx, y: ry, z: cz - 0.05,
+            vx: 0, vy: 0, vz: -0.7,
             life: 0.65, size: 1.8,
-            abgr: packABGR(155, 210, 245),
+            abgr: deepUnderground ? packABGR(120, 232, 238) : packABGR(155, 210, 245),
           });
         }
+      }
+    }
+    if (deepUnderground && Math.random() < dt * 9.0) {
+      const rx = this.player.x + (Math.random() - 0.5) * 7.5;
+      const ry = this.player.y + (Math.random() - 0.5) * 7.5;
+      const mx = Math.floor(rx), my = Math.floor(ry);
+      if (my > 0 && mx > 0 && my < this.level.h && mx < this.level.w && this.level.grid[my][mx] === 0) {
+        const fz = this.level.floorHGrid[my][mx];
+        this.particles.push({
+          x: rx, y: ry, z: fz + 0.2 + Math.random() * 0.75,
+          vx: (Math.random() - 0.5) * 0.18, vy: (Math.random() - 0.5) * 0.18, vz: 0.14 + Math.random() * 0.16,
+          life: 1.4, size: 1.9, float: true,
+          abgr: Math.random() > 0.45 ? packABGR(96, 240, 212) : packABGR(192, 118, 255),
+        });
       }
     }
 
@@ -3345,15 +3375,15 @@ class RedRidingDoom {
         abgr: m.abgr,
       });
     }
-    const ceilHGrid = this.level.ceilHGrid;
+    const ceilGrid = this.level.ceilGrid;
     const grid = this.level.grid;
     for (let i = 0; i < this.weatherDrops.length; i++) {
       const wd = this.weatherDrops[i];
       const mx = Math.floor(wd.x);
       const my = Math.floor(wd.y);
       if (my < 0 || mx < 0 || my >= this.level.h || mx >= this.level.w) continue;
-      // Never rain indoors under cabins, watchtowers, or shrines!
-      if (grid[my][mx] !== 0 || ceilHGrid[my][mx] > 0) continue;
+      // Never rain indoors under cabins, watchtowers, shrines, or deep basements!
+      if (grid[my][mx] !== 0 || ceilGrid[my][mx] > 0) continue;
       all.push(wd);
     }
     return all;

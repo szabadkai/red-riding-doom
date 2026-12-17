@@ -510,6 +510,60 @@ function makeFloorBasalt(seed) {
   });
 }
 
+function makeRootCavernWall(seed, phase = 0) {
+  const n = makeTileNoise(seed, 16);
+  const n2 = makeTileNoise(seed + 41, 16);
+  return createHeightShadedTexture(TEX_SIZE, (t) => {
+    const S = t.size;
+    const pulse = phase === 1 ? 1.28 : phase === 2 ? 0.78 : 1.0;
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const rock = n(x / 5.5, y / 5.5, 3);
+        const vein = n2(x / 3.4, y / 7.0, 2);
+        // Tangled subterranean roots creeping vertically across damp slate stone
+        const rootWave = Math.abs(((x + Math.sin(y * 0.42 + seed) * 2.8) % 10) - 5);
+        const isRoot = rootWave < 1.35 && rock > 0.28;
+        // Weird bioluminescent cyan-violet mycelium veins & glowing subterranean mushroom nodules!
+        const isMycelium = vein > 0.73 && !isRoot;
+        const isSporeCap = ((x === 9 && y === 12) || (x === 23 && y === 21) || (x === 16 && y === 6)) ||
+          (vein > 0.84 && (x + y) % 3 === 0);
+
+        if (isSporeCap) {
+          t.set(x, y, Math.min(255, 110 * pulse), Math.min(255, 245 * pulse), Math.min(255, 225 * pulse), 0.96, 0.25, 0, 255);
+        } else if (isMycelium) {
+          const g = 115 + (vein - 0.73) * 420;
+          t.set(x, y, Math.min(255, 58 * pulse), Math.min(255, g * pulse), Math.min(255, (g * 0.95 + 24) * pulse), 0.78, 0.2, 0, 255);
+        } else if (isRoot) {
+          const bark = 38 + rock * 32;
+          t.set(x, y, bark * 1.15, bark * 0.82, bark * 0.64, 0.88, 0.14, 0, 255);
+        } else {
+          // Damp cold cellar bedrock with mossy crevices
+          const damp = 28 + rock * 42;
+          t.set(x, y, damp * 0.85, damp * 1.02, damp * 1.18, 0.48 + rock * 0.3, 0.24, 0, 255);
+        }
+      }
+    }
+  });
+}
+
+function makeFloorSewerWater(seed, phase = 0) {
+  const n = makeTileNoise(seed, 16);
+  return createHeightShadedTexture(TEX_SIZE, (t) => {
+    const S = t.size;
+    const shift = phase * 3;
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const rip = n(((x + shift) % S) / 4.2, ((y + phase * 2) % S) / 4.2, 3);
+        const sheen = rip > 0.68 ? (rip - 0.68) * 3.1 : 0;
+        const r = 12 + rip * 16 + sheen * 46;
+        const g = 24 + rip * 32 + sheen * 118;
+        const b = 30 + rip * 38 + sheen * 128;
+        t.set(x, y, r, g, b, 0.25 + rip * 0.3, 0.72, 0, 255);
+      }
+    }
+  });
+}
+
 function makeFloorTelepad(phase = 0) {
   return createSurface(TEX_SIZE, TEX_SIZE, (ctx) => {
     ctx.fillStyle = '#181022';
@@ -642,6 +696,7 @@ export async function loadTextures() {
     23: imgToRetroSurface(imgs.stone, TEX_SIZE, TEX_SIZE, wallOpts, (ctx) => stampSwitchOverlay(ctx, false)),
     24: imgToRetroSurface(imgs.stone, TEX_SIZE, TEX_SIZE, wallOpts, (ctx) => stampSwitchOverlay(ctx, true)),
     25: imgToRetroSurface(imgs.door, TEX_SIZE, TEX_SIZE, wallOpts, (ctx) => stampKeyDoorOverlay(ctx, '#44e688', '#d4ffe2', '#166638')),
+    27: makeRootCavernWall(270, 0),
   };
 
   // Animated world texture frame arrays (swirling portal, candlelit windows, stained glass, pulsing runes, molten oven!)
@@ -677,6 +732,11 @@ export async function loadTextures() {
       imgToRetroSurface(imgs.ashen_hell || imgs.crypt, TEX_SIZE, TEX_SIZE, { ...glowOpts, bright: 1.16 }),
       imgToRetroSurface(imgs.ashen_hell || imgs.crypt, TEX_SIZE, TEX_SIZE, { ...glowOpts, bright: 0.9 }),
     ],
+    27: [
+      walls[27],
+      makeRootCavernWall(270, 1),
+      makeRootCavernWall(270, 2),
+    ],
   };
 
   const floors = {
@@ -690,6 +750,7 @@ export async function loadTextures() {
     marble: makeFloorMarble(214),
     basalt: makeFloorBasalt(215),
     telepad: [makeFloorTelepad(0), makeFloorTelepad(1), makeFloorTelepad(2), makeFloorTelepad(3)],
+    sewer: [makeFloorSewerWater(221, 0), makeFloorSewerWater(221, 1), makeFloorSewerWater(221, 2)],
   };
 
   const ceilings = {

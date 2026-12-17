@@ -2,8 +2,8 @@
 // Camera Shake, Dynamic Sector-Light Tinting on Weapon Viewmodels!
 
 import { packABGR } from '../assets/pixelArt.js';
-import { isDoorTile, isSeeThroughWall, LOW_WALL_TILE, SWITCH_OFF_TILE, PUSHWALL_TILE, VIEW_W, VIEW_H } from '../engine/raycaster.js?v=relics';
-import { getFloorHeight, getCeilHeight } from './levels.js?v=relics';
+import { isDoorTile, isSeeThroughWall, LOW_WALL_TILE, SWITCH_OFF_TILE, PUSHWALL_TILE, VIEW_W, VIEW_H } from '../engine/raycaster.js?v=basement';
+import { getFloorHeight, getCeilHeight } from './levels.js?v=basement';
 
 export const WEAPON_LIST = [
   {
@@ -174,10 +174,11 @@ export function castWorldRay(level, doors, ox, oy, angle, maxDist = 22, oz = 0.5
     }
     const floorH = level.floorHGrid[my][mx];
     const ceilH = level.ceilHGrid[my][mx];
+    const hasCeil = (level.ceilGrid?.[my]?.[mx] || 0) > 0;
     if (z <= floorH) {
       return { dist: d, x: x - dx * step, y: y - dy * step, z: floorH + 0.04, hitWall: true };
     }
-    if (ceilH > 0 && z >= ceilH) {
+    if (hasCeil && z >= ceilH) {
       return { dist: d, x: x - dx * step, y: y - dy * step, z: ceilH - 0.04, hitWall: true };
     }
     const cell = level.grid[my][mx];

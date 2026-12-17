@@ -3,7 +3,7 @@
 // Features per-tile variable floor elevation, real-time moving stone lifts, oscillating iron crushers,
 // toxic acid bogs, molten oven lava, glowing teleport rune pads, shootable/push switches, and multi-key secrets!
 
-import { EP2_RAW_LEVELS } from './levels_ep2.js?v=relics';
+import { EP2_RAW_LEVELS } from './levels_ep2.js?v=basement';
 
 export const EPISODES = [
   { id: 1, code: 'EP1', name: 'GRIMM WOODS', subtitle: 'The Big Bad Wolf', startIndex: 0, count: 9, unlocked: true },
@@ -39,6 +39,7 @@ const WALL_CHAR_MAP = {
   'U': 22, // Giant's Cloud-Keep Marble & Gold Wall
   '$': 23, // Interactive Lever Switch Wall (press E OR shoot to flip!)
   '=': 25, // Switch-Locked Iron Barricade Gate
+  '_': 27, // Weird Bioluminescent Root-Cavern Subterranean Tunnel Wall!
 };
 
 const ENTITY_CHARS = {
@@ -166,6 +167,29 @@ const RAW_LEVELS = [
       { x0: 13, y0: 4, x1: 13, y1: 4, floor: 3, ceil: 0, floorH: 0.0, ceilH: 0 },
       { x0: 16, y0: 3, x1: 18, y1: 5, floor: 3, ceil: 0, floorH: 0.02, ceilH: 0 },
       { x0: 17, y0: 4, x1: 18, y1: 4, floor: 3, ceil: 0, floorH: 0.26, ceilH: 0 },
+      // DEEP SUBTERRANEAN ROOT-CELLAR & WEIRD FUNGAL TUNNELS (-0.24m plunging to -1.68m!)
+      { x0: 1, y0: 16, x1: 18, y1: 23, floor: 3, ceil: 2, floorH: -1.68, ceilH: -0.24, lightSpecial: 'dark' },
+      // West Cellar Bulkhead Descent Stairs (-0.24m -> -1.44m, ceiling slopes down over your head!)
+      { x0: 2, y0: 16, x1: 2, y1: 16, floor: 3, ceil: 2, floorH: -0.24, ceilH: 1.18 },
+      { x0: 2, y0: 17, x1: 2, y1: 17, floor: 3, ceil: 2, floorH: -0.48, ceilH: 0.94 },
+      { x0: 3, y0: 17, x1: 3, y1: 17, floor: 3, ceil: 2, floorH: -0.72, ceilH: 0.70 },
+      { x0: 4, y0: 17, x1: 4, y1: 17, floor: 3, ceil: 2, floorH: -0.96, ceilH: 0.46 },
+      { x0: 5, y0: 17, x1: 5, y1: 17, floor: 3, ceil: 2, floorH: -1.20, ceilH: 0.22 },
+      { x0: 6, y0: 17, x1: 6, y1: 17, floor: 3, ceil: 2, floorH: -1.44, ceilH: -0.02 },
+      // Flooded Subterranean Black-Water Cistern (-1.68m, shimmering eerie water!)
+      { x0: 7, y0: 20, x1: 14, y1: 22, floor: 10, ceil: 2, floorH: -1.68, ceilH: -0.18, lightSpecial: 'pulse' },
+      // Weird Low 0.64m Crouch-Crawl Root Tunnel (hold C to crawl underneath into Mycelium Shrine!)
+      { x0: 4, y0: 21, x1: 4, y1: 21, floor: 3, ceil: 2, floorH: -1.68, ceilH: -1.04, lightSpecial: 'dark' },
+      { x0: 2, y0: 19, x1: 5, y1: 20, floor: 10, ceil: 2, floorH: -1.68, ceilH: -0.22, lightSpecial: 'pulse' },
+      // East Rear Escape Stairwell rising straight back up behind the Brass Shrine (-1.44m -> -0.04m -> +0.22m!)
+      { x0: 15, y0: 21, x1: 15, y1: 22, floor: 3, ceil: 2, floorH: -1.44, ceilH: -0.02 },
+      { x0: 16, y0: 22, x1: 16, y1: 22, floor: 3, ceil: 2, floorH: -1.44, ceilH: -0.02 },
+      { x0: 16, y0: 21, x1: 16, y1: 21, floor: 3, ceil: 2, floorH: -1.24, ceilH: 0.18 },
+      { x0: 16, y0: 20, x1: 16, y1: 20, floor: 3, ceil: 2, floorH: -1.00, ceilH: 0.42 },
+      { x0: 16, y0: 19, x1: 16, y1: 19, floor: 3, ceil: 2, floorH: -0.76, ceilH: 0.66 },
+      { x0: 16, y0: 18, x1: 16, y1: 18, floor: 3, ceil: 2, floorH: -0.52, ceilH: 0.90 },
+      { x0: 16, y0: 17, x1: 16, y1: 17, floor: 3, ceil: 2, floorH: -0.28, ceilH: 1.14 },
+      { x0: 16, y0: 16, x1: 16, y1: 16, floor: 3, ceil: 2, floorH: -0.04, ceilH: 1.38 },
     ],
     lifts: [
       { x0: 7, y0: 5, x1: 7, y1: 5, lowH: 0.22, highH: 0.52, speed: 0.42, autoCycle: false },
@@ -186,7 +210,15 @@ const RAW_LEVELS = [
       '#CsC.....u..#.G.G.##',
       '#ChC..t...7.#.VbY.##',
       '#CWC###...###.a.p.##',
-      '#5...m.w..j.B..4..##',
+      '#5.u.m.w..j.B..4..##',
+      '##D#############D###',
+      '#K......_______K.K##',
+      '#KKKKKK..u.t.._K.K##',
+      '#_k.5._.___I___K.K##',
+      '#_.u.._...u.d._K.K##',
+      '#___.___..o..._..K##',
+      '#_t....._..u.....K##',
+      '#_____.....d..____##',
       '####################',
     ],
   },
@@ -452,13 +484,17 @@ const RAW_LEVELS = [
       { x0: 11, y0: 13, x1: 13, y1: 14, floor: 3, ceil: 2, floorH: 0.0, ceilH: 2.55 },
       // North Brass Tomb Wing (+0.22m, 1.85m vault)
       { x0: 1, y0: 1, x1: 17, y1: 5, floor: 3, ceil: 2, floorH: 0.22, ceilH: 1.85, lightSpecial: 'dark' },
-      // South Torture Vaults (-0.22m, claustrophobic 1.58m ceiling!)
-      { x0: 1, y0: 15, x1: 17, y1: 19, floor: 3, ceil: 2, floorH: -0.22, ceilH: 1.58, lightSpecial: 'strobe' },
+      // South Abyssal Bone-Warren & Deep Flooded Torture Tunnels (plunges -0.24m -> -1.44m underground!)
+      { x0: 1, y0: 14, x1: 17, y1: 19, floor: 10, ceil: 2, floorH: -1.20, ceilH: 0.24, lightSpecial: 'strobe' },
+      { x0: 8, y0: 14, x1: 16, y1: 14, floor: 3, ceil: 2, floorH: -0.24, ceilH: 1.56 },
+      { x0: 8, y0: 15, x1: 16, y1: 15, floor: 3, ceil: 2, floorH: -0.56, ceilH: 1.12 },
+      { x0: 8, y0: 16, x1: 16, y1: 16, floor: 3, ceil: 2, floorH: -0.88, ceilH: 0.72 },
       // East High Stained-Glass Reliquary (+0.24m -> +0.48m altar, 2.50m cathedral ceiling!)
-      { x0: 18, y0: 7, x1: 24, y1: 19, floor: 3, ceil: 2, floorH: 0.24, ceilH: 2.50, lightSpecial: 'pulse' },
-      { x0: 21, y0: 11, x1: 24, y1: 16, floor: 3, ceil: 2, floorH: 0.48, ceilH: 2.50 },
-      // Smooth threshold step between South Torture Vault (-0.22m) and SE Reliquary Cache (+0.24m)
-      { x0: 17, y0: 18, x1: 17, y1: 18, floor: 3, ceil: 2, floorH: 0.02, ceilH: 1.95 },
+      { x0: 18, y0: 7, x1: 24, y1: 16, floor: 3, ceil: 2, floorH: 0.24, ceilH: 2.50, lightSpecial: 'pulse' },
+      { x0: 21, y0: 11, x1: 24, y1: 15, floor: 3, ceil: 2, floorH: 0.48, ceilH: 2.50 },
+      // Deep Sunken SE Switch Blood-Vault (-1.44m deep, below ground zero!)
+      { x0: 17, y0: 17, x1: 24, y1: 19, floor: 10, ceil: 2, floorH: -1.44, ceilH: -0.04, lightSpecial: 'pulse' },
+      { x0: 17, y0: 18, x1: 17, y1: 18, floor: 3, ceil: 2, floorH: -1.32, ceilH: 0.14 },
       // NE Ruby Ascent Exit Crypt (+0.24m -> +0.46m)
       { x0: 18, y0: 1, x1: 24, y1: 6, floor: 3, ceil: 2, floorH: 0.24, ceilH: 2.15 },
       { x0: 22, y0: 1, x1: 24, y1: 4, floor: 3, ceil: 2, floorH: 0.46, ceilH: 2.15 },
@@ -482,12 +518,12 @@ const RAW_LEVELS = [
       '#K.a.t.K#K.R..h.K#K..o..G#',
       '#K..6..K#K.G..G.K#K.v..rK#',
       '#KKKKKKK#K..t...K#K..t..G#',
-      '#K.*YR.K#KKK11KKK#K.p.q.K#',
-      '#KK?KKKK#K......K#K.m.V.K#',
-      '#K.y..vD...h..w.K#KKKKKKK#',
-      '#K.t.o.K#K..R..7K#K4e.k.K#',
-      '#K.m.p.K#K.t..q.=...aYq.K#',
-      '#KKKKKKK#KKKKKKKK#KKKKKKK#',
+      '#_.*YR._#KKK11KKK#K.p.q.K#',
+      '#__?____#K..u...K#K.m.V.K#',
+      '#_.y..vD...h..w._#_______#',
+      '#_.t.o._#_..R..7_#_4e.k._#',
+      '#_.m.p._#_.t..q.=...aYq._#',
+      '#_______#________#_______#',
       '##########################',
     ],
   },
@@ -790,6 +826,21 @@ const RAW_LEVELS = [
       { x0: 11, y0: 15, x1: 14, y1: 18, floor: 2, ceil: 1, floorH: 0.28, ceilH: 2.70 },
       // Grandma's Raised Sanctuary Alcove (+0.24m)
       { x0: 19, y0: 14, x1: 24, y1: 19, floor: 2, ceil: 1, floorH: 0.24, ceilH: 2.15 },
+      // GRANDMA'S FORBIDDEN DEEP SUB-CELLAR TUNNELS (-0.36m plunging to -1.92m below the Manor!)
+      { x0: 1, y0: 20, x1: 24, y1: 26, floor: 3, ceil: 2, floorH: -1.92, ceilH: -0.46, lightSpecial: 'dark' },
+      { x0: 3, y0: 20, x1: 3, y1: 20, floor: 3, ceil: 2, floorH: -0.36, ceilH: 1.08 },
+      { x0: 3, y0: 21, x1: 3, y1: 21, floor: 3, ceil: 2, floorH: -0.60, ceilH: 0.84 },
+      { x0: 4, y0: 21, x1: 4, y1: 21, floor: 3, ceil: 2, floorH: -0.84, ceilH: 0.60 },
+      { x0: 5, y0: 21, x1: 5, y1: 21, floor: 3, ceil: 2, floorH: -1.08, ceilH: 0.36 },
+      { x0: 6, y0: 21, x1: 6, y1: 21, floor: 3, ceil: 2, floorH: -1.32, ceilH: 0.12 },
+      { x0: 7, y0: 21, x1: 7, y1: 21, floor: 3, ceil: 2, floorH: -1.56, ceilH: -0.12 },
+      { x0: 8, y0: 21, x1: 8, y1: 21, floor: 3, ceil: 2, floorH: -1.80, ceilH: -0.36 },
+      // Flooded Subterranean Manor Cistern (-1.92m, shimmering black water!)
+      { x0: 7, y0: 24, x1: 15, y1: 25, floor: 10, ceil: 2, floorH: -1.92, ceilH: -0.42, lightSpecial: 'pulse' },
+      // Weird 0.64m Crouch-Crawl Root Pipe into Alchemist's Sub-Cellar Vault!
+      { x0: 4, y0: 25, x1: 4, y1: 25, floor: 3, ceil: 2, floorH: -1.92, ceilH: -1.28, lightSpecial: 'dark' },
+      { x0: 2, y0: 23, x1: 5, y1: 24, floor: 10, ceil: 2, floorH: -1.92, ceilH: -0.48, lightSpecial: 'pulse' },
+      { x0: 17, y0: 22, x1: 23, y1: 25, floor: 10, ceil: 2, floorH: -1.92, ceilH: -0.42, lightSpecial: 'pulse' },
     ],
     lifts: [
       // Foyer Grand Service Lift (auto-cycles 0.0m <-> +0.42m overlooking the foyer!)
@@ -816,7 +867,14 @@ const RAW_LEVELS = [
       '#M.p.VM.....t......I..g.M#',
       '#M.q.4M.t........t.D..tXM#',
       '#M5a.eM..m..p..e...M..Y.M#',
-      '#MMWMMMMMMMMMMMMMMMMMMWMM#',
+      '#MMDMMMMMMMMMMMMMMMMMMWMM#',
+      '#KK.......______________##',
+      '#KKKKKKKK..u..t..d.._u.._#',
+      '#_6.7._._.I______..._..k_#',
+      '#_.u.._...u..o.._.....V._#',
+      '#___.___...u...d.....t.._#',
+      '#_t......_______________##',
+      '##########################',
     ],
   },
 
@@ -915,7 +973,8 @@ export function getFloorHeight(level, x, y) {
 export function getCeilHeight(level, x, y) {
   const mx = Math.floor(x);
   const my = Math.floor(y);
-  if (my < 0 || mx < 0 || my >= level.h || mx >= level.w) return 0;
+  if (my < 0 || mx < 0 || my >= level.h || mx >= level.w) return null;
+  if ((level.ceilGrid?.[my]?.[mx] || 0) === 0) return null;
   return level.ceilHGrid[my][mx];
 }
 

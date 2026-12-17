@@ -2,9 +2,9 @@
 // Features Red Riding Hood's painted 56x56 animated portrait, directional hit arcs,
 // boss bar, classic floating messages, and toggleable Automap!
 
-import { VIEW_W, VIEW_H, HUD_H, isDoorTile, isSeeThroughWall } from '../engine/raycaster.js?v=relics';
-import { getWeaponDef } from './weapons.js?v=relics';
-import { ARTIFACT_DEFS, getOwnedArtifacts } from './artifacts.js?v=relics';
+import { VIEW_W, VIEW_H, HUD_H, isDoorTile, isSeeThroughWall } from '../engine/raycaster.js?v=basement';
+import { getWeaponDef } from './weapons.js?v=basement';
+import { ARTIFACT_DEFS, getOwnedArtifacts } from './artifacts.js?v=basement';
 
 function getPortraitTier(hp) {
   if (hp <= 0) return 'dead';
@@ -443,6 +443,17 @@ export function renderHudAndOverlays(ctx, game) {
       ctx.fillStyle = '#b4f0ff';
       ctx.fillText(`CHILL ${Math.ceil(game.chillTimer)}s`, pos.x + 4, pos.y + 9);
     }
+    if ((player.z || 0) < -0.58) {
+      const depthStr = `DEPTH ${player.z.toFixed(1)}m`;
+      const pos = placeBadge(64);
+      ctx.fillStyle = 'rgba(8, 26, 32, 0.86)';
+      ctx.fillRect(pos.x, pos.y, 64, 12);
+      ctx.strokeStyle = '#4ad4c4';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(pos.x + 0.5, pos.y + 0.5, 63, 11);
+      ctx.fillStyle = '#8ef5ea';
+      ctx.fillText(depthStr, pos.x + 4, pos.y + 9);
+    }
 
     // HEXEN TACTICAL ARTIFACT BELT WIDGET (Bottom-Right corner above status bar!)
     const inv = player.inventory;
@@ -659,9 +670,14 @@ function renderAutomap(ctx, game) {
   const objText = game.getCurrentObjective ? game.getCurrentObjective() : '';
   const parStr = level.parTime ? ` • PAR ${Math.floor(level.parTime / 60)}:${String(level.parTime % 60).padStart(2, '0')}` : '';
   const footerText = `KILLS ${game.kills}/${game.enemies.length} • SECRETS ${game.secretsFound}/${level.totalSecrets} • SCORE ${game.score || 0}${parStr}`;
+  const depthTag = (player.z || 0) < -0.58 ? ` • DEPTH ${player.z.toFixed(1)}m` : '';
+  const titleText = `${level.name}${depthTag} — AUTOMAP (TAB)`;
   ctx.save();
   ctx.font = 'bold 9px "Courier New", monospace';
-  const boxW = Math.min(VIEW_W - 16, Math.max(mapW + 28, Math.ceil(ctx.measureText(footerText).width) + 26));
+  const footerW = Math.ceil(ctx.measureText(footerText).width);
+  ctx.font = 'bold 10px "Courier New", monospace';
+  const titleW = Math.ceil(ctx.measureText(titleText).width);
+  const boxW = Math.min(VIEW_W - 16, Math.max(mapW + 28, footerW + 26, titleW + 24));
   const boxX = Math.floor((VIEW_W - boxW) / 2);
   ctx.fillStyle = 'rgba(10, 7, 14, 0.9)';
   ctx.fillRect(boxX, oy - 24, boxW, mapH + 46);
@@ -672,7 +688,7 @@ function renderAutomap(ctx, game) {
   ctx.font = 'bold 10px "Courier New", monospace';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#f2be52';
-  ctx.fillText(`${level.name} — AUTOMAP (TAB)`, VIEW_W / 2, oy - 10);
+  ctx.fillText(titleText, VIEW_W / 2, oy - 10);
 
   for (let y = 0; y < level.h; y++) {
     for (let x = 0; x < level.w; x++) {
@@ -686,6 +702,8 @@ function renderAutomap(ctx, game) {
         ctx.fillStyle = fc === 4 ? '#1e5c2c'
           : fc === 5 ? '#7c2414'
           : fc === 9 ? '#8c32c8'
+          : fc === 10 ? '#0e3642'
+          : fh < -0.55 ? '#0d1e28'
           : fh > 0.3 ? '#342840' : fh > 0.05 ? '#271e33' : fh < -0.1 ? '#110d18' : '#1b1524';
         ctx.fillRect(rx, ry, tile, tile);
         // Classic DOOM vector-style elevation step contour edges!
@@ -711,6 +729,9 @@ function renderAutomap(ctx, game) {
         ctx.fillRect(rx + 2, ry + 2, tile - 4, tile - 4);
       } else if (cell === 14) {
         ctx.fillStyle = '#3be082';
+        ctx.fillRect(rx, ry, tile, tile);
+      } else if (cell === 27) {
+        ctx.fillStyle = '#2d5c5a';
         ctx.fillRect(rx, ry, tile, tile);
       } else {
         ctx.fillStyle = '#732e3d';

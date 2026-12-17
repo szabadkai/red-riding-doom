@@ -638,6 +638,10 @@ export class SoundEngine {
     if (surface === 'wood') {
       this._tone(110, 48, 0.06, 'sine', 0.22);
       this._noise(0.045, 780, 320, 'bandpass', 0.14, 0, 1.4, 0.15);
+    } else if (surface === 'sewer') {
+      // Wet subterranean cellar water splash!
+      this._noise(0.11, 2200, 950, 'bandpass', 0.2, 0, 1.5, 0.35);
+      this._tone(180, 340, 0.06, 'sine', 0.1, 0, 0.3);
     } else if (surface === 'stone' || surface === 'cobble') {
       this._tone(135, 55, 0.045, 'sine', 0.16);
       this._noise(0.042, 2400, 1100, 'bandpass', 0.15, 0, 1.8, 0.2);
@@ -1101,6 +1105,14 @@ export class SoundEngine {
       this._tone(160, 420, 0.09, 'sine', 0.09, 0, 0.45);
       this._tone(210, 520, 0.08, 'sine', 0.07, 0.14, 0.45);
       this._noise(1.1, 420, 220, 'bandpass', 0.07, 0, 1.8, 0.6);
+    } else if (kind === 'cavern_drip') {
+      // Echoing hollow subterranean water drop in a deep stone cellar!
+      this._tone(920, 1520, 0.075, 'sine', 0.11, 0, 0.9);
+      this._tone(1180, 1780, 0.06, 'sine', 0.06, 0.24, 0.9);
+    } else if (kind === 'tunnel_whisper') {
+      // Unsettling deep-earth groan & eerie subterranean tunnel draft!
+      this._tone(54, 38, 1.35, 'sine', 0.15, 0, 0.85);
+      this._noise(1.5, 190, 520, 'bandpass', 0.08, 0.08, 4.2, 0.85);
     } else {
       // Haunted howling midnight wind gust!
       this._noise(1.6, 260, 620, 'bandpass', 0.09, 0, 3.2, 0.7);

@@ -8,9 +8,9 @@
 //   5-shot crimson fans, charge slams, and 360-degree Blood-Moon Novas!
 
 import { packABGR } from '../assets/pixelArt.js';
-import { isDoorTile, isSeeThroughWall, SWITCH_OFF_TILE, PUSHWALL_TILE } from '../engine/raycaster.js?v=relics';
-import { getFloorHeight } from './levels.js?v=relics';
-import { spawnGasCloud } from './artifacts.js?v=relics';
+import { isDoorTile, isSeeThroughWall, SWITCH_OFF_TILE, PUSHWALL_TILE } from '../engine/raycaster.js?v=basement';
+import { getFloorHeight } from './levels.js?v=basement';
+import { spawnGasCloud } from './artifacts.js?v=basement';
 
 export const ENEMY_SPECS = {
   wolf: {
@@ -334,7 +334,7 @@ export function hasLineOfSight(level, x0, y0, x1, y1) {
   return true;
 }
 
-export function isPointWalkable(game, x, y, radius, ignoreEnemyId = -1, actorZ = null, maxStepUp = 0.34) {
+export function isPointWalkable(game, x, y, radius, ignoreEnemyId = -1, actorZ = null, maxStepUp = 0.34, minHeadroom = 0.72) {
   const { level } = game;
   const pts = [
     [x - radius, y - radius],
@@ -358,12 +358,14 @@ export function isPointWalkable(game, x, y, radius, ignoreEnemyId = -1, actorZ =
         return false;
       }
     }
-    // Elevation step-up check: actors can step up stairs (<= maxStepUp) or jump onto higher ledges!
+    // Elevation step-up & crouch-crawl headroom check (supports deep negative underground ceilings!)
     if (actorZ !== null) {
       const targetFloor = level.floorHGrid[my][mx];
       if (targetFloor > actorZ + maxStepUp) return false;
-      const targetCeil = level.ceilHGrid[my][mx];
-      if (targetCeil > 0 && targetCeil - Math.max(actorZ, targetFloor) < 0.72) return false;
+      if ((level.ceilGrid?.[my]?.[mx] || 0) > 0) {
+        const targetCeil = level.ceilHGrid[my][mx];
+        if (targetCeil - Math.max(actorZ, targetFloor) < minHeadroom) return false;
+      }
     }
   }
 
@@ -1085,10 +1087,11 @@ export function updateProjectiles(game, dt) {
       const cell = level.grid[my][mx];
       const floorZ = level.floorHGrid[my][mx];
       const ceilZ = level.ceilHGrid[my][mx];
+      const hasCeil = (level.ceilGrid?.[my]?.[mx] || 0) > 0;
       if (nz < floorZ + 0.04) {
         hitFloor = true;
         hitWall = true;
-      } else if (ceilZ > 0 && nz > ceilZ - 0.04) {
+      } else if (hasCeil && nz > ceilZ - 0.04) {
         hitWall = true;
       } else if (cell === 17 && nz < floorZ + 0.52) {
         // Low parapet wall blocks low projectiles — so crouching behind a low wall ACTUALLY PROTECTS YOU!
