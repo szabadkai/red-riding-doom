@@ -1,11 +1,11 @@
-import { loadTextures } from './assets/textures.js?v=polish';
-import { loadSprites } from './assets/sprites.js?v=polish';
+import { loadTextures } from './assets/textures.js?v=relics';
+import { loadSprites } from './assets/sprites.js?v=relics';
 import { packABGR } from './assets/pixelArt.js';
-import { Raycaster, isDoorTile, isSeeThroughWall, SWITCH_OFF_TILE, SWITCH_ON_TILE, SWITCH_DOOR_TILE, PUSHWALL_TILE } from './engine/raycaster.js?v=polish';
-import { SoundEngine } from './engine/audio.js?v=polish';
-import { VoiceEngine } from './engine/voices.js?v=polish';
-import { parseLevel, EPISODES, LEVEL_COUNT, CAMPAIGN_COUNT, ARENA_INDEX, getFloorHeight, getCeilHeight } from './game/levels.js?v=polish';
-import { WEAPON_LIST, fireCurrentWeapon, triggerQuickMelee, renderWeaponViewmodel, getCrosshairTargetKind } from './game/weapons.js?v=polish';
+import { Raycaster, isDoorTile, isSeeThroughWall, SWITCH_OFF_TILE, SWITCH_ON_TILE, SWITCH_DOOR_TILE, PUSHWALL_TILE } from './engine/raycaster.js?v=relics';
+import { SoundEngine } from './engine/audio.js?v=relics';
+import { VoiceEngine } from './engine/voices.js?v=relics';
+import { parseLevel, EPISODES, LEVEL_COUNT, CAMPAIGN_COUNT, ARENA_INDEX, getFloorHeight, getCeilHeight } from './game/levels.js?v=relics';
+import { WEAPON_LIST, fireCurrentWeapon, triggerQuickMelee, renderWeaponViewmodel, getCrosshairTargetKind } from './game/weapons.js?v=relics';
 import {
   createEnemyInstance,
   updateEnemies,
@@ -13,7 +13,7 @@ import {
   updateProjectiles,
   hasLineOfSight,
   isPointWalkable,
-} from './game/enemies.js?v=polish';
+} from './game/enemies.js?v=relics';
 import {
   ARTIFACT_DEFS,
   createEmptyInventory,
@@ -21,8 +21,8 @@ import {
   cycleArtifact,
   useActiveArtifact,
   updateArtifactSystems,
-} from './game/artifacts.js?v=polish';
-import { renderHudAndOverlays } from './game/hud.js?v=polish';
+} from './game/artifacts.js?v=relics';
+import { renderHudAndOverlays } from './game/hud.js?v=relics';
 
 const DIFFICULTIES = {
   easy: { name: 'Storybook', enemyHp: 0.75, enemyDamage: 0.65, enemySpeed: 0.88, ammoMult: 1.5 },
@@ -181,6 +181,7 @@ class RedRidingDoom {
       maxHp: 100,
       armor: 0,
       maxArmor: 100,
+      upgrades: { bandolier: false, vitality: false, fury: false },
       weapons: new Set(['hatchet', 'flintlock']),
       weapon: 'flintlock',
       ammo: { shells: 24, bolts: 0, embers: 0 },
@@ -203,10 +204,22 @@ class RedRidingDoom {
     };
   }
 
+  _getMaxAmmo() {
+    const mult = this.player?.upgrades?.bandolier ? 1.5 : 1.0;
+    return {
+      shells: Math.round(MAX_AMMO.shells * mult),
+      bolts: Math.round(MAX_AMMO.bolts * mult),
+      embers: Math.round(MAX_AMMO.embers * mult),
+    };
+  }
+
   _snapshotPlayer() {
     return {
       hp: Math.max(60, this.player.hp),
+      maxHp: this.player.maxHp,
       armor: this.player.armor,
+      maxArmor: this.player.maxArmor,
+      upgrades: { ...(this.player.upgrades || { bandolier: false, vitality: false, fury: false }) },
       weapons: new Set(this.player.weapons),
       weapon: this.player.weapon,
       ammo: { ...this.player.ammo },
@@ -222,7 +235,10 @@ class RedRidingDoom {
     const fresh = this._createFreshPlayer();
     if (snap) {
       fresh.hp = snap.hp;
+      fresh.maxHp = snap.maxHp || 100;
       fresh.armor = snap.armor;
+      fresh.maxArmor = snap.maxArmor || 100;
+      if (snap.upgrades) fresh.upgrades = { ...snap.upgrades };
       fresh.weapons = new Set(snap.weapons);
       fresh.weapon = snap.weapon;
       fresh.ammo = { ...snap.ammo };
@@ -629,8 +645,8 @@ class RedRidingDoom {
             return;
           } else if (this._cheatBuf.endsWith('idkfa')) {
             for (const w of WEAPON_LIST) this.player.weapons.add(w.id);
-            this.player.ammo = { ...MAX_AMMO };
-            this.player.armor = 100;
+            this.player.ammo = { ...this._getMaxAmmo() };
+            this.player.armor = this.player.maxArmor;
             this.player.keys.add('brass'); this.player.keys.add('silver'); this.player.keys.add('ruby');
             for (const k of Object.keys(ARTIFACT_DEFS)) this.player.inventory.counts[k] = 3;
             this.audio.playPickup('weapon');
@@ -959,7 +975,8 @@ class RedRidingDoom {
   addFury(amount) {
     if (this.overdriveTimer > 0) return;
     const wasFull = this.fury >= 100;
-    this.fury = Math.min(100, this.fury + amount);
+    const mult = this.player?.upgrades?.fury ? 1.5 : 1.0;
+    this.fury = Math.min(100, this.fury + Math.round(amount * mult));
     if (!wasFull && this.fury >= 100) {
       this.audio.playPickup('secret');
       this.addMessage('BLOOD MOON FURY FULL! PRESS [Q] FOR OVERDRIVE!', 3.2, '#ffe078');
@@ -1371,7 +1388,7 @@ class RedRidingDoom {
     p.dashVy = (dy / len) * 10.8;
     p.dashStrafe = strafe;
     p.dashTimer = 0.15;
-    p.dashCooldown = 1.35;
+    p.dashCooldown = p.upgrades?.fury ? 0.92 : 1.35;
     this.dashFlash = 0.65;
     if (this.chillTimer > 0) {
       this.chillTimer = 0;
@@ -1838,9 +1855,10 @@ class RedRidingDoom {
         this.pickupFlash = 0.7;
         this.player.faceExpr = 'grin';
         this.player.faceTimer = 0.9;
-        this.showCallout('SECRET PUSHWALL!', '#ffe57f', 1.5);
+        const secLabel = this.level.secretName || 'SECRET PASSAGE UNCOVERED!';
+        this.showCallout(secLabel, '#ffe57f', 1.75);
         this.voices.say('secret', { chance: 0.85, globalCooldown: 4.0 });
-        this.addMessage('A HIDDEN STONE PUSHWALL GRINDS BACK!', 3.4, '#ffe57f');
+        this.addMessage(`SECRET FOUND: ${secLabel}`, 3.8, '#ffe57f');
         const sz = getFloorHeight(level, tx + 0.5, ty + 0.5);
         this.spawnParticles(tx + 0.5, ty + 0.5, sz + 0.5, 18, packABGR(190, 175, 145));
         return;
@@ -2377,6 +2395,7 @@ class RedRidingDoom {
   _updatePickups() {
     const { player } = this;
     const ammoMult = DIFFICULTIES[this.difficulty].ammoMult;
+    const maxAmmo = this._getMaxAmmo();
 
     for (const pk of this.pickups) {
       if (pk.collected) continue;
@@ -2415,25 +2434,25 @@ class RedRidingDoom {
           }
           break;
         case 'ammo_shells':
-          if (player.ammo.shells < MAX_AMMO.shells) {
+          if (player.ammo.shells < maxAmmo.shells) {
             const amt = Math.round(8 * ammoMult);
-            player.ammo.shells = Math.min(MAX_AMMO.shells, player.ammo.shells + amt);
+            player.ammo.shells = Math.min(maxAmmo.shells, player.ammo.shells + amt);
             msg = `SILVER BUCKSHOT (+${amt} SHOT)`;
             used = true;
           }
           break;
         case 'ammo_bolts':
-          if (player.ammo.bolts < MAX_AMMO.bolts) {
+          if (player.ammo.bolts < maxAmmo.bolts) {
             const amt = Math.round(14 * ammoMult);
-            player.ammo.bolts = Math.min(MAX_AMMO.bolts, player.ammo.bolts + amt);
+            player.ammo.bolts = Math.min(maxAmmo.bolts, player.ammo.bolts + amt);
             msg = `SILVER CROSSBOW QUIVER (+${amt} BOLTS)`;
             used = true;
           }
           break;
         case 'ammo_embers':
-          if (player.ammo.embers < MAX_AMMO.embers) {
+          if (player.ammo.embers < maxAmmo.embers) {
             const amt = Math.round(4 * ammoMult);
-            player.ammo.embers = Math.min(MAX_AMMO.embers, player.ammo.embers + amt);
+            player.ammo.embers = Math.min(maxAmmo.embers, player.ammo.embers + amt);
             msg = `SUNFIRE EMBER FLASK (+${amt} EMBERS)`;
             used = true;
           }
@@ -2441,7 +2460,7 @@ class RedRidingDoom {
         case 'weapon_shotgun': {
           const hadShotgun = player.weapons.has('shotgun');
           player.weapons.add('shotgun');
-          player.ammo.shells = Math.min(MAX_AMMO.shells, player.ammo.shells + 10);
+          player.ammo.shells = Math.min(maxAmmo.shells, player.ammo.shells + 10);
           if (!hadShotgun) this._switchWeapon('shotgun');
           msg = 'GOT HUNTSMAN\'S DOUBLE-BARREL SHOTGUN! [3]';
           snd = 'weapon';
@@ -2454,7 +2473,7 @@ class RedRidingDoom {
         case 'weapon_crossbow': {
           const hadCrossbow = player.weapons.has('crossbow');
           player.weapons.add('crossbow');
-          player.ammo.bolts = Math.min(MAX_AMMO.bolts, player.ammo.bolts + 24);
+          player.ammo.bolts = Math.min(maxAmmo.bolts, player.ammo.bolts + 24);
           if (!hadCrossbow) this._switchWeapon('crossbow');
           msg = 'GOT CRIMSON REPEATER CROSSBOW! [4]';
           snd = 'weapon';
@@ -2467,7 +2486,7 @@ class RedRidingDoom {
         case 'weapon_lantern': {
           const hadLantern = player.weapons.has('lantern');
           player.weapons.add('lantern');
-          player.ammo.embers = Math.min(MAX_AMMO.embers, player.ammo.embers + 8);
+          player.ammo.embers = Math.min(maxAmmo.embers, player.ammo.embers + 8);
           if (!hadLantern) this._switchWeapon('lantern');
           msg = 'GOT WOLFBANE SUNFIRE LANTERN! [5]';
           snd = 'weapon';
@@ -2480,7 +2499,7 @@ class RedRidingDoom {
         case 'weapon_crankgun': {
           const had = player.weapons.has('crankgun');
           player.weapons.add('crankgun');
-          player.ammo.bolts = Math.min(MAX_AMMO.bolts, player.ammo.bolts + 40);
+          player.ammo.bolts = Math.min(maxAmmo.bolts, player.ammo.bolts + 40);
           if (!had) this._switchWeapon('crankgun');
           msg = 'GOT SILVER ROTARY CRANK-GUN! [6]';
           snd = 'weapon';
@@ -2493,7 +2512,7 @@ class RedRidingDoom {
         case 'weapon_mortar': {
           const had = player.weapons.has('mortar');
           player.weapons.add('mortar');
-          player.ammo.embers = Math.min(MAX_AMMO.embers, player.ammo.embers + 8);
+          player.ammo.embers = Math.min(maxAmmo.embers, player.ammo.embers + 8);
           if (!had) this._switchWeapon('mortar');
           msg = 'GOT ALCHEMICAL BRIMSTONE MORTAR! [7]';
           snd = 'weapon';
@@ -2506,7 +2525,7 @@ class RedRidingDoom {
         case 'weapon_grimoire': {
           const had = player.weapons.has('grimoire');
           player.weapons.add('grimoire');
-          player.ammo.embers = Math.min(MAX_AMMO.embers, player.ammo.embers + 12);
+          player.ammo.embers = Math.min(maxAmmo.embers, player.ammo.embers + 12);
           if (!had) this._switchWeapon('grimoire');
           msg = 'GOT BLOOD MOON GRIMOIRE (BFG)! [8]';
           snd = 'weapon';
@@ -2537,18 +2556,68 @@ class RedRidingDoom {
           used = true;
           this._triggerAmbush('ruby');
           break;
-        case 'soulsphere':
-          if (player.hp < 200) {
-            player.hp = Math.min(200, player.hp + 100);
-            msg = 'GRANDMA\'S GOLDEN RELIC! (+100 SUPERCHARGE HP)';
+        case 'soulsphere': {
+          const cap = player.maxHp + 100;
+          if (player.hp < cap) {
+            player.hp = Math.min(cap, player.hp + 100);
+            msg = `GRANDMA'S GOLDEN RELIC! (+100 SUPERCHARGE HP)`;
             snd = 'secret';
             this.score += 500;
-            this.showCallout('SOUL OVERCHARGE! 200%', '#ffe275', 1.45);
+            this.showCallout(`SOUL OVERCHARGE! ${cap}%`, '#ffe275', 1.45);
             player.faceExpr = 'grin';
             player.faceTimer = 1.2;
             used = true;
           }
           break;
+        }
+        case 'upgrade_bandolier': {
+          if (!player.upgrades) player.upgrades = { bandolier: false, vitality: false, fury: false };
+          player.upgrades.bandolier = true;
+          const newMax = this._getMaxAmmo();
+          player.ammo.shells = Math.min(newMax.shells, player.ammo.shells + 24);
+          player.ammo.bolts = Math.min(newMax.bolts, player.ammo.bolts + 45);
+          player.ammo.embers = Math.min(newMax.embers, player.ammo.embers + 10);
+          msg = 'PERMANENT RELIC: SILVER BANDOLIER (+50% MAX AMMO CAPACITY!)';
+          snd = 'secret';
+          this.score += 1000;
+          this.addShake(5.5);
+          this.showCallout('RELIC: +50% MAX AMMO!', '#ffe275', 1.9);
+          player.faceExpr = 'grin';
+          player.faceTimer = 1.5;
+          used = true;
+          break;
+        }
+        case 'upgrade_vitality': {
+          if (!player.upgrades) player.upgrades = { bandolier: false, vitality: false, fury: false };
+          player.upgrades.vitality = true;
+          player.maxHp = 125;
+          player.maxArmor = 125;
+          player.hp = Math.max(player.hp, 125);
+          player.armor = Math.min(125, player.armor + 50);
+          msg = 'PERMANENT RELIC: CRIMSON VELVET LINING (+25 MAX HP & ARMOR!)';
+          snd = 'secret';
+          this.score += 1000;
+          this.addShake(5.5);
+          this.showCallout('RELIC: +25 MAX HP & ARMOR!', '#ff6e82', 1.9);
+          player.faceExpr = 'grin';
+          player.faceTimer = 1.5;
+          used = true;
+          break;
+        }
+        case 'upgrade_fury': {
+          if (!player.upgrades) player.upgrades = { bandolier: false, vitality: false, fury: false };
+          player.upgrades.fury = true;
+          this.fury = 100;
+          msg = 'PERMANENT RELIC: BLOOD-MOON IDOL (+50% FURY GAIN & FAST DASH!)';
+          snd = 'secret';
+          this.score += 1000;
+          this.addShake(5.5);
+          this.showCallout('RELIC: +50% FURY & FAST DASH!', '#ff4764', 1.9);
+          player.faceExpr = 'grin';
+          player.faceTimer = 1.5;
+          used = true;
+          break;
+        }
         case 'berserk':
           player.hp = Math.max(player.hp, 100);
           this.berserkTimer = 30.0;
@@ -3171,7 +3240,7 @@ class RedRidingDoom {
       const gz = getFloorHeight(level, pk.x, pk.y);
       const isKey = pk.type.startsWith('key_');
       const isWeapon = pk.type.startsWith('weapon_');
-      const isRelic = pk.type === 'soulsphere' || pk.type === 'berserk' || pk.type === 'treasure' || pk.type.startsWith('art_');
+      const isRelic = pk.type === 'soulsphere' || pk.type === 'berserk' || pk.type === 'treasure' || pk.type.startsWith('art_') || pk.type.startsWith('upgrade_');
       const bob = (isKey || isWeapon || isRelic) ? 0.04 + Math.sin(this.time * 4.2 + pk.x) * 0.04 : 0;
       const pkScale = pk.type === 'apple_potion' ? 0.36
         : pk.type === 'armor_cloak' ? 0.74
@@ -3180,6 +3249,7 @@ class RedRidingDoom {
         : pk.type === 'soulsphere' ? 0.56
         : pk.type === 'berserk' ? 0.52
         : pk.type === 'treasure' ? 0.48
+        : pk.type.startsWith('upgrade_') ? 0.62
         : pk.type.startsWith('art_') ? 0.48
         : isWeapon ? 0.66
         : isKey ? 0.50
@@ -3192,10 +3262,10 @@ class RedRidingDoom {
         surface: surf,
         scale: pkScale,
         shadow: true,
-        fullbright: isKey || pk.type === 'ammo_embers' || pk.type === 'weapon_lantern' || pk.type === 'weapon_grimoire' || pk.type === 'soulsphere' || pk.type === 'art_tome' || pk.type === 'treasure',
-        bloom: pk.type === 'key_brass' || pk.type === 'treasure' || pk.type === 'soulsphere' ? 'rgba(255, 208, 72, 0.28)'
+        fullbright: isKey || pk.type === 'ammo_embers' || pk.type === 'weapon_lantern' || pk.type === 'weapon_grimoire' || pk.type === 'soulsphere' || pk.type === 'art_tome' || pk.type === 'treasure' || pk.type.startsWith('upgrade_'),
+        bloom: pk.type === 'key_brass' || pk.type === 'treasure' || pk.type === 'soulsphere' || pk.type === 'upgrade_bandolier' ? 'rgba(255, 208, 72, 0.34)'
           : pk.type === 'key_silver' || pk.type === 'art_repulsion' ? 'rgba(145, 232, 255, 0.26)'
-          : pk.type === 'key_ruby' || pk.type === 'weapon_grimoire' || pk.type === 'berserk' || pk.type === 'art_tome' ? 'rgba(255, 48, 72, 0.3)'
+          : pk.type === 'key_ruby' || pk.type === 'weapon_grimoire' || pk.type === 'berserk' || pk.type === 'art_tome' || pk.type === 'upgrade_vitality' || pk.type === 'upgrade_fury' ? 'rgba(255, 48, 72, 0.38)'
           : pk.type === 'art_flechette' || pk.type === 'art_ward' ? 'rgba(82, 245, 128, 0.26)'
           : pk.type === 'ammo_embers' || pk.type === 'weapon_lantern' ? 'rgba(255, 165, 58, 0.22)'
           : isWeapon ? 'rgba(255, 215, 120, 0.16)' : null,

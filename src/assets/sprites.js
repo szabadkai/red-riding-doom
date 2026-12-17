@@ -705,6 +705,9 @@ export async function loadSprites() {
     art_flechette: 'assets/sprites/art_flechette.png',
     art_ward: 'assets/sprites/art_ward.png',
     art_tome: 'assets/sprites/art_tome.png',
+    upgrade_bandolier: 'assets/sprites/upgrade_bandolier.png',
+    upgrade_vitality: 'assets/sprites/upgrade_vitality.png',
+    upgrade_fury: 'assets/sprites/upgrade_fury.png',
     pickup_shells: 'assets/sprites/pickup_shells.png',
     pickup_bolts: 'assets/sprites/pickup_bolts.png',
     pickup_embers: 'assets/sprites/pickup_embers.png',
@@ -781,6 +784,9 @@ export async function loadSprites() {
     art_flechette: fromImgOrFallback(imgs.art_flechette, 76, drawAmmoEmbers),
     art_ward: fromImgOrFallback(imgs.art_ward, 80, drawArmorCloak),
     art_tome: fromImgOrFallback(imgs.art_tome, 84, drawAmmoEmbers),
+    upgrade_bandolier: fromImgOrFallback(imgs.upgrade_bandolier, 84, drawAmmoShells),
+    upgrade_vitality: fromImgOrFallback(imgs.upgrade_vitality, 84, drawArmorCloak),
+    upgrade_fury: fromImgOrFallback(imgs.upgrade_fury, 84, drawAmmoEmbers),
   };
 
   const pineSurface = fromImgOrFallback(imgs.pine_tree, 120, drawMushroom);

@@ -8,9 +8,9 @@
 //   5-shot crimson fans, charge slams, and 360-degree Blood-Moon Novas!
 
 import { packABGR } from '../assets/pixelArt.js';
-import { isDoorTile, isSeeThroughWall, SWITCH_OFF_TILE, PUSHWALL_TILE } from '../engine/raycaster.js?v=polish';
-import { getFloorHeight } from './levels.js?v=polish';
-import { spawnGasCloud } from './artifacts.js?v=polish';
+import { isDoorTile, isSeeThroughWall, SWITCH_OFF_TILE, PUSHWALL_TILE } from '../engine/raycaster.js?v=relics';
+import { getFloorHeight } from './levels.js?v=relics';
+import { spawnGasCloud } from './artifacts.js?v=relics';
 
 export const ENEMY_SPECS = {
   wolf: {

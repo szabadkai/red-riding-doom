@@ -25,6 +25,7 @@ export const EP2_RAW_LEVELS = [
     fogDist: 14.5,
     startAngle: 0,
     parTime: 115,
+    secretName: 'BOG-RUNNER\'S DRY FLANK & WARD BOOTS!',
     bossRequired: false,
     ambushes: [
       {
@@ -48,7 +49,7 @@ export const EP2_RAW_LEVELS = [
       { x0: 3, y0: 12, x1: 5, y1: 13, floor: 3, ceil: 0, floorH: 0.0, ceilH: 0 },
       // NE Brass Shrine Platform (+0.22m, 2.20m vaulted swamp-stone roof)
       { x0: 14, y0: 1, x1: 22, y1: 7, floor: 3, ceil: 2, floorH: 0.22, ceilH: 2.20, lightSpecial: 'pulse' },
-      { x0: 13, y0: 4, x1: 14, y1: 6, floor: 3, ceil: 0, floorH: 0.0, ceilH: 0 },
+      { x0: 13, y0: 4, x1: 14, y1: 7, floor: 3, ceil: 0, floorH: 0.0, ceilH: 0 },
       // SE Switch-Locked Swamp Exit Sanctum (+0.22m -> +0.44m Exit Altar)
       { x0: 16, y0: 8, x1: 22, y1: 17, floor: 3, ceil: 0, floorH: 0.22, ceilH: 0 },
       { x0: 19, y0: 13, x1: 22, y1: 16, floor: 3, ceil: 0, floorH: 0.44, ceilH: 0 },
@@ -64,7 +65,7 @@ export const EP2_RAW_LEVELS = [
       '#H.m.p.H#....D...o....P#',
       '#HHHDHHH#....#P.q..m.VP#',
       '#...t...#....#PPP?PPPPP#',
-      '#..u..8.#..t.#PYk.9e..P#',
+      '#..u..8.#..t.DDY6.8e..P#',
       '#..@....#....#PPPPPPPPP#',
       '#..p..6..^..^...=..t..P#',
       '#..j............P.d.z.P#',
@@ -73,8 +74,8 @@ export const EP2_RAW_LEVELS = [
       '#P.....P#....#..PP1PPPP#',
       '#P.d.z.P#....#..P..t.7P#',
       '#P..o..$#....#..P..v.XP#',
-      '#P?PPPPP#....#..P.a.q.P#',
-      '#PkYa5pP#....#..PPPPPPP#',
+      '#PDPPPPP#....#..P.a.q.P#',
+      '#Pk.a5pP#....#..PPPPPPP#',
       '########################',
     ],
   },
@@ -98,6 +99,7 @@ export const EP2_RAW_LEVELS = [
     fogDist: 15.0,
     startAngle: 0,
     parTime: 130,
+    secretName: 'WITCH-HUNTER\'S SILVER BANDOLIER (+50% MAX AMMO!)',
     bossRequired: false,
     ambushes: [
       {
@@ -140,8 +142,8 @@ export const EP2_RAW_LEVELS = [
       '#H.m.....H#..t.#P....E..P#',
       '#H..o..d.H#....#P..o..z.P#',
       '#H.p..n..H#....#P.m..q.VP#',
-      '#H...Vt..H#....#PPP?PPPPP#',
-      '#HHHHDDHHH#....#PYkJe.p.P#',
+      '#H...Vt..H#....#PPPDPPPPP#',
+      '#HHHHDDHHH#....#P.k.e.p.P#',
       '#..t....8.#....#PP1PPPPPP#',
       '#.@..p............d..t...#',
       '#..j.....^^....^^....z...#',
@@ -152,7 +154,7 @@ export const EP2_RAW_LEVELS = [
       '#H..o..p.H#....#P..o....P#',
       '#H.m..q..H#....#P.m..d..P#',
       '#HH?HHHHHH#....#P.q..t.XP#',
-      '#HYk9e.s5H#....#P..V....P#',
+      '#H.&Y..e.H#....#P..V....P#',
       '#HHHHHHHHH#....#PPPPPPPPP#',
       '##########################',
     ],
@@ -177,6 +179,7 @@ export const EP2_RAW_LEVELS = [
     fogDist: 14.5,
     startAngle: 0,
     parTime: 140,
+    secretName: 'HIDDEN SANCTUM MIRROR WARP!',
     bossRequired: false,
     ambushes: [
       {
@@ -208,6 +211,8 @@ export const EP2_RAW_LEVELS = [
       { x0: 21, y0: 3, x1: 21, y1: 3, floor: 9, ceil: 2, floorH: 0.24, ceilH: 2.25 },
       { x0: 3, y0: 17, x1: 3, y1: 17, floor: 9, ceil: 1, floorH: 0.22, ceilH: 2.00 },
       { x0: 12, y0: 10, x1: 12, y1: 10, floor: 9, ceil: 2, floorH: 0.0, ceilH: 2.65 },
+      // Secret Mirror Chamber Warp Pad (flanks straight into the south nave!)
+      { x0: 2, y0: 12, x1: 2, y1: 12, floor: 9, ceil: 2, floorH: 0.0, ceilH: 2.25 },
     ],
     lifts: [
       { x0: 13, y0: 10, x1: 14, y1: 10, lowH: 0.0, highH: 0.38, speed: 0.34, autoCycle: true, dwell: 3.0 },
@@ -217,6 +222,7 @@ export const EP2_RAW_LEVELS = [
       { x: 21, y: 3, destX: 4.5, destY: 3.5, destAngle: 0 },
       { x: 3, y: 17, destX: 13.5, destY: 10.5, destAngle: 0 },
       { x: 12, y: 10, destX: 4.5, destY: 17.5, destAngle: 0 },
+      { x: 2, y: 12, destX: 12.5, destY: 16.5, destAngle: 0 },
     ],
     rows: [
       '##########################',
@@ -231,8 +237,8 @@ export const EP2_RAW_LEVELS = [
       '#P..p..D...o..o..D..E...P#',
       '#P.a..7P#P...k..P#P..m..P#',
       '#PP?PPPP#P.d..z.P#P..q.VP#',
-      '#PYk9e.P#P.t..t.P#PP?PPPP#',
-      '#PPPPPPP#PPP11PPP#PYnJe.P#',
+      '#P..Y9.P#P.t..t.P#PPDPPPP#',
+      '#PPPPPPP#PPP11PPP#P.n.e.P#',
       '#HHHHHHH#P......P#PPPPPPP#',
       '#H.t..zH#P..E...P#P..t..P#',
       '#H..o..D...z..F.2...F..zP#',
@@ -262,6 +268,7 @@ export const EP2_RAW_LEVELS = [
     fogDist: 14.0,
     startAngle: 0,
     parTime: 150,
+    secretName: 'FORBIDDEN GRIMOIRE VAULT (EARLY BFG [8]!)',
     bossRequired: false,
     ambushes: [
       {
@@ -301,15 +308,15 @@ export const EP2_RAW_LEVELS = [
       '#O..d..D...E..z.O#O..N..O#',
       '#O.m.VtO#O..o...O#O.m.e.O#',
       '#OOOOOOO#OOODDDOO#OO3OOOO#',
-      '#OYaJp.O#O......O#O..7..O#',
-      '#OOO?OOO#O.t..t.O#O..t..O#',
+      '#OOOOOOO#O......O#O..7..O#',
+      '#OOOOOOO#O.t..t.O#O..t..O#',
       '#O...t.O#O......O#O.E..zO#',
       '#O.@...D...d..E..2......O#',
       '#O..p6.D....k....2..N.r.O#',
       '#O..n..O#O..o...O#O..V..O#',
       '#O...8.O#O.t..t.O#O..t..O#',
       '#OOOOOOO#OOO11OOO#O.m.p.O#',
-      '#OYk9e.O#O......O#OOOOOOO#',
+      '#O.xYN.O#O......O#OOOOOOO#',
       '#OO?OOOO#O.t..t.O#O4k.e.O#',
       '#O.y..ND...d..z.O#O..o..O#',
       '#O.t.o.O#O..o...D...qYa.O#',
@@ -338,6 +345,7 @@ export const EP2_RAW_LEVELS = [
     fogDist: 15.5,
     startAngle: -Math.PI / 2,
     parTime: 150,
+    secretName: 'CRIMSON VELVET LINING (+25 MAX HP & ARMOR!)',
     bossRequired: false,
     ambushes: [
       {
@@ -385,8 +393,8 @@ export const EP2_RAW_LEVELS = [
       '#..b..E..6..k.......N..q.#',
       '#..m..p.#..o..o..#..m..a.#',
       '#..u..t.^^......^^..u..t.#',
-      '#HHH?HHH#..d..d..#PPP?PPP#',
-      '#HYk9l.H#...t....#PYkJn.P#',
+      '#HHH?HHH#..d..d..#PPDPPPP#',
+      '#H.%Yl.H#...t....#P.k.n.P#',
       '#HHHHHHH#...8....#PPPPPPP#',
       '#########^^....^^#########',
       '##########.j..j.##########',
@@ -416,6 +424,7 @@ export const EP2_RAW_LEVELS = [
     fogDist: 14.0,
     startAngle: 0,
     parTime: 160,
+    secretName: 'BUTCHER\'S CURSED RELIQUARY (GUARDED!)',
     bossRequired: false,
     ambushes: [
       {
@@ -451,18 +460,18 @@ export const EP2_RAW_LEVELS = [
       '#K..z..D...d..E.P#O..E..O#',
       '#K.m.V$K#P..o...P#O.m.e.O#',
       '#KKKKKKK#PPPDDPPP#OO=OOOO#',
-      '#KYa5p.K#P......P#O..7..O#',
-      '#KKK?KKK#P.t..t.P#O..t..O#',
+      '#KKKKKKK#P......P#O..7..O#',
+      '#KKKKKKK#P.t..t.P#O..t..O#',
       '#H...t.H#P.z..F.P#O.N..zO#',
       '#H.@...D...o..o..2......O#',
       '#H..p6.D....k....2..d..XO#',
       '#H..n..H#P.d..E.P#O..o..O#',
       '#H....VH#P.t..t.P#O.m.q.O#',
       '#HHHHHHH#PPP11PPP#OO3OOOO#',
-      '#HYx9e.H#P......P#O.t..VO#',
+      '#HJ9Eo.H#P......P#O.t..VO#',
       '#HH?HHHH#P.t..t.P#O.F..EO#',
       '#H.y..ND...z..d.P#O..o..O#',
-      '#H.t.o.H#P..E...P#OJk.e.O#',
+      '#H.t.o.H#P..E...P#Oxk.e.O#',
       '#H.m.p.H#P.m..q.P#O4aYp.O#',
       '#HHHHHHH#PPPPPPPP#OOOOOOO#',
       '##########################',
@@ -489,6 +498,7 @@ export const EP2_RAW_LEVELS = [
     fogDist: 16.0,
     startAngle: -Math.PI / 2,
     parTime: 175,
+    secretName: 'BLOOD-MOON FURY IDOL (+50% FURY & FAST DASH!)',
     bossRequired: false,
     ambushes: [
       {
@@ -543,8 +553,8 @@ export const EP2_RAW_LEVELS = [
       '#G..p.G#..t......t..#G..t.G#',
       '#G.t..1....z....z....2.d..G#',
       '#G..d.G#....o..o....#G..E.G#',
-      '#GGG?GG#.....x......#GGG?GG#',
-      '#GYk9lG#.....k......#GJeYkG#',
+      '#GGG?GG#.....x......#GGGDGG#',
+      '#G.*YlG#.....k......#G.e.kG#',
       '#G.e.qG#..F......F..#G.a.qG#',
       '#GGGGGG#..t..o...t..#GGGGGG#',
       '#HHHHHH#....8.6.....#HHHHHH#',
@@ -578,6 +588,7 @@ export const EP2_RAW_LEVELS = [
     fogDist: 14.5,
     startAngle: 0,
     parTime: 170,
+    secretName: 'FURNACE MAINTENANCE CRUSHER-BYPASS!',
     bossRequired: false,
     ambushes: [
       {
@@ -594,8 +605,9 @@ export const EP2_RAW_LEVELS = [
       // Central Basalt Cross-Walkways (0.0m) over Lava!
       { x0: 7, y0: 9, x1: 18, y1: 11, floor: 8, ceil: 2, floorH: 0.0, ceilH: 2.50, lightSpecial: 'strobe' },
       { x0: 11, y0: 5, x1: 14, y1: 15, floor: 8, ceil: 2, floorH: 0.0, ceilH: 2.50 },
-      // North Furnace Control Wing (+0.22m, 2.05m)
+      // North Furnace Control Wing (+0.22m, 2.05m) + Secret Crusher-Bypass Tunnel (0.0m dry basalt!)
       { x0: 1, y0: 1, x1: 18, y1: 5, floor: 8, ceil: 2, floorH: 0.22, ceilH: 2.05, lightSpecial: 'flicker' },
+      { x0: 1, y0: 6, x1: 15, y1: 7, floor: 8, ceil: 2, floorH: 0.0, ceilH: 2.05 },
       // South Smelter Vault (+0.22m, 2.05m) + smooth secret room threshold (0.0m)
       { x0: 1, y0: 15, x1: 18, y1: 19, floor: 8, ceil: 2, floorH: 0.22, ceilH: 2.05 },
       { x0: 1, y0: 14, x1: 6, y1: 14, floor: 8, ceil: 2, floorH: 0.0, ceilH: 1.95 },
@@ -617,7 +629,7 @@ export const EP2_RAW_LEVELS = [
       '#O..z..D...E..F.O#O..N..O#',
       '#O.m.V$O#O..o...O#O.m.e.O#',
       '#OOOOOOO#OOODDDOO#OO=OOOO#',
-      '#OYaJp.O#O......O#O..6..O#',
+      '#O.8Ye..........O#O..6..O#',
       '#OOO?OOO#O.t..t.O#O..t..O#',
       '#O...t.O#O......O#O.E..FO#',
       '#O.@...D...d..N..2......O#',
@@ -625,11 +637,11 @@ export const EP2_RAW_LEVELS = [
       '#O..l..O#O..o...O#O..V..O#',
       '#O..7..O#O.t..t.O#O..t..O#',
       '#OOOOOOO#OOO11OOO#O.m.q.O#',
-      '#OYx9k.O#O......O#OO3OOOO#',
-      '#OO?OOOO#O.t..t.O#O4k.e.O#',
+      '#OOOOOOO#O......O#OO3OOOO#',
+      '#OOOOOOO#O.t..t.O#O4k.e.O#',
       '#O.y..ED...z..d.O#O..o..O#',
       '#O.t.o.O#O..N...O#O5q.a.O#',
-      '#O.m.p.O#O.t..q.O#O.p.mXO#',
+      '#O.m.p.O#O.t.xq.O#O.p.mXO#',
       '#OOOOOOO#OOOOOOOO#OOOOOOO#',
       '##########################',
     ],
@@ -655,6 +667,7 @@ export const EP2_RAW_LEVELS = [
     fogDist: 15.0,
     startAngle: 0,
     parTime: 195,
+    secretName: 'BABA YAGA\'S HIDDEN CAULDRON VAULT!',
     bossRequired: true,
     bossDoor: '19,18',
     ambushes: [
@@ -703,8 +716,8 @@ export const EP2_RAW_LEVELS = [
       '#H..d.O..m......p..O.N.HO#',
       '#H.b..O.....t......O..rHO#',
       '#H..n.O..z......d..O.l.HO#',
-      '#HO?OOO............OO?OHO#',
-      '#OYkJeO..o......o..O9xYeO#',
+      '#HO?OOO............OODOHO#',
+      '#O9kJFO..o......o..O.x.eO#',
       '#O..a.OOOOOO33OOOOOO.m.pO#',
       '#OODOOO.t........t.OOOOOO#',
       '#O.m..O..m..p..q...O....O#',

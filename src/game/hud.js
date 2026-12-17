@@ -2,9 +2,9 @@
 // Features Red Riding Hood's painted 56x56 animated portrait, directional hit arcs,
 // boss bar, classic floating messages, and toggleable Automap!
 
-import { VIEW_W, VIEW_H, HUD_H, isDoorTile, isSeeThroughWall } from '../engine/raycaster.js?v=polish';
-import { getWeaponDef } from './weapons.js?v=polish';
-import { ARTIFACT_DEFS, getOwnedArtifacts } from './artifacts.js?v=polish';
+import { VIEW_W, VIEW_H, HUD_H, isDoorTile, isSeeThroughWall } from '../engine/raycaster.js?v=relics';
+import { getWeaponDef } from './weapons.js?v=relics';
+import { ARTIFACT_DEFS, getOwnedArtifacts } from './artifacts.js?v=relics';
 
 function getPortraitTier(hp) {
   if (hp <= 0) return 'dead';
@@ -622,10 +622,30 @@ export function renderHudAndOverlays(ctx, game) {
   ctx.fillText(`${game.score || 0}`, 628, y0 + 19);
   ctx.textAlign = 'left';
   ctx.font = 'bold 9.5px "Courier New", monospace';
-  ctx.fillStyle = '#b5a3b0';
-  ctx.fillText(`SHL ${String(player.ammo.shells).padStart(2, '0')}`, 542, y0 + 34);
-  ctx.fillText(`BLT ${String(player.ammo.bolts).padStart(2, '0')}`, 542, y0 + 46);
-  ctx.fillText(`EMB ${String(player.ammo.embers).padStart(2, '0')}`, 542, y0 + 57);
+  ctx.fillStyle = player.upgrades?.bandolier ? '#ffe278' : '#b5a3b0';
+  ctx.fillText(`SHL ${String(player.ammo.shells).padStart(2, '0')}`, 538, y0 + 34);
+  ctx.fillText(`BLT ${String(player.ammo.bolts).padStart(2, '0')}`, 538, y0 + 46);
+  ctx.fillText(`EMB ${String(player.ammo.embers).padStart(2, '0')}`, 538, y0 + 57);
+
+  // 3 Permanent Secret Relic Slots (Bandolier / Velvet Lining / Fury Idol)
+  const upg = player.upgrades || {};
+  const relicSlots = [
+    { key: 'bandolier', sp: 'upgrade_bandolier', y: y0 + 24, col: '#f2be52' },
+    { key: 'vitality', sp: 'upgrade_vitality', y: y0 + 36, col: '#ff5c72' },
+    { key: 'fury', sp: 'upgrade_fury', y: y0 + 48, col: '#ff3850' },
+  ];
+  for (const rs of relicSlots) {
+    const owned = !!upg[rs.key];
+    ctx.fillStyle = owned ? 'rgba(38, 18, 28, 0.95)' : '#140e18';
+    ctx.fillRect(615, rs.y, 13, 11);
+    ctx.strokeStyle = owned ? rs.col : '#35283a';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(615.5, rs.y + 0.5, 12, 10);
+    if (owned && sprites.pickups[rs.sp]) {
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(sprites.pickups[rs.sp].canvas, 616, rs.y + 1, 11, 9);
+    }
+  }
 }
 
 function renderAutomap(ctx, game) {

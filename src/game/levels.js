@@ -3,7 +3,7 @@
 // Features per-tile variable floor elevation, real-time moving stone lifts, oscillating iron crushers,
 // toxic acid bogs, molten oven lava, glowing teleport rune pads, shootable/push switches, and multi-key secrets!
 
-import { EP2_RAW_LEVELS } from './levels_ep2.js?v=polish';
+import { EP2_RAW_LEVELS } from './levels_ep2.js?v=relics';
 
 export const EPISODES = [
   { id: 1, code: 'EP1', name: 'GRIMM WOODS', subtitle: 'The Big Bad Wolf', startIndex: 0, count: 9, unlocked: true },
@@ -84,6 +84,9 @@ const ENTITY_CHARS = {
   '7': { kind: 'pickup', type: 'art_flechette' },
   '8': { kind: 'pickup', type: 'art_ward' },
   '9': { kind: 'pickup', type: 'art_tome' },
+  '&': { kind: 'pickup', type: 'upgrade_bandolier' },
+  '%': { kind: 'pickup', type: 'upgrade_vitality' },
+  '*': { kind: 'pickup', type: 'upgrade_fury' },
 };
 
 const LIGHT_SPECIAL_MAP = { flicker: 1, pulse: 2, strobe: 3, dark: 4 };
@@ -139,6 +142,7 @@ const RAW_LEVELS = [
     fogDist: 14.5,
     startAngle: Math.PI / 2,
     parTime: 95,
+    secretName: 'POACHER\'S CROSSBOW CACHE (EARLY [4]!)',
     bossRequired: false,
     ambushes: [
       {
@@ -169,7 +173,7 @@ const RAW_LEVELS = [
     rows: [
       '####################',
       '#....#SSSSSS###...##',
-      '#.@t.#SkY9mS#..t..##',
+      '#.@t.#S.cYqS#..t..##',
       '#....#SS?SSS#..v..##',
       '#.j..B......1..o..X#',
       '#....#S.h.wS#..w..##',
@@ -205,6 +209,7 @@ const RAW_LEVELS = [
     fogDist: 15.0,
     startAngle: 0,
     parTime: 120,
+    secretName: 'SMUGGLER\'S CANAL FLANK & BERSERK STASH!',
     bossRequired: false,
     ambushes: [
       {
@@ -246,8 +251,8 @@ const RAW_LEVELS = [
       '#...j.........1.....o...C#',
       '#.....^....h..#C..w....yC#',
       '#..a..^..o....#C.m.V.h..C#',
-      '#####..###....#CC?CCCCCCC#',
-      '#..T.....#....#CYk..q.cJC#',
+      '#####..###....#CCDCCCCCCC#',
+      '#..T.....#....#C.k..q.c.C#',
       '#CCWCCC..#.t..#CCCCCCCCCC#',
       '#C.p..C..#....#...j..t..##',
       '#C.h..C..#.w..#..w......##',
@@ -258,7 +263,7 @@ const RAW_LEVELS = [
       '#C.b.hC..#.t..#..m..a...##',
       '#C.6p.C..#....#.....Yp.X##',
       '#C?CCCC..#.u..#...t.....##',
-      '#CkYs5C..#.m..#...j.....##',
+      '#C4Ys.D..#.m..#...j.....##',
       '##########################',
     ],
   },
@@ -281,6 +286,7 @@ const RAW_LEVELS = [
     fogDist: 15.0,
     startAngle: 0,
     parTime: 125,
+    secretName: 'CHAPEL SUNFIRE RELIQUARY (EARLY [5]!)',
     bossRequired: false,
     ambushes: [
       {
@@ -317,7 +323,7 @@ const RAW_LEVELS = [
       '##########################',
       '#SSSSSS#......#SGGSGGGGGG#',
       '#Sb.q.S#..t...#SYeS..t..G#',
-      '#S.h..S#...w..#S9cS.v..yG#',
+      '#S.h..S#...w..#S.fS.v..yG#',
       '#S..o.S#......#S?SS..o..G#',
       '#S.m.pS#..i...#S.VS.R...G#',
       '#S.t..S#......#S.t....p.S#',
@@ -329,8 +335,8 @@ const RAW_LEVELS = [
       '#CCWCCC^^^..^^^S..m.a...S#',
       '#C.p.hD...w...#S....w...S#',
       '#C.m..C#..t...#SSSSS2SSSS#',
-      '#CC?CCC#......#..t...j...#',
-      '#C4kYsC#...h..#..w..o..5.#',
+      '#CCDCCC#......#..t...j...#',
+      '#C.k.sC#...h..#..w..o..5.#',
       '#C.a.pC#..o...#.....v....#',
       '#C...7C#..m.p.#..p.m...tX#',
       '#CCCCCC#......#..........#',
@@ -356,6 +362,7 @@ const RAW_LEVELS = [
     fogDist: 14.0,
     startAngle: Math.PI / 2,
     parTime: 130,
+    secretName: 'GRANDMA\'S SILVER BANDOLIER (+50% MAX AMMO!)',
     bossRequired: false,
     ambushes: [
       {
@@ -386,7 +393,7 @@ const RAW_LEVELS = [
     rows: [
       '######################',
       '#SSSSSSKKKKKKKSSSSSSS#',
-      '#S.@t.SKeYf9eKS.t..vS#',
+      '#S.@t.SK.&Yf.KS.t..vS#',
       '#S....?...q..KS..o..S#',
       '#S.j..SKKKKKKKS..r.VS#',
       '#^^..^^...t...2..R..S#',
@@ -422,6 +429,7 @@ const RAW_LEVELS = [
     fogDist: 14.0,
     startAngle: 0,
     parTime: 150,
+    secretName: 'BLOOD-MOON FURY IDOL (+50% FURY & FAST DASH!)',
     bossRequired: false,
     ambushes: [
       {
@@ -466,15 +474,15 @@ const RAW_LEVELS = [
       '#K..w..D...w..i.K#K..o..K#',
       '#K.m.VtK#K..o..VK#K.m.p.K#',
       '#KKKK$KK#KKKDDKKK#KK3KKKK#',
-      '#KJaYp.K#K..t...K#K..5..K#',
-      '#KKK?KKK#K.G..G.K#K..t..K#',
+      '#KKKKKKK#K..t...K#K..5..K#',
+      '#KKKKKKK#K.G..G.K#K..t..K#',
       '#K...t.K#K.w..i.K#K.R..wK#',
       '#K.@...D...o..o..2..h...K#',
       '#K..p..D....k....2......G#',
       '#K.a.t.K#K.R..h.K#K..o..G#',
       '#K..6..K#K.G..G.K#K.v..rK#',
       '#KKKKKKK#K..t...K#K..t..G#',
-      '#KYe9f.K#KKK11KKK#K.p.q.K#',
+      '#K.*YR.K#KKK11KKK#K.p.q.K#',
       '#KK?KKKK#K......K#K.m.V.K#',
       '#K.y..vD...h..w.K#KKKKKKK#',
       '#K.t.o.K#K..R..7K#K4e.k.K#',
@@ -502,6 +510,7 @@ const RAW_LEVELS = [
     fogDist: 14.0,
     startAngle: 0,
     parTime: 150,
+    secretName: 'MATRON\'S CONFISCATED ARMORY (EARLY CRANK-GUN [6]!)',
     bossRequired: false,
     ambushes: [
       {
@@ -548,13 +557,13 @@ const RAW_LEVELS = [
       '#M.@..D...w..k..w..3.o..M#',
       '#M..p.D....o...o...3..v.X#',
       '#M.a..M..h...6....hM..m.M#',
-      '#MM?MMM..t........tMMM?MM#',
-      '#MYk.eMKKKKK22KKKKKM9f.eM#',
+      '#MMDMMM..t........tMMM?MM#',
+      '#M.k..MKKKKK22KKKKKM9n.qM#',
       '#M..c.MK..t....t..KM.a.qM#',
       '#M.p.mMK.w..o...h.KM..p.M#',
-      '#M..5.MK....R.....KMJkY.M#',
+      '#M..5.MK....R.....KMv.o.M#',
       '#M.t..MK..i...v...KM..t.M#',
-      '#M.q..MK.r.m..p.t.KM.e7.M#',
+      '#M.q..MK.r.m..p.t.KM.eY.M#',
       '#MMMMMMKKKKKKKKKKKKMMMMMM#',
       '##########################',
     ],
@@ -578,6 +587,7 @@ const RAW_LEVELS = [
     fogDist: 16.0,
     startAngle: -Math.PI / 2,
     parTime: 165,
+    secretName: 'CRIMSON VELVET LINING (+25 MAX HP & ARMOR!)',
     bossRequired: false,
     ambushes: [
       {
@@ -632,8 +642,8 @@ const RAW_LEVELS = [
       '#S..p.S#..w......w..#G..t.G#',
       '#S.t..1...t......t...2.i..G#',
       '#SSSSSS#..w..o...w..#G..w.G#',
-      '#SSSSSS#.....k......#GGG?GG#',
-      '#SYk9fS#..i......i..#GJeYkG#',
+      '#SSSSSS#.....k......#GGGDGG#',
+      '#SY.%RS#..i......i..#G.e.kG#',
       '#S.e.qS#..t..o...t..#G.a.qG#',
       '#S.a.6S#..h......h..#GGGGGG#',
       '#SSS?SS#.....7......#SSSSSS#',
@@ -665,6 +675,7 @@ const RAW_LEVELS = [
     fogDist: 15.5,
     startAngle: -Math.PI / 2,
     parTime: 160,
+    secretName: 'ESTATE SIEGE VAULT (EARLY MORTAR [7]!)',
     bossRequired: false,
     ambushes: [
       {
@@ -728,8 +739,8 @@ const RAW_LEVELS = [
       '#..j.m.#..j.....j.#C.a.qC#',
       '#..w...D.....@....D..h..C#',
       '#..a.p.#..p..t..q.#C6p.mC#',
-      '#?#BB###....7.....#C..V.C#',
-      '#kJYe.m#...t...t..#CCCCCC#',
+      '#D#BB###....7.....#C..V.C#',
+      '#k..e.m#...t...t..#CCCCCC#',
       '##########################',
     ],
   },
@@ -752,6 +763,7 @@ const RAW_LEVELS = [
     fogDist: 14.0,
     startAngle: 0,
     parTime: 180,
+    secretName: 'GRANDMA\'S WINE-CELLAR BOSS ARSENAL!',
     bossRequired: true,
     bossDoor: '19,18',
     ambushes: [
@@ -794,8 +806,8 @@ const RAW_LEVELS = [
       '#L..h.M..m......p..M.R.LM#',
       '#L.b..M.....t......M..rLM#',
       '#L..p.M..R......w..M.a.LM#',
-      '#LM?MMM............MM?MLM#',
-      '#MYkJeM..o......o..M9fYeM#',
+      '#LM?MMM............MMDMLM#',
+      '#M9kJeM..o......o..M.f.eM#',
       '#M..a.MMMMMM33MMMMMM.m.pM#',
       '#MMDMMM.t........t.MMMMMM#',
       '#M.m..M..m..p..q...M....M#',
@@ -1110,6 +1122,7 @@ export function parseLevel(index) {
     ceilTex: raw.ceilTex,
     skyTex: raw.skyTex || (raw.episode === 2 ? 'witch_mire' : 'storm'),
     parTime: raw.parTime || 140,
+    secretName: raw.secretName || null,
     ambushes: (raw.ambushes || []).map((a) => ({ ...a, triggered: false })),
     ambient: raw.ambient,
     fog: raw.fog,
