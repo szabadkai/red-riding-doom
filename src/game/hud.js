@@ -2,9 +2,9 @@
 // Features Red Riding Hood's painted 56x56 animated portrait, directional hit arcs,
 // boss bar, classic floating messages, and toggleable Automap!
 
-import { VIEW_W, VIEW_H, HUD_H, isDoorTile, isSeeThroughWall } from '../engine/raycaster.js?v=basement';
-import { getWeaponDef } from './weapons.js?v=basement';
-import { ARTIFACT_DEFS, getOwnedArtifacts } from './artifacts.js?v=basement';
+import { VIEW_W, VIEW_H, HUD_H, isDoorTile, isSeeThroughWall } from '../engine/raycaster.js?v=tactical';
+import { getWeaponDef } from './weapons.js?v=tactical';
+import { ARTIFACT_DEFS, getOwnedArtifacts } from './artifacts.js?v=tactical';
 
 function getPortraitTier(hp) {
   if (hp <= 0) return 'dead';

@@ -2,8 +2,8 @@
 // Camera Shake, Dynamic Sector-Light Tinting on Weapon Viewmodels!
 
 import { packABGR } from '../assets/pixelArt.js';
-import { isDoorTile, isSeeThroughWall, LOW_WALL_TILE, SWITCH_OFF_TILE, PUSHWALL_TILE, VIEW_W, VIEW_H } from '../engine/raycaster.js?v=basement';
-import { getFloorHeight, getCeilHeight } from './levels.js?v=basement';
+import { isDoorTile, isSeeThroughWall, LOW_WALL_TILE, SWITCH_OFF_TILE, PUSHWALL_TILE, VIEW_W, VIEW_H } from '../engine/raycaster.js?v=tactical';
+import { getFloorHeight, getCeilHeight } from './levels.js?v=tactical';
 
 export const WEAPON_LIST = [
   {
@@ -29,12 +29,12 @@ export const WEAPON_LIST = [
     role: 'SILVER ARMOR-PIERCE',
     ammoType: 'shells',
     ammoCost: 1,
-    cooldown: 0.34,
-    damage: 36,
+    cooldown: 0.36,
+    damage: 34,
     pellets: 1,
     spread: 0.004,
     armorPierce: true,
-    headshotMult: 2.2,
+    headshotMult: 1.75,
     kind: 'hitscan',
     kick: 0.15,
     shake: 3.4,
@@ -47,10 +47,12 @@ export const WEAPON_LIST = [
     role: 'CLOSE-RANGE BURST',
     ammoType: 'shells',
     ammoCost: 2,
-    cooldown: 0.86,
-    damage: 20,
-    pellets: 8,
-    spread: 0.125,
+    cooldown: 0.88,
+    damage: 16,
+    pellets: 7,
+    spread: 0.135,
+    headshotMult: 1.25,
+    falloffStart: 5.2,
     kind: 'hitscan',
     kick: 0.38,
     shake: 7.5,
@@ -63,8 +65,8 @@ export const WEAPON_LIST = [
     role: 'SILENT CORRIDOR PIERCE',
     ammoType: 'bolts',
     ammoCost: 1,
-    cooldown: 0.36,
-    damage: 54,
+    cooldown: 0.38,
+    damage: 58,
     speed: 19.5,
     pierceAll: true,
     silent: true,
@@ -81,9 +83,9 @@ export const WEAPON_LIST = [
     role: 'INCINERATE • NO SELF-DMG',
     ammoType: 'embers',
     ammoCost: 1,
-    cooldown: 0.56,
-    damage: 72,
-    splashRadius: 2.1,
+    cooldown: 0.58,
+    damage: 64,
+    splashRadius: 2.0,
     speed: 13.5,
     noSelfDmg: true,
     fire: true,
@@ -100,11 +102,12 @@ export const WEAPON_LIST = [
     role: 'SPIN-UP SUPPRESSION',
     ammoType: 'bolts',
     ammoCost: 1,
-    cooldown: 0.105,
-    minCooldown: 0.066,
-    damage: 16,
+    cooldown: 0.108,
+    minCooldown: 0.068,
+    damage: 14,
     pellets: 1,
-    spread: 0.052,
+    spread: 0.056,
+    headshotMult: 1.2,
     kind: 'hitscan',
     kick: 0.045,
     shake: 1.7,
@@ -117,9 +120,9 @@ export const WEAPON_LIST = [
     role: 'BANK-SHOT SIEGE',
     ammoType: 'embers',
     ammoCost: 2,
-    cooldown: 0.92,
-    damage: 145,
-    splashRadius: 3.5,
+    cooldown: 0.94,
+    damage: 135,
+    splashRadius: 3.3,
     speed: 10.6,
     kbMult: 2.8,
     kind: 'projectile',
@@ -138,9 +141,9 @@ export const WEAPON_LIST = [
     role: 'BFG CHAIN WRATH',
     ammoType: 'embers',
     ammoCost: 4,
-    cooldown: 1.25,
-    damage: 185,
-    splashRadius: 4.0,
+    cooldown: 1.28,
+    damage: 165,
+    splashRadius: 3.8,
     speed: 7.4,
     kind: 'projectile',
     projType: 'moon_orb',
@@ -619,14 +622,17 @@ function handleHitscan(game, wDef, inTome = false) {
         const proj = dx * dirX + dy * dirY;
         if (proj <= 0.05 || proj >= wallHit.dist) continue;
         const perpSq = dx * dx + dy * dy - proj * proj;
-        const r = e.radius * 1.25;
+        const r = e.radius * 1.06;
         if (perpSq <= r * r) {
+          const eBaseZ = (e.z || 0) + (e.hoverZ || 0);
           const aimZ = eyeZ + proj * tanPitch;
-          if (aimZ >= (e.z || 0) - 0.42 && aimZ <= (e.z || 0) + (e.scale || 1) + 0.48) {
-            const headLine = (e.z || 0) + (e.scale || 1.0) * 0.66;
-            const isHeadshot = aimZ >= headLine;
+          if (aimZ >= eBaseZ - 0.14 && aimZ <= eBaseZ + (e.scale || 1) + 0.16) {
+            const headR = e.radius * (e.headRadiusMult || 0.5);
+            const headBot = eBaseZ + (e.scale || 1.0) * (e.headRatio || 0.74);
+            const headTop = eBaseZ + (e.scale || 1.0) * 1.04;
+            const isHeadshot = perpSq <= headR * headR && aimZ >= headBot && aimZ <= headTop;
             if (isHeadshot) anyHeadshot = true;
-            game.damageEnemy(e, Math.round(wDef.damage * 2.2), dirX, dirY, { headshot: isHeadshot, headshotMult: 2.0, armorPierce: true });
+            game.damageEnemy(e, Math.round(wDef.damage * 2.0), dirX, dirY, { headshot: isHeadshot, headshotMult: 1.75, armorPierce: true });
             game.spawnParticles(e.x, e.y, aimZ, 12, packABGR(255, 224, 120));
             hitTarget = true;
           }
@@ -648,6 +654,8 @@ function handleHitscan(game, wDef, inTome = false) {
       continue;
     }
 
+    let bestPerpSq = 999;
+
     for (const e of enemies) {
       if (!e.alive) continue;
       const dx = e.x - player.x;
@@ -655,17 +663,19 @@ function handleHitscan(game, wDef, inTome = false) {
       const proj = dx * dirX + dy * dirY;
       if (proj <= 0.05 || proj >= bestDist) continue;
       const perpSq = dx * dx + dy * dy - proj * proj;
-      const r = e.radius * 1.18;
+      const r = e.radius * 1.02;
       if (perpSq <= r * r) {
-        // 3D pitch height check with forgiving classic DOOM vertical auto-aim band!
+        // Skillful 3D vertical aiming band respecting live hover elevation!
+        const eBaseZ = (e.z || 0) + (e.hoverZ || 0);
         const aimZ = eyeZ + proj * tanPitch;
-        const eBot = (e.z || 0) - 0.42;
-        const eTop = (e.z || 0) + (e.scale || 1.0) + 0.48;
+        const eBot = eBaseZ - 0.14;
+        const eTop = eBaseZ + (e.scale || 1.0) + 0.16;
         if (aimZ >= eBot && aimZ <= eTop) {
           bestDist = proj;
           bestEntity = e;
           bestKind = 'enemy';
           bestAimZ = aimZ;
+          bestPerpSq = perpSq;
         }
       }
     }
@@ -729,12 +739,19 @@ function handleHitscan(game, wDef, inTome = false) {
     }
 
     if (bestKind === 'enemy') {
-      const headLine = (bestEntity.z || 0) + (bestEntity.scale || 1.0) * 0.66;
-      const isHeadshot = bestAimZ >= headLine && bestAimZ <= (bestEntity.z || 0) + (bestEntity.scale || 1.0) + 0.18;
+      const eBaseZ = (bestEntity.z || 0) + (bestEntity.hoverZ || 0);
+      const headR = bestEntity.radius * (bestEntity.headRadiusMult || 0.5);
+      const headBot = eBaseZ + (bestEntity.scale || 1.0) * (bestEntity.headRatio || 0.74);
+      const headTop = eBaseZ + (bestEntity.scale || 1.0) * 1.04;
+      const isHeadshot = bestPerpSq <= headR * headR && bestAimZ >= headBot && bestAimZ <= headTop;
       if (isHeadshot) anyHeadshot = true;
-      const hsMult = wDef.headshotMult || (wDef.id === 'flintlock' ? 2.2 : 1.6);
-      const baseDmg = isTomeIncendiary ? Math.round(wDef.damage * 1.4) : wDef.damage;
-      game.damageEnemy(bestEntity, baseDmg, dirX, dirY, {
+      const hsMult = wDef.headshotMult || (wDef.id === 'flintlock' ? 1.75 : 1.25);
+      let rawDmg = isTomeIncendiary ? Math.round(wDef.damage * 1.32) : wDef.damage;
+      if (wDef.falloffStart && bestDist > wDef.falloffStart) {
+        const fall = Math.max(0.42, 1 - (bestDist - wDef.falloffStart) * 0.085);
+        rawDmg = Math.max(4, Math.round(rawDmg * fall));
+      }
+      game.damageEnemy(bestEntity, rawDmg, dirX, dirY, {
         headshot: isHeadshot,
         headshotMult: hsMult,
         armorPierce: !!wDef.armorPierce || isTomeIncendiary,
@@ -817,11 +834,15 @@ export function getCrosshairTargetKind(game) {
     const proj = dx * dirX + dy * dirY;
     if (proj <= 0.1 || proj >= maxD) continue;
     const perpSq = dx * dx + dy * dy - proj * proj;
-    const r = e.radius * 1.1;
+    const r = e.radius * 1.02;
     if (perpSq <= r * r) {
+      const eBaseZ = (e.z || 0) + (e.hoverZ || 0);
       const aimZ = eyeZ + proj * tanPitch;
-      if (aimZ >= (e.z || 0) - 0.3 && aimZ <= (e.z || 0) + (e.scale || 1) + 0.35) {
-        return aimZ >= (e.z || 0) + (e.scale || 1) * 0.66 ? 'head' : 'enemy';
+      if (aimZ >= eBaseZ - 0.14 && aimZ <= eBaseZ + (e.scale || 1) + 0.16) {
+        const headR = e.radius * (e.headRadiusMult || 0.5);
+        const headBot = eBaseZ + (e.scale || 1.0) * (e.headRatio || 0.74);
+        const headTop = eBaseZ + (e.scale || 1.0) * 1.04;
+        return (perpSq <= headR * headR && aimZ >= headBot && aimZ <= headTop) ? 'head' : 'enemy';
       }
     }
   }

@@ -7,9 +7,9 @@
 // 5. Tome of the Blood Moon  (Heretic Tome of Power!)   -> 14s supercharged arcane alt-modes for ALL 8 weapons!
 
 import { packABGR } from '../assets/pixelArt.js';
-import { isDoorTile } from '../engine/raycaster.js?v=basement';
-import { getFloorHeight } from './levels.js?v=basement';
-import { isPointWalkable } from './enemies.js?v=basement';
+import { isDoorTile } from '../engine/raycaster.js?v=tactical';
+import { getFloorHeight } from './levels.js?v=tactical';
+import { isPointWalkable } from './enemies.js?v=tactical';
 
 export const ARTIFACT_ORDER = ['flask', 'repulsion', 'flechette', 'ward', 'tome'];
 

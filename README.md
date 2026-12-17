@@ -16,12 +16,12 @@ A 1990s-inspired **2.5D Gothic Fairy-Tale First-Person Shooter** built in pure H
 - **Interactive Dungeon Mechanics**: Bubbling toxic acid bogs, molten oven lava channels, glowing teleport rune pads with classic DOOM telefragging, shootable/push wall lever switches unlocking iron barricade gates, and real-time oscillating spiked iron crushing ceilings.
 - **8-Weapon Zero-Overlap Arsenal (`1–8`)**:
   - `[1]` **Woodsman's Hatchet** — Heavy wide-arc cleave (`48 dmg`), `+8` Fury/hit, `+4 HP` melee kill bloodlust, `2.5×` Projectile Parry, Barrel Bowling, `3×` Stealth Backstab, `4×` Berserk.
-  - `[2]` **Silver Flintlock** — Pinpoint `2.2×` headshot marksman pistol with **Silver Armor-Pierce** (punches straight through Cinder Knight shields & Golem armor!).
-  - `[3]` **Huntsman's Shotgun** — Devastating `160 dmg` twin-barrel close-quarters burst.
+  - `[2]` **Silver Flintlock** — Precision `1.75×` skull-crit marksman pistol with **Silver Armor-Pierce** (punches straight through Cinder Knight shields, helms & Golem armor!).
+  - `[3]` **Huntsman's Shotgun** — Punchy `112 dmg` close-quarters buckshot burst with range falloff.
   - `[4]` **Crimson Crossbow** — **100% Silent** stealth stake-bow that pierces through entire corridors (`IMPALED!`).
   - `[5]` **Sunfire Lantern** — Fast corridor-safe incendiary orb (**zero self-damage**), ignites enemies (`35` burn DoT, `1.5×` vs. Frost Wraiths!), doubles as warm handheld torchlight.
   - `[6]` **Silver Crank-Gun** — Spin-up rotary hitscan suppression machine.
-  - `[7]` **Brimstone Mortar** — 3-bounce indirect-fire siege artillery (`145 dmg`, huge knockback, `1.35×` vs. armored Golems!).
+  - `[7]` **Brimstone Mortar** — 3-bounce indirect-fire siege artillery (`135 dmg`, huge knockback, `1.4×` vs. armored Golems!).
   - `[8]` **Blood Moon Grimoire** — BFG-style chain-lightning room clearer!
 - **12-Monster Bestiary & 2-Phase Bosses**: Bramble Wolf, Hollow Huntsman, Briar Imp, Briar Reaper, Werewolf Brute, **Briar Witch** (shadow-blinking & splitting hexes), **Gingerbread Bone Golem** (armored juggernaut with mid-close seismic ground-slam & explosive vulnerability), **Frost Wraith** (Cryo-Chill shard bursts slowed by Dash/Ward, vulnerable to fire!), **Shadow Stalker** (translucent DOOM Spectre shadow-cloak!), **Cinder Knight** (frontal iron buckler broken by Silver/Crossbow/Explosives/Taunt), **The Big Bad Wolf**, and **The Candy Witch (Baba Yaga)**.
 - **Dark-Humor Voice Pack (63 Baked ElevenLabs Clips!)**: 63 gallows-humor fairy-tale quips with shuffle-bag non-repetition & anti-spam pacing, live captions, animated talking portrait, tactical **Taunt / Provoke (`T`)** key, and automatic music ducking.

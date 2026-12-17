@@ -1,11 +1,11 @@
-import { loadTextures } from './assets/textures.js?v=basement';
-import { loadSprites } from './assets/sprites.js?v=basement';
+import { loadTextures } from './assets/textures.js?v=tactical';
+import { loadSprites } from './assets/sprites.js?v=tactical';
 import { packABGR } from './assets/pixelArt.js';
-import { Raycaster, isDoorTile, isSeeThroughWall, SWITCH_OFF_TILE, SWITCH_ON_TILE, SWITCH_DOOR_TILE, PUSHWALL_TILE } from './engine/raycaster.js?v=basement';
-import { SoundEngine } from './engine/audio.js?v=basement';
-import { VoiceEngine } from './engine/voices.js?v=basement';
-import { parseLevel, EPISODES, LEVEL_COUNT, CAMPAIGN_COUNT, ARENA_INDEX, getFloorHeight, getCeilHeight } from './game/levels.js?v=basement';
-import { WEAPON_LIST, fireCurrentWeapon, triggerQuickMelee, renderWeaponViewmodel, getCrosshairTargetKind } from './game/weapons.js?v=basement';
+import { Raycaster, isDoorTile, isSeeThroughWall, SWITCH_OFF_TILE, SWITCH_ON_TILE, SWITCH_DOOR_TILE, PUSHWALL_TILE } from './engine/raycaster.js?v=tactical';
+import { SoundEngine } from './engine/audio.js?v=tactical';
+import { VoiceEngine } from './engine/voices.js?v=tactical';
+import { parseLevel, EPISODES, LEVEL_COUNT, CAMPAIGN_COUNT, ARENA_INDEX, getFloorHeight, getCeilHeight } from './game/levels.js?v=tactical';
+import { WEAPON_LIST, fireCurrentWeapon, triggerQuickMelee, renderWeaponViewmodel, getCrosshairTargetKind } from './game/weapons.js?v=tactical';
 import {
   createEnemyInstance,
   updateEnemies,
@@ -13,7 +13,8 @@ import {
   updateProjectiles,
   hasLineOfSight,
   isPointWalkable,
-} from './game/enemies.js?v=basement';
+  tryEnemyEvasiveReact,
+} from './game/enemies.js?v=tactical';
 import {
   ARTIFACT_DEFS,
   createEmptyInventory,
@@ -21,13 +22,13 @@ import {
   cycleArtifact,
   useActiveArtifact,
   updateArtifactSystems,
-} from './game/artifacts.js?v=basement';
-import { renderHudAndOverlays } from './game/hud.js?v=basement';
+} from './game/artifacts.js?v=tactical';
+import { renderHudAndOverlays } from './game/hud.js?v=tactical';
 
 const DIFFICULTIES = {
-  easy: { name: 'Storybook', enemyHp: 0.75, enemyDamage: 0.65, enemySpeed: 0.88, ammoMult: 1.5 },
+  easy: { name: 'Storybook', enemyHp: 0.72, enemyDamage: 0.65, enemySpeed: 0.88, ammoMult: 1.4 },
   normal: { name: 'Grimm Woods', enemyHp: 1.0, enemyDamage: 1.0, enemySpeed: 1.0, ammoMult: 1.0 },
-  hard: { name: 'Blood Moon', enemyHp: 1.3, enemyDamage: 1.35, enemySpeed: 1.18, ammoMult: 0.9 },
+  hard: { name: 'Blood Moon', enemyHp: 1.35, enemyDamage: 1.4, enemySpeed: 1.18, ammoMult: 0.9 },
 };
 
 const MAX_AMMO = { shells: 80, bolts: 150, embers: 40 };
@@ -1089,7 +1090,7 @@ class RedRidingDoom {
         b.alive = false;
         b.sliding = false;
         if (hitEnemy) this.showCallout('BARREL STRIKE!', '#ff6a45', 1.25);
-        this.triggerExplosion(b.x, b.y, 3.15, 125, bz, true);
+        this.triggerExplosion(b.x, b.y, 2.75, 112, bz, true);
       } else {
         b.x = nx;
         b.y = ny;
@@ -1405,9 +1406,9 @@ class RedRidingDoom {
     // Counter-Shot Critical Bonus when blasting a pouncing/mid-air enemy, OR 3D Headshot!
     let finalDmg = amount;
     const provoked = (e.provokedTimer || 0) > 0;
-    // Shielded Cinder Knight blocks 55% of light frontal hitscan unless Provoked, staggered, or hit with Silver/Pierce/Explosives!
+    // Shielded Cinder Knight blocks 65% of light frontal hitscan unless Provoked, staggered, or hit with Silver/Pierce/Explosives!
     if (!isInfight && e.shielded && !opts.armorPierce && !provoked && e.state !== 'hurt' && e.state !== 'attack') {
-      finalDmg = Math.max(4, Math.round(finalDmg * 0.45));
+      finalDmg = Math.max(4, Math.round(finalDmg * 0.35));
       this.spawnParticles(e.x, e.y, (e.z || 0) + e.scale * 0.55, 7, packABGR(220, 235, 255));
       if (this.audio && typeof this.audio.playShieldClang === 'function') {
         this.audio.withSpatial(e.x, e.y, this.player, () => this.audio.playShieldClang());
@@ -1417,7 +1418,7 @@ class RedRidingDoom {
         this.addMessage('KNIGHT SHIELDED! PIERCE WITH SILVER [2], CROSSBOW [4], EXPLOSIVES OR TAUNT [T]!', 3.6, '#9ce8ff');
       }
     } else if (!isInfight && e.armored && !opts.armorPierce) {
-      finalDmg = Math.max(5, Math.round(finalDmg * 0.72));
+      finalDmg = Math.max(5, Math.round(finalDmg * 0.62));
     }
     // Elemental & Tactical Counters!
     if (!isInfight && provoked) {
@@ -1427,7 +1428,7 @@ class RedRidingDoom {
       finalDmg = Math.round(finalDmg * 1.5);
     }
     if (!isInfight && opts.explosive && e.type === 'golem') {
-      finalDmg = Math.round(finalDmg * 1.35);
+      finalDmg = Math.round(finalDmg * 1.4);
     }
     if (!isInfight && opts.fire && !opts.isBurnTick) {
       e.burnTimer = Math.max(e.burnTimer || 0, 3.0);
@@ -1442,13 +1443,17 @@ class RedRidingDoom {
       this.showCallout('COUNTER-SHOT! 1.5x', '#ffe066', 1.1);
       this.voices.say('counter', { chance: 0.35 });
     } else if (!isInfight && opts.headshot) {
-      const hm = opts.headshotMult || 1.6;
+      // Helmeted elites (Cinder Knight / Stone Golem) deflect headshot crits unless Silver-pierced or Provoked!
+      const helmetResist = e.helmeted && !opts.armorPierce && !provoked;
+      const hm = helmetResist ? 1.12 : (opts.headshotMult || 1.4);
       finalDmg = Math.round(finalDmg * hm);
-      this.headshotCount++;
-      this.totalHeadshots++;
-      this.addFury(14);
-      if (!this.callout || this.callout.timer < 0.75) {
-        this.showCallout(`HEADSHOT! ${hm.toFixed(1)}x`, '#ffdf6b', 0.95);
+      if (!helmetResist) {
+        this.headshotCount++;
+        this.totalHeadshots++;
+        this.addFury(12);
+        if (!this.callout || this.callout.timer < 0.75) {
+          this.showCallout(`HEADSHOT! ${hm.toFixed(1)}x`, '#ffdf6b', 0.9);
+        }
       }
     }
     // Bloodlust Overdrive Life-Siphon on hit!
@@ -1587,9 +1592,12 @@ class RedRidingDoom {
       }
     } else {
       this.audio.withSpatial(e.x, e.y, this.player, () => this.audio.playEnemyHurt());
+      if (!isInfight && !opts.isBurnTick) {
+        tryEnemyEvasiveReact(this, e);
+      }
       if (Math.random() < e.painChance && e.state !== 'windup') {
         e.state = 'hurt';
-        e.stateTimer = 0.16;
+        e.stateTimer = 0.14;
       }
     }
   }
@@ -1601,7 +1609,7 @@ class RedRidingDoom {
     this.spawnParticles(b.x, b.y, bz + 0.44, 5, packABGR(255, 165, 50));
     if (b.hp <= 0) {
       b.alive = false;
-      this.triggerExplosion(b.x, b.y, 2.8, 100, bz, true);
+      this.triggerExplosion(b.x, b.y, 2.45, 88, bz, true);
     }
   }
 
@@ -1647,8 +1655,8 @@ class RedRidingDoom {
 
     if (!opts.noSelfDmg) {
       const pd = Math.hypot(this.player.x - x, this.player.y - y, ((this.player.z || 0) - ez) * 0.7);
-      if (pd < radius * 0.85) {
-        const dmg = Math.round(damage * 0.35 * (1 - pd / radius));
+      if (pd < radius * 0.9) {
+        const dmg = Math.round(damage * 0.5 * (1 - pd / radius));
         if (dmg > 2) this.damagePlayer(dmg, x, y, 'Blast Fire');
       }
     }
@@ -2310,7 +2318,7 @@ class RedRidingDoom {
   _restockArena() {
     for (const bc of this.level.arenaBarrels) {
       const exists = this.barrels.some((b) => b.alive && Math.hypot(b.x - bc.x, b.y - bc.y) < 0.8);
-      if (!exists) this.barrels.push({ id: Date.now() + Math.random(), x: bc.x, y: bc.y, hp: 25, alive: true });
+      if (!exists) this.barrels.push({ id: Date.now() + Math.random(), x: bc.x, y: bc.y, hp: 45, alive: true });
     }
     for (const pr of this.level.props) {
       if ((pr.type === 'pumpkin' || pr.type === 'urn') && pr.broken) {
@@ -3305,7 +3313,7 @@ class RedRidingDoom {
     for (const e of this.enemies) {
       const surf = getEnemySprite(e, this.sprites);
       const gz = getFloorHeight(level, e.x, e.y);
-      const hoverLift = e.alive && e.hover ? 0.18 + Math.sin(this.time * 4.6 + e.id) * 0.08 : 0;
+      const hoverLift = e.alive && e.hover ? (e.hoverZ ?? (0.20 + Math.sin(this.time * 4.4 + e.id * 1.3) * 0.14)) : 0;
       const isSpectre = e.alive && e.type === 'stalker' && e.state !== 'pounce' && e.state !== 'attack' && e.state !== 'hurt' &&
         Math.hypot(e.x - this.player.x, e.y - this.player.y) > 2.3;
       const isBurning = e.alive && (e.burnTimer || 0) > 0;

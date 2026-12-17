@@ -8,218 +8,254 @@
 //   5-shot crimson fans, charge slams, and 360-degree Blood-Moon Novas!
 
 import { packABGR } from '../assets/pixelArt.js';
-import { isDoorTile, isSeeThroughWall, SWITCH_OFF_TILE, PUSHWALL_TILE } from '../engine/raycaster.js?v=basement';
-import { getFloorHeight } from './levels.js?v=basement';
-import { spawnGasCloud } from './artifacts.js?v=basement';
+import { isDoorTile, isSeeThroughWall, SWITCH_OFF_TILE, PUSHWALL_TILE } from '../engine/raycaster.js?v=tactical';
+import { getFloorHeight } from './levels.js?v=tactical';
+import { spawnGasCloud } from './artifacts.js?v=tactical';
 
 export const ENEMY_SPECS = {
   wolf: {
     name: 'Bramble Wolf',
-    hp: 46,
-    speed: 2.85,
+    hp: 78,
+    speed: 3.12,
     radius: 0.34,
     scale: 0.92,
-    attackRange: 3.1, // Triggers pounce leap from mid-close range!
-    meleeRange: 1.25,
-    windupTime: 0.32,
-    attackCooldown: 1.15,
-    damage: 10,
+    attackRange: 3.5, // Triggers fast serpentine pounce leap from mid-close range!
+    meleeRange: 1.28,
+    windupTime: 0.25,
+    attackCooldown: 0.95,
+    damage: 12,
     mode: 'pounce',
-    painChance: 0.55,
+    painChance: 0.32,
+    headRatio: 0.66,
+    headRadiusMult: 0.46,
     spriteKey: 'wolf',
   },
   huntsman: {
     name: 'Hollow Huntsman',
-    hp: 72,
-    speed: 1.65,
+    hp: 118,
+    speed: 1.95,
     radius: 0.34,
     scale: 1.04,
-    attackRange: 8.5,
-    windupTime: 0.44,
-    attackCooldown: 1.65,
-    damage: 8, // per tracer pellet (3 pellets)
+    attackRange: 9.2,
+    windupTime: 0.36,
+    attackCooldown: 1.32,
+    damage: 8, // per blazing tracer pellet (4 pellets, partially led!)
     mode: 'tracer_spread',
-    painChance: 0.45,
+    painChance: 0.24,
+    headRatio: 0.74,
+    headRadiusMult: 0.52,
+    leadFactor: 0.36,
     spriteKey: 'huntsman',
     drop: 'ammo_shells',
   },
   imp: {
     name: 'Briar Imp',
-    hp: 80,
-    speed: 2.1,
+    hp: 128,
+    speed: 2.42,
     radius: 0.34,
     scale: 0.98,
     hover: true,
-    attackRange: 9.2,
-    windupTime: 0.38,
-    attackCooldown: 1.55,
-    damage: 14,
+    attackRange: 10.0,
+    windupTime: 0.32,
+    attackCooldown: 1.24,
+    damage: 15,
     mode: 'projectile',
     projType: 'fireball',
-    projSpeed: 6.8,
-    painChance: 0.42,
+    projSpeed: 8.2,
+    painChance: 0.24,
+    headRatio: 0.73,
+    headRadiusMult: 0.50,
+    leadFactor: 0.44,
     spriteKey: 'imp',
   },
   reaper: {
     name: 'Briar Reaper',
-    hp: 135,
-    speed: 1.85,
+    hp: 215,
+    speed: 2.08,
     radius: 0.38,
     scale: 1.18,
     elite: true,
-    attackRange: 9.5,
-    meleeRange: 1.65,
-    windupTime: 0.46,
-    attackCooldown: 1.8,
-    damage: 15,
+    attackRange: 10.2,
+    meleeRange: 1.68,
+    windupTime: 0.38,
+    attackCooldown: 1.42,
+    damage: 16,
     mode: 'reaper',
     projType: 'wisp',
-    projSpeed: 5.2,
-    painChance: 0.3,
+    projSpeed: 6.2,
+    painChance: 0.16,
+    headRatio: 0.76,
+    headRadiusMult: 0.50,
+    leadFactor: 0.32,
     spriteKey: 'reaper',
     drop: 'ammo_bolts',
   },
   werewolf: {
     name: 'Werewolf Brute',
-    hp: 195,
-    speed: 2.15,
+    hp: 295,
+    speed: 2.38,
     radius: 0.42,
     scale: 1.22,
     elite: true,
-    attackRange: 7.2,
-    meleeRange: 1.55,
-    windupTime: 0.38,
-    attackCooldown: 1.38,
-    damage: 18,
+    attackRange: 7.8,
+    meleeRange: 1.62,
+    windupTime: 0.32,
+    attackCooldown: 1.12,
+    damage: 20,
     mode: 'werewolf',
     projType: 'bone',
-    projSpeed: 7.5,
-    painChance: 0.22,
+    projSpeed: 8.8,
+    painChance: 0.12,
+    headRatio: 0.75,
+    headRadiusMult: 0.50,
+    leadFactor: 0.45,
     spriteKey: 'werewolf',
   },
   boss: {
     name: 'THE BIG BAD WOLF',
-    hp: 680,
-    speed: 2.05,
+    hp: 980,
+    speed: 2.28,
     radius: 0.52,
     scale: 1.46,
-    attackRange: 11.0,
-    meleeRange: 1.75,
-    windupTime: 0.44,
-    attackCooldown: 1.22,
-    damage: 20,
+    attackRange: 11.8,
+    meleeRange: 1.82,
+    windupTime: 0.36,
+    attackCooldown: 1.02,
+    damage: 22,
     mode: 'boss',
     projType: 'bone',
-    projSpeed: 8.0,
-    painChance: 0.1,
+    projSpeed: 9.2,
+    painChance: 0.05,
+    headRatio: 0.76,
+    headRadiusMult: 0.48,
+    leadFactor: 0.52,
     spriteKey: 'boss_grandma',
     isBoss: true,
   },
   witch: {
     name: 'Briar Witch',
-    hp: 115,
-    speed: 2.0,
+    hp: 168,
+    speed: 2.28,
     radius: 0.34,
     scale: 1.06,
-    attackRange: 10.0,
-    windupTime: 0.44,
-    attackCooldown: 1.65,
-    damage: 14,
+    attackRange: 10.6,
+    windupTime: 0.36,
+    attackCooldown: 1.35,
+    damage: 15,
     mode: 'witch',
     projType: 'hex',
-    projSpeed: 6.4,
-    painChance: 0.38,
+    projSpeed: 7.6,
+    painChance: 0.18,
+    headRatio: 0.74,
+    headRadiusMult: 0.50,
+    leadFactor: 0.48,
     spriteKey: 'witch',
     drop: 'ammo_embers',
   },
   golem: {
     name: 'Gingerbread Golem',
-    hp: 235,
-    speed: 1.48,
+    hp: 365,
+    speed: 1.64,
     radius: 0.46,
     scale: 1.32,
     elite: true,
     armored: true,
-    attackRange: 6.5,
-    meleeRange: 1.72,
-    windupTime: 0.52,
-    attackCooldown: 1.65,
-    damage: 22,
+    helmeted: true,
+    attackRange: 7.4,
+    meleeRange: 1.78,
+    windupTime: 0.44,
+    attackCooldown: 1.38,
+    damage: 24,
     mode: 'golem',
     projType: 'fireball',
-    projSpeed: 6.8,
-    painChance: 0.14,
+    projSpeed: 7.8,
+    painChance: 0.08,
+    headRatio: 0.78,
+    headRadiusMult: 0.48,
+    leadFactor: 0.35,
     spriteKey: 'golem',
     drop: 'medkit_basket',
   },
   wraith: {
     name: 'Frost Wraith',
-    hp: 96,
-    speed: 2.55,
+    hp: 148,
+    speed: 2.82,
     radius: 0.34,
     scale: 1.08,
     hover: true,
-    attackRange: 10.5,
-    windupTime: 0.38,
-    attackCooldown: 1.48,
-    damage: 11,
+    attackRange: 11.2,
+    windupTime: 0.31,
+    attackCooldown: 1.22,
+    damage: 12,
     mode: 'wraith',
     projType: 'frost',
-    projSpeed: 8.4,
-    painChance: 0.42,
+    projSpeed: 9.6,
+    painChance: 0.22,
+    headRatio: 0.74,
+    headRadiusMult: 0.50,
+    leadFactor: 0.54,
     spriteKey: 'wraith',
     drop: 'ammo_bolts',
   },
   stalker: {
     name: 'Shadow Stalker',
-    hp: 62,
-    speed: 3.45,
+    hp: 92,
+    speed: 3.68,
     radius: 0.32,
-    scale: 0.72,
-    attackRange: 3.6,
-    meleeRange: 1.25,
-    windupTime: 0.24,
-    attackCooldown: 0.98,
-    damage: 11,
+    scale: 0.78,
+    attackRange: 3.9,
+    meleeRange: 1.28,
+    windupTime: 0.2,
+    attackCooldown: 0.84,
+    damage: 13,
     mode: 'pounce',
-    painChance: 0.58,
+    painChance: 0.3,
+    headRatio: 0.72,
+    headRadiusMult: 0.44,
     spriteKey: 'stalker',
   },
   knight: {
     name: 'Cinder Knight',
-    hp: 178,
-    speed: 1.72,
+    hp: 265,
+    speed: 1.96,
     radius: 0.4,
     scale: 1.2,
     elite: true,
     shielded: true,
-    attackRange: 8.2,
-    meleeRange: 1.65,
-    windupTime: 0.46,
-    attackCooldown: 1.52,
-    damage: 18,
+    helmeted: true,
+    attackRange: 8.8,
+    meleeRange: 1.72,
+    windupTime: 0.36,
+    attackCooldown: 1.24,
+    damage: 19,
     mode: 'knight',
     projType: 'cinder',
-    projSpeed: 8.2,
-    painChance: 0.2,
+    projSpeed: 9.4,
+    painChance: 0.1,
+    headRatio: 0.78,
+    headRadiusMult: 0.46,
+    leadFactor: 0.42,
     spriteKey: 'knight',
     drop: 'ammo_shells',
   },
   boss_witch: {
     name: 'THE CANDY WITCH',
-    hp: 780,
-    speed: 2.18,
+    hp: 1120,
+    speed: 2.38,
     radius: 0.5,
     scale: 1.46,
-    attackRange: 11.5,
-    meleeRange: 1.75,
-    windupTime: 0.42,
-    attackCooldown: 1.18,
-    damage: 18,
+    attackRange: 12.2,
+    meleeRange: 1.82,
+    windupTime: 0.34,
+    attackCooldown: 0.98,
+    damage: 20,
     mode: 'boss_witch',
     projType: 'hex',
-    projSpeed: 7.4,
-    painChance: 0.1,
+    projSpeed: 8.6,
+    painChance: 0.05,
+    headRatio: 0.76,
+    headRadiusMult: 0.48,
+    leadFactor: 0.55,
     spriteKey: 'boss_witch1',
     isBoss: true,
   },
@@ -270,14 +306,22 @@ export function createEnemyInstance(raw, diffScale, level = null) {
     radius: spec.radius,
     scale: spec.scale,
     hover: !!spec.hover,
+    hoverZ: spec.hover ? 0.2 : 0,
     elite: !!spec.elite,
     armored: !!spec.armored,
     shielded: !!spec.shielded,
-    blinkCooldown: 2.5 + Math.random() * 2.0,
+    helmeted: !!spec.helmeted,
+    headRatio: spec.headRatio || 0.74,
+    headRadiusMult: spec.headRadiusMult || 0.5,
+    leadFactor: spec.leadFactor || 0,
+    blinkCooldown: 1.8 + Math.random() * 1.6,
+    jukeTimer: 0,
+    jukeDir: Math.random() > 0.5 ? 1 : -1,
+    attackCount: 0,
     attackRange: spec.attackRange,
     meleeRange: spec.meleeRange || 1.3,
-    windupTime: spec.windupTime,
-    attackCooldown: spec.attackCooldown,
+    windupTime: spec.windupTime / Math.max(0.85, Math.min(1.22, diffScale.enemySpeed || 1)),
+    attackCooldown: spec.attackCooldown / Math.max(0.85, Math.min(1.22, diffScale.enemySpeed || 1)),
     damage: Math.round(spec.damage * diffScale.enemyDamage),
     mode: spec.mode,
     projType: spec.projType,
@@ -307,6 +351,7 @@ export function createEnemyInstance(raw, diffScale, level = null) {
 }
 
 export function hasLineOfSight(level, x0, y0, x1, y1) {
+  if (!Number.isFinite(x0) || !Number.isFinite(y0) || !Number.isFinite(x1) || !Number.isFinite(y1)) return false;
   const dx = x1 - x0;
   const dy = y1 - y0;
   const dist = Math.hypot(dx, dy);
@@ -335,6 +380,7 @@ export function hasLineOfSight(level, x0, y0, x1, y1) {
 }
 
 export function isPointWalkable(game, x, y, radius, ignoreEnemyId = -1, actorZ = null, maxStepUp = 0.34, minHeadroom = 0.72) {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
   const { level } = game;
   const pts = [
     [x - radius, y - radius],
@@ -387,6 +433,59 @@ export function isPointWalkable(game, x, y, radius, ignoreEnemyId = -1, actorZ =
   return true;
 }
 
+/**
+ * Squad Alert Propagation: alerting or wounding a monster wakes nearby allies who have LOS to it!
+ */
+export function alertNearbyAllies(game, src, targetX, targetY, radius = 5.8) {
+  for (const ally of game.enemies) {
+    if (!ally.alive || ally.alerted || ally.id === src.id) continue;
+    const d = Math.hypot(ally.x - src.x, ally.y - src.y);
+    if (d <= radius && hasLineOfSight(game.level, src.x, src.y, ally.x, ally.y)) {
+      ally.alerted = true;
+      ally.state = 'chase';
+      ally.lastSeenX = targetX;
+      ally.lastSeenY = targetY;
+      ally.cooldown = Math.min(ally.cooldown, 0.35 + Math.random() * 0.3);
+    }
+  }
+}
+
+/**
+ * Reactive Evasive Maneuver on Damage: Briar Witches shadow-blink sideways to break headshot chains,
+ * and ranged skirmishers immediately burst-juke laterally out of Red's crosshairs!
+ */
+export function tryEnemyEvasiveReact(game, e) {
+  if (!e || !e.alive) return;
+  const { player } = game;
+  alertNearbyAllies(game, e, player.x, player.y, 6.2);
+  const dx = player.x - e.x;
+  const dy = player.y - e.y;
+  const dist = Math.hypot(dx, dy) || 1;
+  const perpX = -dy / dist;
+  const perpY = dx / dist;
+  if ((e.mode === 'witch' || e.mode === 'boss_witch') && e.blinkCooldown <= 0 && dist < 11.5) {
+    const dir = Math.random() > 0.5 ? 1 : -1;
+    for (const sgn of [dir, -dir]) {
+      const bx = e.x + perpX * sgn * 2.25;
+      const by = e.y + perpY * sgn * 2.25;
+      if (isPointWalkable(game, bx, by, e.radius, e.id, e.z, 0.34) && Math.hypot(bx - player.x, by - player.y) > 1.7) {
+        game.spawnParticles(e.x, e.y, (e.z || 0) + 0.58, 12, packABGR(155, 58, 240));
+        e.x = bx;
+        e.y = by;
+        game.spawnParticles(e.x, e.y, (e.z || 0) + 0.58, 12, packABGR(78, 250, 128));
+        e.blinkCooldown = e.mode === 'boss_witch' ? 2.4 : 3.2;
+        e.strafeDir = -sgn;
+        return;
+      }
+    }
+  }
+  if (e.mode === 'tracer_spread' || e.mode === 'projectile' || e.mode === 'wraith' || e.mode === 'reaper') {
+    e.jukeDir = Math.random() > 0.5 ? 1 : -1;
+    e.jukeTimer = 0.42 + Math.random() * 0.22;
+    e.strafeDir = e.jukeDir;
+  }
+}
+
 export function updateEnemies(game, dt) {
   const { player, level, audio } = game;
 
@@ -419,6 +518,8 @@ export function updateEnemies(game, dt) {
     if (e.cooldown > 0) e.cooldown -= dt;
     if (e.blinkCooldown > 0) e.blinkCooldown -= dt;
     if (e.doorCooldown > 0) e.doorCooldown -= dt;
+    if (e.jukeTimer > 0) e.jukeTimer = Math.max(0, e.jukeTimer - dt);
+    e.hoverZ = e.hover ? (0.20 + Math.sin(e.animTimer * 4.4 + e.id * 1.3) * 0.14) : 0;
     if (e.provokedTimer > 0) {
       e.provokedTimer = Math.max(0, e.provokedTimer - dt);
       if (Math.random() < dt * 8) {
@@ -510,6 +611,7 @@ export function updateEnemies(game, dt) {
           e.angle = angToPlayer;
           e.lastSeenX = player.x;
           e.lastSeenY = player.y;
+          alertNearbyAllies(game, e, player.x, player.y, 5.8);
           audio.withSpatial(e.x, e.y, player, () => audio.playEnemyAlert(e.type));
           if (e.isBoss) {
             audio.setMusicMode('boss');
@@ -645,40 +747,65 @@ export function updateEnemies(game, dt) {
 
     if (canSee) {
       if (e.mode === 'pounce') {
-        const flank = dist > 2.2 ? e.flankBias : 0.12 * e.strafeDir;
+        // Aggressive serpentine pack-zigzag closing in — breaks lazy horizontal headshots!
+        const zig = Math.sin(e.animTimer * 5.6 + e.id * 1.7) * (dist > 2.2 ? 0.92 : 0.35);
+        const flank = dist > 2.2 ? (e.flankBias * 0.75 + zig) : 0.25 * e.strafeDir;
         moveX += perpX * flank;
         moveY += perpY * flank;
       } else if (e.mode === 'tracer_spread') {
-        const push = dist < 3.4 ? -0.45 : dist > 6.5 ? 0.75 : 0.15;
-        moveX = moveX * push + perpX * 0.72 * e.strafeDir;
-        moveY = moveY * push + perpY * 0.72 * e.strafeDir;
+        const push = dist < 3.6 ? -0.58 : dist > 7.2 ? 0.72 : 0.12;
+        const jukeBoost = e.jukeTimer > 0 ? 1.55 : 0.95;
+        moveX = moveX * push + perpX * jukeBoost * (e.jukeTimer > 0 ? e.jukeDir : e.strafeDir);
+        moveY = moveY * push + perpY * jukeBoost * (e.jukeTimer > 0 ? e.jukeDir : e.strafeDir);
       } else if (e.mode === 'projectile' || e.mode === 'reaper' || e.mode === 'witch' || e.mode === 'wraith') {
-        moveX = moveX * 0.42 + perpX * 0.82 * e.strafeDir;
-        moveY = moveY * 0.42 + perpY * 0.82 * e.strafeDir;
-        if ((e.mode === 'witch' || e.mode === 'boss_witch') && e.blinkCooldown <= 0 && dist < 9.5) {
+        const push = dist < 3.4 ? -0.45 : dist > 7.8 ? 0.65 : 0.28;
+        const jukeBoost = e.jukeTimer > 0 ? 1.65 : 1.05;
+        moveX = moveX * push + perpX * jukeBoost * (e.jukeTimer > 0 ? e.jukeDir : e.strafeDir);
+        moveY = moveY * push + perpY * jukeBoost * (e.jukeTimer > 0 ? e.jukeDir : e.strafeDir);
+        if ((e.mode === 'witch' || e.mode === 'boss_witch') && e.blinkCooldown <= 0 && dist < 10.5) {
           for (const sgn of [e.strafeDir, -e.strafeDir]) {
-            const bx = e.x + perpX * sgn * 2.1;
-            const by = e.y + perpY * sgn * 2.1;
+            const bx = e.x + perpX * sgn * 2.25;
+            const by = e.y + perpY * sgn * 2.25;
             if (isPointWalkable(game, bx, by, e.radius, e.id, e.z, 0.34) && Math.hypot(bx - player.x, by - player.y) > 1.8) {
               game.spawnParticles(e.x, e.y, (e.z || 0) + 0.55, 10, packABGR(140, 52, 225));
               e.x = bx;
               e.y = by;
               game.spawnParticles(e.x, e.y, (e.z || 0) + 0.55, 10, packABGR(72, 245, 118));
-              e.blinkCooldown = e.mode === 'boss_witch' ? 3.2 : 4.8;
+              e.blinkCooldown = e.mode === 'boss_witch' ? 2.6 : 3.6;
               break;
             }
           }
         }
+      } else if (e.mode === 'knight') {
+        // Disciplined advancing shield-wall marching aggressively with slight flanking angle
+        moveX = moveX * 0.92 + perpX * 0.38 * e.strafeDir;
+        moveY = moveY * 0.92 + perpY * 0.38 * e.strafeDir;
       } else if (dist > 2.0) {
-        moveX += perpX * 0.25 * e.strafeDir;
-        moveY += perpY * 0.25 * e.strafeDir;
+        moveX += perpX * 0.42 * e.strafeDir;
+        moveY += perpY * 0.42 * e.strafeDir;
+      }
+    }
+
+    // Tactical Barrel Avoidance: smart alerted monsters steer clear of live explosive barrels unless Provoked!
+    if ((e.provokedTimer || 0) <= 0 && game.barrels && game.barrels.length > 0) {
+      for (const b of game.barrels) {
+        if (!b.alive) continue;
+        const bdx = e.x - b.x;
+        const bdy = e.y - b.y;
+        const bd = Math.hypot(bdx, bdy);
+        if (bd > 0.05 && bd < 2.55) {
+          const repel = (2.55 - bd) / 2.55;
+          moveX += (bdx / bd) * repel * 1.45;
+          moveY += (bdy / bd) * repel * 1.45;
+        }
       }
     }
 
     const len = Math.hypot(moveX, moveY) || 1;
     const vxNorm = moveX / len;
     const vyNorm = moveY / len;
-    const step = e.speed * ((e.provokedTimer || 0) > 0 ? 1.22 : 1.0) * dt;
+    const jukeSpd = e.jukeTimer > 0 ? 1.28 : 1.0;
+    const step = e.speed * jukeSpd * ((e.provokedTimer || 0) > 0 ? 1.22 : 1.0) * dt;
     const nx = e.x + vxNorm * step;
     const ny = e.y + vyNorm * step;
 
@@ -724,9 +851,19 @@ export function updateEnemies(game, dt) {
   }
 }
 
+function getLeadAngle(e, tgt, projSpeed, baseAngle, dist, leadOverride = null) {
+  const lead = leadOverride !== null ? leadOverride : (e.leadFactor || 0);
+  if (lead <= 0 || (!tgt.vx && !tgt.vy)) return baseAngle;
+  const flightT = Math.min(0.68, dist / Math.max(4.5, projSpeed));
+  const predX = tgt.x + (tgt.vx || 0) * flightT * lead;
+  const predY = tgt.y + (tgt.vy || 0) * flightT * lead;
+  const a = Math.atan2(predY - e.y, predX - e.x);
+  return Number.isFinite(a) ? a : baseAngle;
+}
+
 function spawnEnemyProj(game, e, tgt, angle, speed, type, extra = {}) {
   const dist = Math.max(0.5, Math.hypot(tgt.x - e.x, tgt.y - e.y));
-  const startZ = (e.z || 0) + (e.hover ? 0.65 : e.scale * 0.5);
+  const startZ = (e.z || 0) + (e.hover ? (0.58 + (e.hoverZ || 0)) : e.scale * 0.52);
   const targetZ = tgt.eyeZ !== undefined ? (tgt.eyeZ - 0.1) : ((tgt.z || 0) + (tgt.scale || 1) * 0.5);
   const vz = ((targetZ - startZ) / dist) * speed;
   game.projectiles.push({
@@ -750,24 +887,27 @@ function spawnEnemyProj(game, e, tgt, angle, speed, type, extra = {}) {
 
 function performEnemyAttack(game, e, tgt, tgtIsPlayer, dx, dy, dist, canSee) {
   const { audio } = game;
-  const angle = Math.atan2(dy, dx);
+  const rawAngle = Math.atan2(dy, dx);
+  const angle = getLeadAngle(e, tgt, e.projSpeed || 9.0, rawAngle, dist);
+  e.attackCount = (e.attackCount || 0) + 1;
   const hitTarget = (dmg) => {
     if (tgtIsPlayer) game.damagePlayer(dmg, e.x, e.y, e.name);
     else game.damageEnemy(tgt, dmg, dx, dy, { infighter: e });
   };
 
   if (e.mode === 'pounce') {
-    if (dist <= e.meleeRange && Math.abs((tgt.z || 0) - e.z) < 0.7) {
+    if (dist <= e.meleeRange && Math.abs((tgt.z || 0) - e.z) < 0.72) {
       hitTarget(e.damage);
       audio.playMeleeHit();
       return false;
     }
-    const leapSpeed = 7.4;
+    const pounceAngle = getLeadAngle(e, tgt, 8.8, rawAngle, dist, 0.35);
+    const leapSpeed = e.type === 'stalker' ? 9.2 : 8.5;
     e.state = 'pounce';
     e.stateTimer = 0.36;
-    e.pounceVx = Math.cos(angle) * leapSpeed;
-    e.pounceVy = Math.sin(angle) * leapSpeed;
-    e.vz = 2.6; // True parabolic 3D wolf pounce arc!
+    e.pounceVx = Math.cos(pounceAngle) * leapSpeed;
+    e.pounceVy = Math.sin(pounceAngle) * leapSpeed;
+    e.vz = 2.75; // Fast predatory 3D lunge!
     e.pounceHit = false;
     return true;
   }
@@ -775,10 +915,14 @@ function performEnemyAttack(game, e, tgt, tgtIsPlayer, dx, dy, dist, canSee) {
   if (e.mode === 'tracer_spread') {
     audio.withSpatial(e.x, e.y, game.player, () => audio.playWeapon('flintlock'));
     if (canSee) {
-      for (let i = -1; i <= 1; i++) {
-        const a = angle + i * 0.085 + (Math.random() - 0.5) * 0.03;
-        spawnEnemyProj(game, e, tgt, a, 12.8, 'tracer', { life: 1.6 });
+      const leadAng = getLeadAngle(e, tgt, 15.4, rawAngle, dist);
+      for (const off of [-0.105, -0.032, 0.032, 0.105]) {
+        const a = leadAng + off + (Math.random() - 0.5) * 0.025;
+        spawnEnemyProj(game, e, tgt, a, 15.4, 'tracer', { life: 1.7 });
       }
+      // Immediately burst-strafe after firing so Red can't stand still trading headshots!
+      e.jukeDir = Math.random() > 0.5 ? 1 : -1;
+      e.jukeTimer = 0.52;
     }
     return false;
   }
@@ -790,9 +934,11 @@ function performEnemyAttack(game, e, tgt, tgtIsPlayer, dx, dy, dist, canSee) {
       return false;
     }
     audio.withSpatial(e.x, e.y, game.player, () => audio.playEnemyCast('hex'));
-    for (const off of [-0.26, 0.26]) {
-      spawnEnemyProj(game, e, tgt, angle + off, e.projSpeed, 'wisp', { homing: true, speed: e.projSpeed, life: 3.8 });
+    for (const off of [-0.28, 0.28]) {
+      spawnEnemyProj(game, e, tgt, angle + off, e.projSpeed, 'wisp', { homing: true, speed: e.projSpeed, life: 4.0 });
     }
+    e.jukeDir = -e.strafeDir;
+    e.jukeTimer = 0.55;
     return false;
   }
 
@@ -802,18 +948,29 @@ function performEnemyAttack(game, e, tgt, tgtIsPlayer, dx, dy, dist, canSee) {
       audio.withSpatial(e.x, e.y, game.player, () => audio.playMeleeHit());
       return false;
     }
-    const count = e.frenzied ? 3 : 1;
+    // Frenzied Werewolf alternates bone fans with a violent bull-rush pounce!
+    if (e.frenzied && e.attackCount % 2 === 0 && dist < 5.8) {
+      audio.withSpatial(e.x, e.y, game.player, () => audio.playEnemyAlert('werewolf'));
+      e.state = 'pounce';
+      e.stateTimer = 0.42;
+      e.pounceVx = Math.cos(angle) * 8.4;
+      e.pounceVy = Math.sin(angle) * 8.4;
+      e.vz = 2.6;
+      e.pounceHit = false;
+      return true;
+    }
+    const count = e.frenzied ? 3 : 2;
     const half = (count - 1) / 2;
     audio.withSpatial(e.x, e.y, game.player, () => audio.playEnemyCast('bone'));
     for (let i = 0; i < count; i++) {
-      spawnEnemyProj(game, e, tgt, angle + (i - half) * 0.16, e.projSpeed, 'bone');
+      spawnEnemyProj(game, e, tgt, angle + (i - half) * 0.14, e.projSpeed, 'bone');
     }
     return false;
   }
 
   if (e.mode === 'witch') {
     audio.withSpatial(e.x, e.y, game.player, () => audio.playEnemyCast('hex'));
-    for (const off of [-0.18, 0.18]) {
+    for (const off of [-0.16, 0.16]) {
       spawnEnemyProj(game, e, tgt, angle + off, e.projSpeed, 'hex', { split: true });
     }
     return false;
@@ -826,38 +983,51 @@ function performEnemyAttack(game, e, tgt, tgtIsPlayer, dx, dy, dist, canSee) {
       game.addShake(6.5);
       return false;
     }
-    // Signature Seismic Ground-Slam at mid-close range (< 4.6m): shakes the room & hurls twin low lava rollers!
-    if (dist < 4.6) {
+    // Signature Seismic Ground-Slam at mid-close range (< 4.8m): shakes the room & hurls triple magma rollers!
+    if (dist < 4.8) {
       audio.withSpatial(e.x, e.y, game.player, () => audio.playCrusherThud());
-      game.addShake(5.5);
-      game.spawnParticles(e.x, e.y, (e.z || 0) + 0.15, 16, packABGR(255, 145, 42));
-      for (const off of [-0.22, 0.22]) {
-        spawnEnemyProj(game, e, tgt, angle + off, 7.2, 'fireball', { splashRadius: 1.45, life: 1.5 });
+      game.addShake(6.0);
+      game.spawnParticles(e.x, e.y, (e.z || 0) + 0.15, 18, packABGR(255, 145, 42));
+      for (const off of [-0.24, 0, 0.24]) {
+        spawnEnemyProj(game, e, tgt, angle + off, 7.6, 'fireball', { splashRadius: 1.5, life: 1.65 });
       }
       return false;
     }
     audio.withSpatial(e.x, e.y, game.player, () => audio.playEnemyCast('fire'));
-    spawnEnemyProj(game, e, tgt, angle, e.projSpeed, 'fireball', { splashRadius: 1.7 });
+    spawnEnemyProj(game, e, tgt, angle, e.projSpeed, 'fireball', { splashRadius: 1.75 });
     return false;
   }
 
   if (e.mode === 'wraith') {
-    // Signature Cryo-Chill Converging Shard Burst: slows Red for 2.2s on hit (dash or Ironbark Ward shatters chill!)
+    // Signature Cryo-Chill 3-Shard Converging Fan: punishes lazy strafing & forces Dash/cover!
     audio.withSpatial(e.x, e.y, game.player, () => audio.playEnemyCast('frost'));
-    for (const off of [-0.075, 0.075]) {
-      spawnEnemyProj(game, e, tgt, angle + off, e.projSpeed * 1.08, 'frost', { chills: true });
+    for (const off of [-0.11, 0, 0.11]) {
+      spawnEnemyProj(game, e, tgt, angle + off, e.projSpeed * 1.06, 'frost', { chills: true });
     }
+    e.jukeDir = -e.strafeDir;
+    e.jukeTimer = 0.46;
     return false;
   }
 
   if (e.mode === 'knight') {
-    if (dist <= e.meleeRange + 0.4 && Math.abs((tgt.z || 0) - e.z) < 0.85) {
-      hitTarget(e.damage + 5);
+    if (dist <= e.meleeRange + 0.42 && Math.abs((tgt.z || 0) - e.z) < 0.85) {
+      hitTarget(e.damage + 6);
       audio.withSpatial(e.x, e.y, game.player, () => audio.playMeleeHit());
       return false;
     }
+    // Aggressive shield-charge lunge at close quarters!
+    if (dist < 3.4 && e.attackCount % 2 === 0) {
+      audio.withSpatial(e.x, e.y, game.player, () => audio.playEnemyAlert('knight'));
+      e.state = 'pounce';
+      e.stateTimer = 0.34;
+      e.pounceVx = Math.cos(rawAngle) * 7.6;
+      e.pounceVy = Math.sin(rawAngle) * 7.6;
+      e.vz = 1.6;
+      e.pounceHit = false;
+      return true;
+    }
     audio.withSpatial(e.x, e.y, game.player, () => audio.playEnemyCast('fire'));
-    for (const off of [-0.14, 0, 0.14]) {
+    for (const off of [-0.18, -0.06, 0.06, 0.18]) {
       spawnEnemyProj(game, e, tgt, angle + off, e.projSpeed, 'cinder');
     }
     return false;
@@ -964,8 +1134,16 @@ function performEnemyAttack(game, e, tgt, tgtIsPlayer, dx, dy, dist, canSee) {
     return false;
   }
 
+  // Briar Imp: agile aerial twin-ember cut at mid-close range, or fast led fireball at range!
   audio.withSpatial(e.x, e.y, game.player, () => audio.playEnemyCast('fire'));
-  spawnEnemyProj(game, e, tgt, angle, e.projSpeed, e.projType || 'fireball');
+  if (e.type === 'imp' && dist < 7.8) {
+    spawnEnemyProj(game, e, tgt, angle, e.projSpeed, 'fireball');
+    spawnEnemyProj(game, e, tgt, rawAngle + (e.strafeDir || 1) * 0.14, e.projSpeed * 0.92, 'fireball');
+    e.jukeDir = -(e.strafeDir || 1);
+    e.jukeTimer = 0.44;
+  } else {
+    spawnEnemyProj(game, e, tgt, angle, e.projSpeed, e.projType || 'fireball');
+  }
   return false;
 }
 
@@ -1181,8 +1359,10 @@ export function updateProjectiles(game, dt) {
       for (const e of enemies) {
         if (!e.alive) continue;
         if (p.hitIds && p.hitIds.has(e.id)) continue;
-        if (Math.hypot(e.x - p.x, e.y - p.y) < e.radius + 0.28 &&
-            p.z >= (e.z || 0) - 0.15 && p.z <= (e.z || 0) + e.scale + 0.25) {
+        const eBaseZ = (e.z || 0) + (e.hoverZ || 0);
+        const hDist = Math.hypot(e.x - p.x, e.y - p.y);
+        if (hDist < e.radius + 0.24 &&
+            p.z >= eBaseZ - 0.12 && p.z <= eBaseZ + e.scale + 0.18) {
           if (p.flechette) {
             game.damageEnemy(e, p.damage, p.vx, p.vy, { armorPierce: true });
             spawnGasCloud(game, p.x, p.y, p.z);
@@ -1197,7 +1377,18 @@ export function updateProjectiles(game, dt) {
             if (p.clusterBombs > 0) spawnClusterBomblets(game, p);
             hit = true;
           } else {
-            game.damageEnemy(e, p.damage, p.vx, p.vy, { armorPierce: p.type === 'bolt' || p.type === 'axe_wave' || p.parried || p.pierceAll });
+            const headR = e.radius * (e.headRadiusMult || 0.5) + 0.08;
+            const headBot = eBaseZ + e.scale * (e.headRatio || 0.74);
+            const isBoltHead = p.type === 'bolt' && hDist <= headR && p.z >= headBot && p.z <= eBaseZ + e.scale * 1.06;
+            game.damageEnemy(e, p.damage, p.vx, p.vy, {
+              armorPierce: p.type === 'bolt' || p.type === 'axe_wave' || p.parried || p.pierceAll,
+              headshot: isBoltHead,
+              headshotMult: 1.45,
+            });
+            if (isBoltHead) {
+              game.headshotHitmarker = 0.24;
+              game.audio.playHeadshot();
+            }
             // Tome Piercing projectiles & Piercing Crimson Crossbow Bolts skewer straight through foes!
             if (p.pierceAll || (p.type === 'bolt' && !e.alive)) {
               if (!p.hitIds) p.hitIds = new Set();
@@ -1254,7 +1445,7 @@ export function updateProjectiles(game, dt) {
         }
         projectiles.splice(i, 1);
       } else {
-        // Classic DOOM Monster Infighting: stray enemy fire hitting another monster sparks a brawl!
+        // Classic DOOM Monster Infighting + Two-Way Barrel Detonation Hazard!
         let infightHit = false;
         for (const other of enemies) {
           if (!other.alive || other.id === p.ownerId) continue;
@@ -1265,6 +1456,17 @@ export function updateProjectiles(game, dt) {
             }
             infightHit = true;
             break;
+          }
+        }
+        if (!infightHit) {
+          for (const b of barrels) {
+            if (!b.alive) continue;
+            const bz = getFloorHeight(level, b.x, b.y);
+            if (Math.hypot(b.x - p.x, b.y - p.y) < 0.42 && p.z >= bz - 0.1 && p.z <= bz + 0.92) {
+              game.damageBarrel(b, Math.max(16, Math.round(p.damage * 1.35)));
+              infightHit = true;
+              break;
+            }
           }
         }
         if (infightHit) projectiles.splice(i, 1);
