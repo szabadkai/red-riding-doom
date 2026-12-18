@@ -849,6 +849,7 @@ class RedRidingDoom {
         stageBtns.forEach((b) => b.classList.remove('selected'));
         btn.classList.add('selected');
         this.startStage = Number(btn.dataset.stage) || 0;
+        this._renderStageBadges();
         this._loadLevel(this.startStage, true, true);
       });
     });
@@ -866,7 +867,16 @@ class RedRidingDoom {
     const contBtn = document.getElementById('btn-continue');
     if (contBtn) contBtn.addEventListener('click', () => this._continueCampaign());
 
-    document.getElementById('btn-start').addEventListener('click', () => {
+    const openCampBtn = document.getElementById('btn-open-campaign');
+    if (openCampBtn) openCampBtn.addEventListener('click', () => this._setTitleView('setup'));
+    const openCtrlBtn = document.getElementById('btn-open-controls');
+    if (openCtrlBtn) openCtrlBtn.addEventListener('click', () => this._setTitleView('controls'));
+    const setupBackBtn = document.getElementById('btn-setup-back');
+    if (setupBackBtn) setupBackBtn.addEventListener('click', () => this._setTitleView('home'));
+    const ctrlBackBtn = document.getElementById('btn-controls-back');
+    if (ctrlBackBtn) ctrlBackBtn.addEventListener('click', () => this._setTitleView('home'));
+
+    const launchRun = (stageIdx) => {
       this.audio.unlock();
       this.audio.startMusic();
       this._startMeltWipe(true);
@@ -877,10 +887,15 @@ class RedRidingDoom {
       this.totalTime = 0;
       this.bestStreak = 0;
       this._setMode('playing');
-      this._loadLevel(this.startStage, true);
+      this._loadLevel(stageIdx, true);
       this._requestPointerLock();
       this.voices.say(this.level.isArena ? 'arena_wave' : 'level_start', { force: true });
-    });
+    };
+
+    const arenaBtn = document.getElementById('btn-arena');
+    if (arenaBtn) arenaBtn.addEventListener('click', () => launchRun(ARENA_INDEX));
+
+    document.getElementById('btn-start').addEventListener('click', () => launchRun(this.startStage));
 
     document.getElementById('btn-resume').addEventListener('click', () => {
       this._setMode('playing');
@@ -1072,6 +1087,11 @@ class RedRidingDoom {
           this._setMode('playing');
           this._requestPointerLock();
         }
+      } else if (this.mode === 'title') {
+        if (code === 'Escape') {
+          this._setTitleView('home');
+          return;
+        }
       } else if (this.mode === 'gameover') {
         if (code === 'F9') { e.preventDefault(); this._quickLoad(); return; }
       } else if (this.mode === 'intermission') {
@@ -1142,6 +1162,15 @@ class RedRidingDoom {
     } catch (_) {}
   }
 
+  _setTitleView(view = 'home') {
+    const home = document.getElementById('title-home');
+    const setup = document.getElementById('title-setup');
+    const ctrls = document.getElementById('title-controls');
+    if (home) home.classList.toggle('hidden', view !== 'home');
+    if (setup) setup.classList.toggle('hidden', view !== 'setup');
+    if (ctrls) ctrls.classList.toggle('hidden', view !== 'controls');
+  }
+
   _setMode(mode) {
     this.mode = mode;
     this.mouseDown = false;
@@ -1158,6 +1187,9 @@ class RedRidingDoom {
       document.getElementById(id).classList.toggle('active', mode === key);
     }
 
+    if (mode === 'title') {
+      this._setTitleView('home');
+    }
     if (mode === 'paused') {
       const diffName = (DIFFICULTIES[this.difficulty]?.name || 'Grimm Woods').toUpperCase();
       document.getElementById('pause-level-label').textContent = `${this.level.name} • ${diffName} — ${this.getCurrentObjective()}`;
@@ -1275,7 +1307,11 @@ class RedRidingDoom {
       const meta = getLevelMeta(idx);
       if (meta) epStages.push({ idx, id: meta.id, label: `${meta.id} ${meta.shortName}` });
     }
-    epStages.push({ idx: ARENA_INDEX, id: 'ARENA', label: 'HORDE ARENA' });
+
+    const epSub = document.getElementById('setup-ep-subtitle');
+    if (epSub) {
+      epSub.textContent = `Episode ${ep.id}: ${ep.name} — Boss: ${ep.subtitle}`;
+    }
 
     const startLabels = {
       1: 'ENTER THE WOODS',
@@ -1286,7 +1322,9 @@ class RedRidingDoom {
     };
     const startBtn = document.getElementById('btn-start');
     if (startBtn) {
-      startBtn.textContent = startLabels[this.selectedEpisode] || 'ENTER THE WOODS';
+      const curMeta = getLevelMeta(this.startStage);
+      const prefix = curMeta && !curMeta.isArena ? `${curMeta.id} • ` : '';
+      startBtn.textContent = `${prefix}${startLabels[this.selectedEpisode] || 'ENTER THE WOODS'}`;
     }
 
     const badgeEl = document.getElementById('saga-progress-badge');
@@ -1298,10 +1336,16 @@ class RedRidingDoom {
         const parts = [`CLEARED ${cleared}/${CAMPAIGN_COUNT}`];
         if (parCount > 0) parts.push(`PAR ★${parCount}`);
         if (bestWave > 0) parts.push(`ARENA W${bestWave}`);
-        badgeEl.textContent = `5-EPISODE SAGA • ${parts.join(' • ')}`;
+        badgeEl.textContent = parts.join(' • ');
       } else {
-        badgeEl.textContent = '5-EPISODE SAGA • ALL 45 MAPS + HORDE ARENA';
+        badgeEl.textContent = '5-EPISODE GOTHIC FPS • 45 MAPS';
       }
+    }
+
+    const arenaBtn = document.getElementById('btn-arena');
+    if (arenaBtn) {
+      const w = profile.arenaBestWave || 0;
+      arenaBtn.textContent = w > 0 ? `HORDE ARENA [W${w}]` : 'HORDE ARENA';
     }
 
     const btns = document.querySelectorAll('.stage-btn');
@@ -1310,17 +1354,12 @@ class RedRidingDoom {
       if (!info) return;
       btn.dataset.stage = String(info.idx);
       btn.classList.toggle('selected', this.startStage === info.idx);
-      if (info.id === 'ARENA') {
-        const w = profile.arenaBestWave || 0;
-        btn.textContent = w > 0 ? `${info.label} [W${w}]` : info.label;
+      const rec = stages[info.id];
+      if (rec && rec.rank) {
+        const star = rec.parBeaten ? '★' : '';
+        btn.textContent = `${info.label} [${rec.rank}${star}]`;
       } else {
-        const rec = stages[info.id];
-        if (rec && rec.rank) {
-          const star = rec.parBeaten ? '★' : '';
-          btn.textContent = `${info.label} [${rec.rank}${star}]`;
-        } else {
-          btn.textContent = info.label;
-        }
+        btn.textContent = info.label;
       }
     });
   }

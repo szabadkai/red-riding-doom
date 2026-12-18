@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>RED RIDING DOOM — 2.5D Gothic Fairy-Tale Shooter</title>
-  <link rel="stylesheet" href="styles.css?v=saga5" />
+  <link rel="stylesheet" href="styles.css?v=menu2" />
 </head>
 <body>
   <div id="game-shell">
@@ -16,76 +16,116 @@
       <div id="title-screen" class="overlay title-overlay active">
         <div class="title-hero-bg"></div>
         <div class="title-vignette"></div>
-        <div class="title-layout">
+
+        <!-- View 1: Clean Iconic Main Menu -->
+        <div id="title-home" class="title-layout">
           <div class="title-header">
-            <div class="title-badge" id="saga-progress-badge">5-EPISODE SAGA • ALL 45 MAPS + HORDE ARENA</div>
             <h1 class="game-title">
               <span class="crimson">RED RIDING</span>
               <span class="doom">DOOM</span>
             </h1>
+            <div class="title-subtitle" id="saga-progress-badge">5-EPISODE GOTHIC FPS • 45 MAPS</div>
           </div>
 
-          <div class="title-dock">
-            <div class="episode-row" role="tablist" aria-label="Episode Select">
-              <button class="ep-btn selected" data-ep="1">EP1 • WOODS</button>
-              <button class="ep-btn" data-ep="2">EP2 • MIRE</button>
-              <button class="ep-btn" data-ep="3">EP3 • ICE SPIRE</button>
-              <button class="ep-btn" data-ep="4">EP4 • CLOUD KEEP</button>
-              <button class="ep-btn" data-ep="5">EP5 • ASHEN HELL</button>
+          <div class="title-menu-stack">
+            <button id="btn-continue" class="continue-btn hidden">CONTINUE CAMPAIGN</button>
+            <button id="btn-open-campaign" class="primary-btn">PLAY CAMPAIGN</button>
+            <div class="title-menu-subrow">
+              <button id="btn-arena" class="secondary-btn arena-home-btn">HORDE ARENA</button>
+              <button id="btn-open-controls" class="secondary-btn">CONTROLS</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- View 2: Focused Campaign Select (Episode, 3x3 Chapter Grid & Difficulty) -->
+        <div id="title-setup" class="title-subview hidden">
+          <div class="modal-card setup-card">
+            <div class="subview-header">
+              <h2 class="subview-title">CAMPAIGN SELECT</h2>
+              <button id="btn-setup-back" class="back-btn">&larr; BACK</button>
             </div>
 
-            <div class="stage-row" role="radiogroup" aria-label="Chapter Select">
-              <button class="stage-btn selected" data-stage="0">E1M1 WOODS</button>
-              <button class="stage-btn" data-stage="1">E1M2 MILL</button>
-              <button class="stage-btn" data-stage="2">E1M3 CHAPEL</button>
-              <button class="stage-btn" data-stage="3">E1M4 RUINS</button>
-              <button class="stage-btn" data-stage="4">E1M5 CRYPTS</button>
-              <button class="stage-btn" data-stage="5">E1M6 ASYLUM</button>
-              <button class="stage-btn" data-stage="6">E1M7 CITADEL</button>
-              <button class="stage-btn" data-stage="7">E1M8 ESTATE</button>
-              <button class="stage-btn" data-stage="8">E1M9 MANOR</button>
-              <button class="stage-btn arena-btn" data-stage="45">HORDE ARENA</button>
+            <div class="setup-section">
+              <div class="setup-label">EPISODE</div>
+              <div class="episode-row" role="tablist" aria-label="Episode Select">
+                <button class="ep-btn selected" data-ep="1">EP1 WOODS</button>
+                <button class="ep-btn" data-ep="2">EP2 MIRE</button>
+                <button class="ep-btn" data-ep="3">EP3 ICE SPIRE</button>
+                <button class="ep-btn" data-ep="4">EP4 CLOUD KEEP</button>
+                <button class="ep-btn" data-ep="5">EP5 ASHEN HELL</button>
+              </div>
+              <div class="setup-ep-subtitle" id="setup-ep-subtitle">Episode 1: Grimm Woods &mdash; Boss: The Big Bad Wolf</div>
             </div>
 
-            <div class="difficulty-row" role="radiogroup" aria-label="Difficulty">
-              <button class="diff-btn" data-diff="easy">
-                <span class="diff-name">STORYBOOK</span>
-                <span class="diff-desc">Disney violence</span>
-              </button>
-              <button class="diff-btn selected" data-diff="normal">
-                <span class="diff-name">GRIMM WOODS</span>
-                <span class="diff-desc">1812 unedited</span>
-              </button>
-              <button class="diff-btn" data-diff="hard">
-                <span class="diff-name">BLOOD MOON</span>
-                <span class="diff-desc">Book a mortician</span>
-              </button>
-              <button class="diff-btn nightmare-btn" data-diff="nightmare">
-                <span class="diff-name">NIGHTMARE!</span>
-                <span class="diff-desc">Dead rise • no mercy</span>
-              </button>
+            <div class="setup-section">
+              <div class="setup-label">CHAPTER</div>
+              <div class="stage-row" role="radiogroup" aria-label="Chapter Select">
+                <button class="stage-btn selected" data-stage="0">E1M1 WOODS</button>
+                <button class="stage-btn" data-stage="1">E1M2 MILL</button>
+                <button class="stage-btn" data-stage="2">E1M3 CHAPEL</button>
+                <button class="stage-btn" data-stage="3">E1M4 RUINS</button>
+                <button class="stage-btn" data-stage="4">E1M5 CRYPTS</button>
+                <button class="stage-btn" data-stage="5">E1M6 ASYLUM</button>
+                <button class="stage-btn" data-stage="6">E1M7 CITADEL</button>
+                <button class="stage-btn" data-stage="7">E1M8 ESTATE</button>
+                <button class="stage-btn" data-stage="8">E1M9 MANOR</button>
+              </div>
             </div>
 
-            <div class="start-action-row">
-              <button id="btn-continue" class="continue-btn hidden">CONTINUE CAMPAIGN</button>
-              <button id="btn-start" class="primary-btn">ENTER THE WOODS</button>
+            <div class="setup-section">
+              <div class="setup-label">DIFFICULTY</div>
+              <div class="difficulty-row" role="radiogroup" aria-label="Difficulty">
+                <button class="diff-btn" data-diff="easy">
+                  <span class="diff-name">STORYBOOK</span>
+                  <span class="diff-desc">Disney violence</span>
+                </button>
+                <button class="diff-btn selected" data-diff="normal">
+                  <span class="diff-name">GRIMM WOODS</span>
+                  <span class="diff-desc">1812 unedited</span>
+                </button>
+                <button class="diff-btn" data-diff="hard">
+                  <span class="diff-name">BLOOD MOON</span>
+                  <span class="diff-desc">Book a mortician</span>
+                </button>
+                <button class="diff-btn nightmare-btn" data-diff="nightmare">
+                  <span class="diff-name">NIGHTMARE!</span>
+                  <span class="diff-desc">Dead rise</span>
+                </button>
+              </div>
             </div>
 
-            <div class="controls-strip">
-              <span><kbd>WASD</kbd> Run</span>
-              <span><kbd>Mouse</kbd> Look</span>
-              <span><kbd>Space</kbd> Jump</span>
-              <span><kbd>Shift</kbd> Dash</span>
-              <span><kbd>C</kbd> Crouch</span>
-              <span><kbd>L-Click</kbd>/<kbd>F</kbd> Fire</span>
-              <span><kbd>R-Click</kbd>/<kbd>V</kbd> Parry</span>
-              <span><kbd>T</kbd> Taunt</span>
-              <span><kbd>Z</kbd>/<kbd>H</kbd> Artifacts</span>
-              <span><kbd>Q</kbd> Bloodlust</span>
-              <span><kbd>E</kbd> Use</span>
-              <span><kbd>1–8</kbd> Guns</span>
-              <span><kbd>Tab</kbd> Map</span>
-              <span><kbd>F5</kbd>/<kbd>F9</kbd> Save/Load</span>
+            <button id="btn-start" class="primary-btn">ENTER THE WOODS</button>
+          </div>
+        </div>
+
+        <!-- View 3: Clean Controls & Quick Reference -->
+        <div id="title-controls" class="title-subview hidden">
+          <div class="modal-card controls-card">
+            <div class="subview-header">
+              <h2 class="subview-title">CONTROLS &amp; TACTICS</h2>
+              <button id="btn-controls-back" class="back-btn">&larr; BACK</button>
+            </div>
+            <div class="controls-grid">
+              <div class="ctrl-group">
+                <div class="setup-label">MOVEMENT &amp; COMBAT</div>
+                <div class="ctrl-item"><span class="ctrl-keys"><kbd>WASD</kbd></span><span>Run / Strafe (Alt: Walk)</span></div>
+                <div class="ctrl-item"><span class="ctrl-keys"><kbd>Mouse</kbd></span><span>3D Look (Yaw + Pitch)</span></div>
+                <div class="ctrl-item"><span class="ctrl-keys"><kbd>Space</kbd> / <kbd>C</kbd></span><span>Jump / Crouch-Crawl</span></div>
+                <div class="ctrl-item"><span class="ctrl-keys"><kbd>Shift</kbd> / <kbd>X</kbd></span><span>Cloak Dash (breaks Chill)</span></div>
+                <div class="ctrl-item"><span class="ctrl-keys"><kbd>L-Click</kbd> / <kbd>F</kbd></span><span>Fire Weapon</span></div>
+                <div class="ctrl-item"><span class="ctrl-keys"><kbd>R-Click</kbd> / <kbd>V</kbd></span><span>Hatchet Parry / Bowl Barrel</span></div>
+                <div class="ctrl-item"><span class="ctrl-keys"><kbd>1&ndash;8</kbd> / Wheel</span><span>Switch Arsenal</span></div>
+              </div>
+              <div class="ctrl-group">
+                <div class="setup-label">TACTICS, BELT &amp; SAVES</div>
+                <div class="ctrl-item"><span class="ctrl-keys"><kbd>E</kbd></span><span>Doors, Switches, Secrets, Exit</span></div>
+                <div class="ctrl-item"><span class="ctrl-keys"><kbd>Q</kbd></span><span>Bloodlust Overdrive</span></div>
+                <div class="ctrl-item"><span class="ctrl-keys"><kbd>T</kbd></span><span>Taunt (Breaks Knight Shields)</span></div>
+                <div class="ctrl-item"><span class="ctrl-keys"><kbd>Z</kbd> / <kbd>[ ]</kbd></span><span>Use / Cycle Hexen Artifacts</span></div>
+                <div class="ctrl-item"><span class="ctrl-keys"><kbd>H</kbd></span><span>Quick Quartz Flask (+35 HP)</span></div>
+                <div class="ctrl-item"><span class="ctrl-keys"><kbd>Tab</kbd> / <kbd>R</kbd></span><span>Automap / Corner Radar</span></div>
+                <div class="ctrl-item"><span class="ctrl-keys"><kbd>F5</kbd> / <kbd>F9</kbd></span><span>Quick-Save / Quick-Load</span></div>
+              </div>
             </div>
           </div>
         </div>
@@ -200,6 +240,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=saga5"></script>
+  <script type="module" src="src/main.js?v=menu2"></script>
 </body>
 </html>
