@@ -641,6 +641,8 @@ export async function loadTextures() {
     cobble: 'assets/textures/floor_cobble.png',
     sky: 'assets/textures/sky_storm.png',
     sky_witch_mire: 'assets/textures/sky_witch_mire.png',
+    sky_frozen: 'assets/textures/sky_frozen.png',
+    sky_cloud: 'assets/textures/sky_cloud.png',
     witch_mire: 'assets/textures/wall_witch_mire.png',
     frost_ice: 'assets/textures/wall_frost_ice.png',
     cloud_keep: 'assets/textures/wall_cloud_keep.png',
@@ -764,8 +766,14 @@ export async function loadTextures() {
   const skyWitchMire = imgs.sky_witch_mire
     ? imgToRetroSurface(imgs.sky_witch_mire, 320, 64, { levels: 12, contrast: 1.22, sat: 1.2, dither: 22, sharpen: 0.28 })
     : sky;
+  const skyFrozen = imgs.sky_frozen
+    ? imgToRetroSurface(imgs.sky_frozen, 320, 64, { levels: 12, contrast: 1.22, sat: 1.22, dither: 20, sharpen: 0.28 })
+    : sky;
+  const skyCloud = imgs.sky_cloud
+    ? imgToRetroSurface(imgs.sky_cloud, 320, 64, { levels: 12, contrast: 1.2, sat: 1.2, dither: 20, sharpen: 0.25 })
+    : sky;
   const skyInferno = makeSkyInferno(409);
-  const skies = { storm: sky, witch_mire: skyWitchMire, inferno: skyInferno };
+  const skies = { storm: sky, witch_mire: skyWitchMire, frozen: skyFrozen, cloud: skyCloud, inferno: skyInferno };
 
   return { size: TEX_SIZE, walls, animWalls, floors, ceilings, sky, skies };
 }

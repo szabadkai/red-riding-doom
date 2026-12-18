@@ -8,9 +8,9 @@
 //   5-shot crimson fans, charge slams, and 360-degree Blood-Moon Novas!
 
 import { packABGR } from '../assets/pixelArt.js';
-import { isDoorTile, isSeeThroughWall, SWITCH_OFF_TILE, PUSHWALL_TILE } from '../engine/raycaster.js?v=tactical';
-import { getFloorHeight } from './levels.js?v=tactical';
-import { spawnGasCloud } from './artifacts.js?v=tactical';
+import { isDoorTile, isSeeThroughWall, SWITCH_OFF_TILE, PUSHWALL_TILE } from '../engine/raycaster.js?v=saga5';
+import { getFloorHeight } from './levels.js?v=saga5';
+import { spawnGasCloud } from './artifacts.js?v=saga5';
 
 export const ENEMY_SPECS = {
   wolf: {
@@ -259,6 +259,74 @@ export const ENEMY_SPECS = {
     spriteKey: 'boss_witch1',
     isBoss: true,
   },
+  boss_queen: {
+    name: 'THE SNOW QUEEN',
+    hp: 1240,
+    speed: 2.55,
+    radius: 0.48,
+    scale: 1.46,
+    hover: true,
+    attackRange: 13.0,
+    meleeRange: 1.8,
+    windupTime: 0.32,
+    attackCooldown: 0.94,
+    damage: 19,
+    mode: 'boss_queen',
+    projType: 'frost',
+    projSpeed: 10.2,
+    painChance: 0.05,
+    headRatio: 0.76,
+    headRadiusMult: 0.48,
+    leadFactor: 0.58,
+    spriteKey: 'boss_queen1',
+    isBoss: true,
+  },
+  boss_giant: {
+    name: 'THE SKY GIANT',
+    hp: 1450,
+    speed: 2.15,
+    radius: 0.56,
+    scale: 1.56,
+    armored: true,
+    helmeted: true,
+    attackRange: 12.5,
+    meleeRange: 2.05,
+    windupTime: 0.38,
+    attackCooldown: 1.04,
+    damage: 25,
+    mode: 'boss_giant',
+    projType: 'cinder',
+    projSpeed: 9.6,
+    painChance: 0.04,
+    headRatio: 0.78,
+    headRadiusMult: 0.48,
+    leadFactor: 0.5,
+    spriteKey: 'boss_giant1',
+    isBoss: true,
+  },
+  boss_king: {
+    name: 'THE ASHEN KING',
+    hp: 1680,
+    speed: 2.48,
+    radius: 0.54,
+    scale: 1.54,
+    armored: true,
+    helmeted: true,
+    attackRange: 13.2,
+    meleeRange: 1.98,
+    windupTime: 0.31,
+    attackCooldown: 0.9,
+    damage: 26,
+    mode: 'boss_king',
+    projType: 'cinder',
+    projSpeed: 10.4,
+    painChance: 0.03,
+    headRatio: 0.78,
+    headRadiusMult: 0.46,
+    leadFactor: 0.62,
+    spriteKey: 'boss_king1',
+    isBoss: true,
+  },
 };
 
 export function createEnemyInstance(raw, diffScale, level = null) {
@@ -313,20 +381,23 @@ export function createEnemyInstance(raw, diffScale, level = null) {
     helmeted: !!spec.helmeted,
     headRatio: spec.headRatio || 0.74,
     headRadiusMult: spec.headRadiusMult || 0.5,
-    leadFactor: spec.leadFactor || 0,
+    leadFactor: Math.min(0.85, (spec.leadFactor || 0) * (diffScale.leadMult || 1.0)),
+    alertRadius: diffScale.alertRadius || 5.8,
+    respawnDelay: spec.isBoss ? 0 : (diffScale.respawnTime || 0),
+    respawnTimer: 0,
     blinkCooldown: 1.8 + Math.random() * 1.6,
     jukeTimer: 0,
     jukeDir: Math.random() > 0.5 ? 1 : -1,
     attackCount: 0,
     attackRange: spec.attackRange,
     meleeRange: spec.meleeRange || 1.3,
-    windupTime: spec.windupTime / Math.max(0.85, Math.min(1.22, diffScale.enemySpeed || 1)),
-    attackCooldown: spec.attackCooldown / Math.max(0.85, Math.min(1.22, diffScale.enemySpeed || 1)),
+    windupTime: spec.windupTime / Math.max(0.82, Math.min(1.45, diffScale.fireRate || diffScale.enemySpeed || 1)),
+    attackCooldown: spec.attackCooldown / Math.max(0.82, Math.min(1.45, diffScale.fireRate || diffScale.enemySpeed || 1)),
     damage: Math.round(spec.damage * diffScale.enemyDamage),
     mode: spec.mode,
     projType: spec.projType,
-    projSpeed: spec.projSpeed || 6.5,
-    painChance: spec.painChance,
+    projSpeed: (spec.projSpeed || 6.5) * (diffScale.projSpeed || 1.0),
+    painChance: spec.painChance * (diffScale.painMult ?? 1.0),
     spriteKey: spec.spriteKey,
     drop: spec.drop || null,
     isBoss: !!spec.isBoss,
@@ -457,23 +528,25 @@ export function alertNearbyAllies(game, src, targetX, targetY, radius = 5.8) {
 export function tryEnemyEvasiveReact(game, e) {
   if (!e || !e.alive) return;
   const { player } = game;
-  alertNearbyAllies(game, e, player.x, player.y, 6.2);
+  alertNearbyAllies(game, e, player.x, player.y, e.alertRadius || 6.2);
   const dx = player.x - e.x;
   const dy = player.y - e.y;
   const dist = Math.hypot(dx, dy) || 1;
   const perpX = -dy / dist;
   const perpY = dx / dist;
-  if ((e.mode === 'witch' || e.mode === 'boss_witch') && e.blinkCooldown <= 0 && dist < 11.5) {
+  if ((e.mode === 'witch' || e.mode === 'boss_witch' || e.mode === 'boss_queen') && e.blinkCooldown <= 0 && dist < 11.5) {
     const dir = Math.random() > 0.5 ? 1 : -1;
     for (const sgn of [dir, -dir]) {
       const bx = e.x + perpX * sgn * 2.25;
       const by = e.y + perpY * sgn * 2.25;
       if (isPointWalkable(game, bx, by, e.radius, e.id, e.z, 0.34) && Math.hypot(bx - player.x, by - player.y) > 1.7) {
-        game.spawnParticles(e.x, e.y, (e.z || 0) + 0.58, 12, packABGR(155, 58, 240));
+        const c1 = e.mode === 'boss_queen' ? packABGR(120, 235, 255) : packABGR(155, 58, 240);
+        const c2 = e.mode === 'boss_queen' ? packABGR(220, 252, 255) : packABGR(78, 250, 128);
+        game.spawnParticles(e.x, e.y, (e.z || 0) + 0.58, 12, c1);
         e.x = bx;
         e.y = by;
-        game.spawnParticles(e.x, e.y, (e.z || 0) + 0.58, 12, packABGR(78, 250, 128));
-        e.blinkCooldown = e.mode === 'boss_witch' ? 2.4 : 3.2;
+        game.spawnParticles(e.x, e.y, (e.z || 0) + 0.58, 12, c2);
+        e.blinkCooldown = e.isBoss ? 2.2 : 3.2;
         e.strafeDir = -sgn;
         return;
       }
@@ -510,7 +583,35 @@ export function updateEnemies(game, dt) {
     if (!e.alive) {
       if (e.state === 'dying') {
         e.stateTimer -= dt;
-        if (e.stateTimer <= 0) e.state = 'corpse';
+        if (e.stateTimer <= 0) {
+          e.state = 'corpse';
+          if (e.respawnDelay > 0 && !e.isBoss) {
+            e.respawnTimer = e.respawnDelay + Math.random() * 10;
+          }
+        }
+      } else if (e.state === 'corpse' && e.respawnTimer > 0 && !e.isBoss && !level.isArena) {
+        // Classic 1993 DOOM NIGHTMARE! Corpse Resurrection!
+        e.respawnTimer -= dt;
+        if (e.respawnTimer <= 0) {
+          const dPlayer = Math.hypot(player.x - e.x, player.y - e.y);
+          if (dPlayer > 2.2 && isPointWalkable(game, e.x, e.y, e.radius, e.id)) {
+            e.alive = true;
+            e.hp = Math.round(e.maxHp * 0.78);
+            e.alerted = true;
+            e.state = 'chase';
+            e.lastSeenX = player.x;
+            e.lastSeenY = player.y;
+            e.cooldown = 0.65;
+            e.respawnTimer = 0;
+            game.spawnParticles(e.x, e.y, (e.z || 0) + 0.55, 22, packABGR(255, 42, 72));
+            audio.withSpatial(e.x, e.y, player, () => audio.playEnemyAlert(e.type));
+            if (dPlayer < 12) {
+              game.addMessage(`NIGHTMARE! ${e.name.toUpperCase()} RISES AGAIN!`, 2.6, '#ff4d62');
+            }
+          } else {
+            e.respawnTimer = 4.0;
+          }
+        }
       }
       continue;
     }
@@ -577,6 +678,21 @@ export function updateEnemies(game, dt) {
         game.addMessage('THE CANDY WITCH IGNITES THE OVEN! "GRAND MATRON UNLEASHED!"', 4.6, '#58f084');
         audio.playEnemyAlert('boss_witch');
         game.spawnParticles(e.x, e.y, 0.7, 28, packABGR(85, 245, 115));
+      } else if (e.mode === 'boss_queen') {
+        e.spriteKey = 'boss_queen2';
+        game.addMessage('THE SNOW QUEEN SHATTERS HER THRONE! "ETERNAL BLIZZARD UNLEASHED!"', 4.6, '#9ceeff');
+        audio.playEnemyAlert('wraith');
+        game.spawnParticles(e.x, e.y, 0.75, 30, packABGR(140, 238, 255));
+      } else if (e.mode === 'boss_giant') {
+        e.spriteKey = 'boss_giant2';
+        game.addMessage('THE SKY GIANT SUMMONS THE TEMPEST! "THUNDER COLOSSUS UNLEASHED!"', 4.6, '#ffe278');
+        audio.playCrusherThud();
+        game.spawnParticles(e.x, e.y, 0.85, 32, packABGR(255, 228, 118));
+      } else if (e.mode === 'boss_king') {
+        e.spriteKey = 'boss_king2';
+        game.addMessage('THE ASHEN KING RENDS HIS OBSIDIAN PLATE! "LORD OF CINDERS UNLEASHED!"', 4.8, '#ff5238');
+        audio.playExplosion();
+        game.spawnParticles(e.x, e.y, 0.8, 36, packABGR(255, 92, 34));
       } else {
         e.spriteKey = 'boss_true';
         game.addMessage('BIG BAD WOLF RIPS OFF GRANDMA\'S DISGUISE! "THE BETTER TO EAT YOU WITH!"', 4.6, '#ff4d5c');
@@ -611,12 +727,18 @@ export function updateEnemies(game, dt) {
           e.angle = angToPlayer;
           e.lastSeenX = player.x;
           e.lastSeenY = player.y;
-          alertNearbyAllies(game, e, player.x, player.y, 5.8);
+          alertNearbyAllies(game, e, player.x, player.y, e.alertRadius || 5.8);
           audio.withSpatial(e.x, e.y, player, () => audio.playEnemyAlert(e.type));
           if (e.isBoss) {
             audio.setMusicMode('boss');
             if (e.mode === 'boss_witch') {
               game.addMessage('"STEP INTO THE OVEN, LITTLE RED..." — THE CANDY WITCH AWAKENS!', 4.2, '#62f28c');
+            } else if (e.mode === 'boss_queen') {
+              game.addMessage('"YOUR CRIMSON CLOAK WILL FREEZE SOLID..." — THE SNOW QUEEN AWAKENS!', 4.2, '#9ceeff');
+            } else if (e.mode === 'boss_giant') {
+              game.addMessage('"FEE FI FO FUM — LITTLE PEST!" — THE SKY GIANT AWAKENS!', 4.2, '#ffe278');
+            } else if (e.mode === 'boss_king') {
+              game.addMessage('"ALL FAIRY TALES END IN ASH!" — THE ASHEN KING AWAKENS!', 4.4, '#ff6842');
             } else {
               game.addMessage('"MY, WHAT BIG TEETH I HAVE..." — THE BIG BAD WOLF AWAKENS!', 4.2, '#ffbf47');
             }
@@ -757,21 +879,21 @@ export function updateEnemies(game, dt) {
         const jukeBoost = e.jukeTimer > 0 ? 1.55 : 0.95;
         moveX = moveX * push + perpX * jukeBoost * (e.jukeTimer > 0 ? e.jukeDir : e.strafeDir);
         moveY = moveY * push + perpY * jukeBoost * (e.jukeTimer > 0 ? e.jukeDir : e.strafeDir);
-      } else if (e.mode === 'projectile' || e.mode === 'reaper' || e.mode === 'witch' || e.mode === 'wraith') {
+      } else if (e.mode === 'projectile' || e.mode === 'reaper' || e.mode === 'witch' || e.mode === 'wraith' || e.mode === 'boss_queen') {
         const push = dist < 3.4 ? -0.45 : dist > 7.8 ? 0.65 : 0.28;
         const jukeBoost = e.jukeTimer > 0 ? 1.65 : 1.05;
         moveX = moveX * push + perpX * jukeBoost * (e.jukeTimer > 0 ? e.jukeDir : e.strafeDir);
         moveY = moveY * push + perpY * jukeBoost * (e.jukeTimer > 0 ? e.jukeDir : e.strafeDir);
-        if ((e.mode === 'witch' || e.mode === 'boss_witch') && e.blinkCooldown <= 0 && dist < 10.5) {
+        if ((e.mode === 'witch' || e.mode === 'boss_witch' || e.mode === 'boss_queen') && e.blinkCooldown <= 0 && dist < 10.5) {
           for (const sgn of [e.strafeDir, -e.strafeDir]) {
             const bx = e.x + perpX * sgn * 2.25;
             const by = e.y + perpY * sgn * 2.25;
             if (isPointWalkable(game, bx, by, e.radius, e.id, e.z, 0.34) && Math.hypot(bx - player.x, by - player.y) > 1.8) {
-              game.spawnParticles(e.x, e.y, (e.z || 0) + 0.55, 10, packABGR(140, 52, 225));
+              game.spawnParticles(e.x, e.y, (e.z || 0) + 0.55, 10, e.mode === 'boss_queen' ? packABGR(125, 238, 255) : packABGR(140, 52, 225));
               e.x = bx;
               e.y = by;
-              game.spawnParticles(e.x, e.y, (e.z || 0) + 0.55, 10, packABGR(72, 245, 118));
-              e.blinkCooldown = e.mode === 'boss_witch' ? 2.6 : 3.6;
+              game.spawnParticles(e.x, e.y, (e.z || 0) + 0.55, 10, e.mode === 'boss_queen' ? packABGR(220, 252, 255) : packABGR(72, 245, 118));
+              e.blinkCooldown = e.isBoss ? 2.5 : 3.6;
               break;
             }
           }
@@ -1075,6 +1197,149 @@ function performEnemyAttack(game, e, tgt, tgtIsPlayer, dx, dy, dist, canSee) {
     audio.playWeapon('lantern');
     for (let i = 0; i < count; i++) {
       spawnEnemyProj(game, e, tgt, angle + (i - half) * 0.17, e.projSpeed, i % 2 === 0 ? 'hex' : 'fireball', { split: e.bossPhase === 2 && i === Math.floor(count / 2) });
+    }
+    return false;
+  }
+
+  if (e.mode === 'boss_queen') {
+    if (dist <= e.meleeRange + 0.35 && Math.abs((tgt.z || 0) - e.z) < 0.9) {
+      hitTarget(e.damage + 5);
+      audio.playMeleeHit();
+      return false;
+    }
+    e.bossPattern = (e.bossPattern + 1) % 3;
+    if (!e.summonedWolf && e.hp < e.maxHp * 0.76) {
+      e.summonedWolf = true;
+      const sx = e.x + Math.cos(angle + 1.35) * 1.25;
+      const sy = e.y + Math.sin(angle + 1.35) * 1.25;
+      if (isPointWalkable(game, sx, sy, 0.34, e.id)) {
+        const helper = createEnemyInstance({ id: Date.now(), type: 'wraith', x: sx, y: sy }, { enemyHp: 0.9, enemyDamage: 0.95, enemySpeed: 1.05 }, game.level);
+        helper.alerted = true;
+        helper.state = 'chase';
+        game.enemies.push(helper);
+        audio.playEnemyCast('frost');
+        game.addMessage('THE SNOW QUEEN CONJURES A FROST WRAITH!', 2.8, '#9ceeff');
+      }
+    }
+    if (e.bossPhase === 2 && e.bossPattern === 2) {
+      audio.playEnemyCast('frost');
+      game.addShake(6.0);
+      const shards = 12;
+      for (let i = 0; i < shards; i++) {
+        spawnEnemyProj(game, e, tgt, (i / shards) * Math.PI * 2 + angle, e.projSpeed * 0.86, 'frost', { chills: true });
+      }
+      return false;
+    }
+    if (e.bossPattern === 1) {
+      audio.playEnemyCast('frost');
+      for (const off of [-0.28, 0, 0.28]) {
+        spawnEnemyProj(game, e, tgt, angle + off, e.projSpeed * 0.76, 'frost', { homing: true, speed: e.projSpeed * 0.76, chills: true, life: 3.8 });
+      }
+      return false;
+    }
+    const count = e.bossPhase === 2 ? 5 : 3;
+    const half = (count - 1) / 2;
+    audio.playEnemyCast('frost');
+    for (let i = 0; i < count; i++) {
+      spawnEnemyProj(game, e, tgt, angle + (i - half) * 0.13, e.projSpeed * 1.08, 'frost', { chills: true });
+    }
+    return false;
+  }
+
+  if (e.mode === 'boss_giant') {
+    if (dist <= e.meleeRange + 0.5 && Math.abs((tgt.z || 0) - e.z) < 1.0) {
+      hitTarget(e.damage + 8);
+      audio.playCrusherThud();
+      game.addShake(9.0);
+      return false;
+    }
+    e.bossPattern = (e.bossPattern + 1) % 3;
+    if (!e.summonedWolf && e.hp < e.maxHp * 0.75) {
+      e.summonedWolf = true;
+      const sx = e.x + Math.cos(angle + 1.25) * 1.4;
+      const sy = e.y + Math.sin(angle + 1.25) * 1.4;
+      if (isPointWalkable(game, sx, sy, 0.4, e.id)) {
+        const guard = createEnemyInstance({ id: Date.now(), type: 'knight', x: sx, y: sy }, { enemyHp: 0.9, enemyDamage: 0.95, enemySpeed: 1.0 }, game.level);
+        guard.alerted = true;
+        guard.state = 'chase';
+        game.enemies.push(guard);
+        audio.playCrusherThud();
+        game.addMessage('THE SKY GIANT CALLS HIS CLOUD GUARD!', 2.8, '#ffe278');
+      }
+    }
+    if (e.bossPattern === 2) {
+      audio.playCrusherThud();
+      game.addShake(8.0);
+      const count = e.bossPhase === 2 ? 12 : 8;
+      for (let i = 0; i < count; i++) {
+        spawnEnemyProj(game, e, tgt, (i / count) * Math.PI * 2 + angle, e.projSpeed * 0.85, i % 2 === 0 ? 'fireball' : 'cinder', { splashRadius: 1.4 });
+      }
+      return false;
+    }
+    if (e.bossPhase === 2 && e.bossPattern === 1 && dist < 7.5) {
+      audio.playCrusherThud();
+      e.state = 'pounce';
+      e.stateTimer = 0.42;
+      e.pounceVx = Math.cos(angle) * 7.8;
+      e.pounceVy = Math.sin(angle) * 7.8;
+      e.vz = 2.6;
+      e.pounceHit = false;
+      return true;
+    }
+    const count = e.bossPhase === 2 ? 5 : 3;
+    const half = (count - 1) / 2;
+    audio.playEnemyCast('fire');
+    for (let i = 0; i < count; i++) {
+      spawnEnemyProj(game, e, tgt, angle + (i - half) * 0.16, e.projSpeed, i % 2 === 0 ? 'cinder' : 'fireball', { splashRadius: 1.5 });
+    }
+    return false;
+  }
+
+  if (e.mode === 'boss_king') {
+    if (dist <= e.meleeRange + 0.5 && Math.abs((tgt.z || 0) - e.z) < 0.95) {
+      hitTarget(e.damage + 9);
+      audio.playMeleeHit();
+      game.addShake(9.5);
+      return false;
+    }
+    e.bossPattern = (e.bossPattern + 1) % 3;
+    if (!e.summonedWolf && e.hp < e.maxHp * 0.72) {
+      e.summonedWolf = true;
+      const sx = e.x + Math.cos(angle + 1.3) * 1.35;
+      const sy = e.y + Math.sin(angle + 1.3) * 1.35;
+      if (isPointWalkable(game, sx, sy, 0.4, e.id)) {
+        const guard = createEnemyInstance({ id: Date.now(), type: 'knight', x: sx, y: sy }, { enemyHp: 0.95, enemyDamage: 1.0, enemySpeed: 1.08 }, game.level);
+        guard.alerted = true;
+        guard.state = 'chase';
+        game.enemies.push(guard);
+        audio.playExplosion();
+        game.addMessage('THE ASHEN KING RAISES AN OBSIDIAN CHAMPION!', 2.8, '#ff6842');
+      }
+    }
+    if (e.bossPhase === 2 && e.bossPattern === 2) {
+      audio.playExplosion();
+      game.addShake(8.5);
+      const orbs = 14;
+      for (let i = 0; i < orbs; i++) {
+        spawnEnemyProj(game, e, tgt, (i / orbs) * Math.PI * 2 + angle, e.projSpeed * 0.86, i % 2 === 0 ? 'cinder' : 'fireball');
+      }
+      return false;
+    }
+    if (e.bossPattern === 1 && dist < 8.0) {
+      audio.playEnemyAlert('boss');
+      e.state = 'pounce';
+      e.stateTimer = 0.42;
+      e.pounceVx = Math.cos(angle) * 8.6;
+      e.pounceVy = Math.sin(angle) * 8.6;
+      e.vz = 2.6;
+      e.pounceHit = false;
+      return true;
+    }
+    const count = e.bossPhase === 2 ? 7 : 5;
+    const half = (count - 1) / 2;
+    audio.playWeapon('lantern');
+    for (let i = 0; i < count; i++) {
+      spawnEnemyProj(game, e, tgt, angle + (i - half) * 0.13, e.projSpeed, i % 2 === 0 ? 'cinder' : 'fireball', { split: e.bossPhase === 2 && i === Math.floor(count / 2) });
     }
     return false;
   }

@@ -3,14 +3,17 @@
 // Features per-tile variable floor elevation, real-time moving stone lifts, oscillating iron crushers,
 // toxic acid bogs, molten oven lava, glowing teleport rune pads, shootable/push switches, and multi-key secrets!
 
-import { EP2_RAW_LEVELS } from './levels_ep2.js?v=tactical';
+import { EP2_RAW_LEVELS } from './levels_ep2.js?v=saga5';
+import { EP3_RAW_LEVELS } from './levels_ep3.js?v=saga5';
+import { EP4_RAW_LEVELS } from './levels_ep4.js?v=saga5';
+import { EP5_RAW_LEVELS } from './levels_ep5.js?v=saga5';
 
 export const EPISODES = [
   { id: 1, code: 'EP1', name: 'GRIMM WOODS', subtitle: 'The Big Bad Wolf', startIndex: 0, count: 9, unlocked: true },
   { id: 2, code: 'EP2', name: 'WITCH\'S MIRE', subtitle: 'The Candy Witch', startIndex: 9, count: 9, unlocked: true },
-  { id: 3, code: 'EP3', name: 'FROZEN SPIRE', subtitle: 'Snow Queen (Next)', startIndex: -1, count: 0, unlocked: false },
-  { id: 4, code: 'EP4', name: 'CLOUD KEEP', subtitle: 'Sky Giant (Next)', startIndex: -1, count: 0, unlocked: false },
-  { id: 5, code: 'EP5', name: 'ASHEN HELL', subtitle: 'Ashen King (Next)', startIndex: -1, count: 0, unlocked: false },
+  { id: 3, code: 'EP3', name: 'FROZEN SPIRE', subtitle: 'The Snow Queen', startIndex: 18, count: 9, unlocked: true },
+  { id: 4, code: 'EP4', name: 'CLOUD KEEP', subtitle: 'The Sky Giant', startIndex: 27, count: 9, unlocked: true },
+  { id: 5, code: 'EP5', name: 'ASHEN HELL', subtitle: 'The Ashen King', startIndex: 36, count: 9, unlocked: true },
 ];
 
 const WALL_CHAR_MAP = {
@@ -55,6 +58,9 @@ const ENTITY_CHARS = {
   'd': { kind: 'enemy', type: 'stalker' },
   'N': { kind: 'enemy', type: 'knight' },
   'Q': { kind: 'enemy', type: 'boss_witch' },
+  '!': { kind: 'enemy', type: 'boss_queen' },
+  '+': { kind: 'enemy', type: 'boss_giant' },
+  '~': { kind: 'enemy', type: 'boss_king' },
   's': { kind: 'pickup', type: 'weapon_shotgun' },
   'c': { kind: 'pickup', type: 'weapon_crossbow' },
   'f': { kind: 'pickup', type: 'weapon_lantern' },
@@ -879,9 +885,12 @@ const RAW_LEVELS = [
   },
 
   // ==========================================================================
-  // EPISODE 2: THE WITCH'S MIRE (E2M1–E2M9)
+  // EPISODES 2–5: WITCH'S MIRE, FROZEN SPIRE, CLOUD KEEP & ASHEN HELL!
   // ==========================================================================
   ...EP2_RAW_LEVELS,
+  ...EP3_RAW_LEVELS,
+  ...EP4_RAW_LEVELS,
+  ...EP5_RAW_LEVELS,
 
   // ==========================================================================
   // ARENA: BLOOD MOON HORDE COLOSSEUM (19x19 — Endless Wave Survival!)
@@ -1171,6 +1180,7 @@ export function parseLevel(index) {
     story: raw.story,
     outdoor: raw.outdoor,
     hasLightning: !!raw.hasLightning,
+    weather: raw.weather || (raw.episode === 3 ? 'snow' : raw.episode === 5 ? 'embers' : raw.outdoor ? 'rain' : null),
     isArena: !!raw.isArena,
     musicMode: raw.musicMode || 'e1m1',
     bossDoor: raw.bossDoor || null,
@@ -1179,7 +1189,7 @@ export function parseLevel(index) {
     arenaBarrels: raw.arenaBarrels || [],
     floorTex: raw.floorTex,
     ceilTex: raw.ceilTex,
-    skyTex: raw.skyTex || (raw.episode === 2 ? 'witch_mire' : 'storm'),
+    skyTex: raw.skyTex || (raw.episode === 5 ? 'inferno' : raw.episode === 4 ? 'cloud' : raw.episode === 3 ? 'frozen' : raw.episode === 2 ? 'witch_mire' : 'storm'),
     parTime: raw.parTime || 140,
     secretName: raw.secretName || null,
     ambushes: (raw.ambushes || []).map((a) => ({ ...a, triggered: false })),
@@ -1212,6 +1222,19 @@ export function parseLevel(index) {
     barrels,
     staticLights,
     explored: Array.from({ length: h }, () => new Uint8Array(w)),
+  };
+}
+
+export function getLevelMeta(index) {
+  const raw = RAW_LEVELS[index];
+  if (!raw) return null;
+  return {
+    index,
+    id: raw.id,
+    shortName: raw.shortName || raw.id,
+    name: raw.name || raw.id,
+    episode: raw.episode || 1,
+    isArena: !!raw.isArena,
   };
 }
 

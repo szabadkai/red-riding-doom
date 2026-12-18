@@ -2,9 +2,9 @@
 // Features Red Riding Hood's painted 56x56 animated portrait, directional hit arcs,
 // boss bar, classic floating messages, and toggleable Automap!
 
-import { VIEW_W, VIEW_H, HUD_H, isDoorTile, isSeeThroughWall } from '../engine/raycaster.js?v=tactical';
-import { getWeaponDef } from './weapons.js?v=tactical';
-import { ARTIFACT_DEFS, getOwnedArtifacts } from './artifacts.js?v=tactical';
+import { VIEW_W, VIEW_H, HUD_H, isDoorTile, isSeeThroughWall } from '../engine/raycaster.js?v=saga5';
+import { getWeaponDef } from './weapons.js?v=saga5';
+import { ARTIFACT_DEFS, getOwnedArtifacts } from './artifacts.js?v=saga5';
 
 function getPortraitTier(hp) {
   if (hp <= 0) return 'dead';
@@ -454,6 +454,29 @@ export function renderHudAndOverlays(ctx, game) {
       ctx.fillStyle = '#8ef5ea';
       ctx.fillText(depthStr, pos.x + 4, pos.y + 9);
     }
+    if (game.onSlickIce) {
+      const pos = placeBadge(46);
+      ctx.fillStyle = 'rgba(10, 32, 48, 0.86)';
+      ctx.fillRect(pos.x, pos.y, 46, 12);
+      ctx.strokeStyle = '#86e8ff';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(pos.x + 0.5, pos.y + 0.5, 45, 11);
+      ctx.fillStyle = '#c8f6ff';
+      ctx.fillText('ICE!', pos.x + 10, pos.y + 9);
+    }
+    if (game.difficulty === 'nightmare' || game.difficulty === 'hard') {
+      const isNm = game.difficulty === 'nightmare';
+      const lbl = isNm ? 'NIGHTMARE' : 'BLOOD MOON';
+      const w = isNm ? 64 : 68;
+      const pos = placeBadge(w);
+      ctx.fillStyle = isNm ? 'rgba(64, 6, 16, 0.9)' : 'rgba(38, 10, 18, 0.84)';
+      ctx.fillRect(pos.x, pos.y, w, 12);
+      ctx.strokeStyle = isNm ? '#ff3852' : '#d86472';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(pos.x + 0.5, pos.y + 0.5, w - 1, 11);
+      ctx.fillStyle = isNm ? '#ff7082' : '#f2b8be';
+      ctx.fillText(lbl, pos.x + 4, pos.y + 9);
+    }
 
     // HEXEN TACTICAL ARTIFACT BELT WIDGET (Bottom-Right corner above status bar!)
     const inv = player.inventory;
@@ -701,6 +724,9 @@ function renderAutomap(ctx, game) {
         const fh = level.floorHGrid?.[y]?.[x] || 0;
         ctx.fillStyle = fc === 4 ? '#1e5c2c'
           : fc === 5 ? '#7c2414'
+          : fc === 6 ? '#244862'
+          : fc === 7 ? '#3d3748'
+          : fc === 8 ? '#23171b'
           : fc === 9 ? '#8c32c8'
           : fc === 10 ? '#0e3642'
           : fh < -0.55 ? '#0d1e28'
@@ -732,6 +758,15 @@ function renderAutomap(ctx, game) {
         ctx.fillRect(rx, ry, tile, tile);
       } else if (cell === 27) {
         ctx.fillStyle = '#2d5c5a';
+        ctx.fillRect(rx, ry, tile, tile);
+      } else if (cell === 21) {
+        ctx.fillStyle = '#5298b8';
+        ctx.fillRect(rx, ry, tile, tile);
+      } else if (cell === 22) {
+        ctx.fillStyle = '#b4a282';
+        ctx.fillRect(rx, ry, tile, tile);
+      } else if (cell === 20) {
+        ctx.fillStyle = '#9e3824';
         ctx.fillRect(rx, ry, tile, tile);
       } else {
         ctx.fillStyle = '#732e3d';

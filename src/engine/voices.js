@@ -61,6 +61,15 @@ export class VoiceEngine {
     }
   }
 
+  setMode(mode) {
+    const norm = mode === 'both' ? 'on' : mode;
+    if (norm !== 'on' && norm !== 'captions' && norm !== 'off') return this.mode;
+    this.mode = norm;
+    if (this.mode !== 'on') this.stopAudio();
+    if (this.mode === 'off') this.activeLine = null;
+    return this.mode;
+  }
+
   cycleMode() {
     this.mode = this.mode === 'on' ? 'captions' : this.mode === 'captions' ? 'off' : 'on';
     if (this.mode !== 'on') this.stopAudio();

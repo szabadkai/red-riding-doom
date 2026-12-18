@@ -394,7 +394,12 @@ export class Raycaster {
     const fogB = Math.min(255, baseFogB + lightning * 105 * (1 - subDepth));
     const fogDist = (level.fogDist || 14.5) * (1 - subDepth * 0.36);
 
-    const skyKey = level.skyTex || (level.episode === 2 ? 'witch_mire' : 'storm');
+    const skyKey = level.skyTex
+      || (level.episode === 5 ? 'inferno'
+        : level.episode === 4 ? 'cloud'
+        : level.episode === 3 ? 'frozen'
+        : level.episode === 2 ? 'witch_mire'
+        : 'storm');
     const sky = this.textures.skies?.[skyKey] || this.textures.sky;
     const skyU32 = sky.u32;
     const floors = this.textures.floors;
@@ -410,16 +415,17 @@ export class Raycaster {
     const mapW = level.w;
 
     // Animated world textures: swirling portal (14), flickering windows (4), stained glass (6), secret runes (15), molten oven (20)!
-    const portalF = Math.floor(time * 6) % (animWalls[14]?.length || 1);
-    const winF = Math.floor(time * 7.5 + Math.sin(time * 3.1)) % (animWalls[4]?.length || 1);
-    const glassF = Math.floor(time * 3.5) % (animWalls[6]?.length || 1);
-    const runeF = Math.floor(time * 2.2) % (animWalls[15]?.length || 1);
-    const ovenF = Math.floor(time * 5.0) % (animWalls[20]?.length || 1);
-    const acidF = Math.floor(time * 4.2) % (floors.acid?.length || 1);
-    const lavaF = Math.floor(time * 4.8) % (floors.lava?.length || 1);
-    const teleF = Math.floor(time * 6.5) % (floors.telepad?.length || 1);
-    const sewerF = Math.floor(time * 3.4) % (floors.sewer?.length || 1);
-    const rootF = Math.floor(time * 2.6) % (animWalls[27]?.length || 1);
+    const tPos = Math.max(0, time || 0);
+    const portalF = Math.floor(tPos * 6) % (animWalls[14]?.length || 1);
+    const winF = Math.floor(tPos * 7.5 + Math.sin(tPos * 3.1) + 2) % (animWalls[4]?.length || 1);
+    const glassF = Math.floor(tPos * 3.5) % (animWalls[6]?.length || 1);
+    const runeF = Math.floor(tPos * 2.2) % (animWalls[15]?.length || 1);
+    const ovenF = Math.floor(tPos * 5.0) % (animWalls[20]?.length || 1);
+    const acidF = Math.floor(tPos * 4.2) % (floors.acid?.length || 1);
+    const lavaF = Math.floor(tPos * 4.8) % (floors.lava?.length || 1);
+    const teleF = Math.floor(tPos * 6.5) % (floors.telepad?.length || 1);
+    const sewerF = Math.floor(tPos * 3.4) % (floors.sewer?.length || 1);
+    const rootF = Math.floor(tPos * 2.6) % (animWalls[27]?.length || 1);
     const getWallU32 = (tile) => {
       if (tile === 14 && animWalls[14]) return animWalls[14][portalF].u32;
       if (tile === 4 && animWalls[4]) return animWalls[4][Math.abs(winF) % animWalls[4].length].u32;
@@ -553,7 +559,7 @@ export class Raycaster {
       const ceilDim = isFloor ? 1.0 : Math.max(0.62, 0.88 - Math.max(0, planeZ - 1.4) * 0.14);
       const fcTile = isFloor ? (floorMap?.[tileY]?.[tileX] || 0) : 0;
       const isGlowingFloor = fcTile === 4 || fcTile === 5 || fcTile === 9;
-      const allowWet = isFloor && !isGlowingFloor && ((level.outdoor && planeZ <= 0.25) || planeZ < -0.1);
+      const allowWet = isFloor && !isGlowingFloor && ((level.outdoor && planeZ <= 0.25) || planeZ < -0.1 || fcTile === 6 || fcTile === 7);
       const num = dz * VIEW_H;
       const xB = x & 3;
 

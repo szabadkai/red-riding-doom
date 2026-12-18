@@ -2,8 +2,8 @@
 // Camera Shake, Dynamic Sector-Light Tinting on Weapon Viewmodels!
 
 import { packABGR } from '../assets/pixelArt.js';
-import { isDoorTile, isSeeThroughWall, LOW_WALL_TILE, SWITCH_OFF_TILE, PUSHWALL_TILE, VIEW_W, VIEW_H } from '../engine/raycaster.js?v=tactical';
-import { getFloorHeight, getCeilHeight } from './levels.js?v=tactical';
+import { isDoorTile, isSeeThroughWall, LOW_WALL_TILE, SWITCH_OFF_TILE, PUSHWALL_TILE, VIEW_W, VIEW_H } from '../engine/raycaster.js?v=saga5';
+import { getFloorHeight, getCeilHeight } from './levels.js?v=saga5';
 
 export const WEAPON_LIST = [
   {

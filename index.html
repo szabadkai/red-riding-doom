@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>RED RIDING DOOM — 2.5D Gothic Fairy-Tale Shooter</title>
-  <link rel="stylesheet" href="styles.css?v=polish" />
+  <link rel="stylesheet" href="styles.css?v=saga5" />
 </head>
 <body>
   <div id="game-shell">
@@ -18,7 +18,7 @@
         <div class="title-vignette"></div>
         <div class="title-layout">
           <div class="title-header">
-            <div class="title-badge">5-EPISODE SAGA • EP1–EP2 LIVE (18 MAPS) + ARENA</div>
+            <div class="title-badge" id="saga-progress-badge">5-EPISODE SAGA • ALL 45 MAPS + HORDE ARENA</div>
             <h1 class="game-title">
               <span class="crimson">RED RIDING</span>
               <span class="doom">DOOM</span>
@@ -28,10 +28,10 @@
           <div class="title-dock">
             <div class="episode-row" role="tablist" aria-label="Episode Select">
               <button class="ep-btn selected" data-ep="1">EP1 • WOODS</button>
-              <button class="ep-btn" data-ep="2">EP2 • WITCH'S MIRE</button>
-              <button class="ep-btn locked" data-ep="3" title="Coming Next: Snow Queen's Spire">EP3 • ICE ⏳</button>
-              <button class="ep-btn locked" data-ep="4" title="Coming Next: Giant's Cloud Keep">EP4 • KEEP ⏳</button>
-              <button class="ep-btn locked" data-ep="5" title="Coming Next: Ashen Underworld">EP5 • HELL ⏳</button>
+              <button class="ep-btn" data-ep="2">EP2 • MIRE</button>
+              <button class="ep-btn" data-ep="3">EP3 • ICE SPIRE</button>
+              <button class="ep-btn" data-ep="4">EP4 • CLOUD KEEP</button>
+              <button class="ep-btn" data-ep="5">EP5 • ASHEN HELL</button>
             </div>
 
             <div class="stage-row" role="radiogroup" aria-label="Chapter Select">
@@ -44,42 +44,48 @@
               <button class="stage-btn" data-stage="6">E1M7 CITADEL</button>
               <button class="stage-btn" data-stage="7">E1M8 ESTATE</button>
               <button class="stage-btn" data-stage="8">E1M9 MANOR</button>
-              <button class="stage-btn arena-btn" data-stage="18">HORDE ARENA</button>
+              <button class="stage-btn arena-btn" data-stage="45">HORDE ARENA</button>
             </div>
 
             <div class="difficulty-row" role="radiogroup" aria-label="Difficulty">
               <button class="diff-btn" data-diff="easy">
                 <span class="diff-name">STORYBOOK</span>
-                <span class="diff-desc">Disney-approved violence</span>
+                <span class="diff-desc">Disney violence</span>
               </button>
               <button class="diff-btn selected" data-diff="normal">
                 <span class="diff-name">GRIMM WOODS</span>
-                <span class="diff-desc">Unedited 1812 edition</span>
+                <span class="diff-desc">1812 unedited</span>
               </button>
               <button class="diff-btn" data-diff="hard">
                 <span class="diff-name">BLOOD MOON</span>
-                <span class="diff-desc">Pre-book the mortician</span>
+                <span class="diff-desc">Book a mortician</span>
+              </button>
+              <button class="diff-btn nightmare-btn" data-diff="nightmare">
+                <span class="diff-name">NIGHTMARE!</span>
+                <span class="diff-desc">Dead rise • no mercy</span>
               </button>
             </div>
 
-            <button id="btn-start" class="primary-btn">ENTER THE WOODS</button>
+            <div class="start-action-row">
+              <button id="btn-continue" class="continue-btn hidden">CONTINUE CAMPAIGN</button>
+              <button id="btn-start" class="primary-btn">ENTER THE WOODS</button>
+            </div>
 
             <div class="controls-strip">
               <span><kbd>WASD</kbd> Run</span>
-              <span><kbd>Mouse</kbd> 3D Look</span>
+              <span><kbd>Mouse</kbd> Look</span>
               <span><kbd>Space</kbd> Jump</span>
-              <span><kbd>Shift</kbd>/<kbd>X</kbd> Dash</span>
+              <span><kbd>Shift</kbd> Dash</span>
               <span><kbd>C</kbd> Crouch</span>
               <span><kbd>L-Click</kbd>/<kbd>F</kbd> Fire</span>
-              <span><kbd>R-Click</kbd>/<kbd>V</kbd> Quick Parry</span>
-              <span><kbd>T</kbd> Taunt/Provoke</span>
-              <span><kbd>Z</kbd> Artifact</span>
-              <span><kbd>[</kbd><kbd>]</kbd> Belt</span>
-              <span><kbd>H</kbd> Flask</span>
+              <span><kbd>R-Click</kbd>/<kbd>V</kbd> Parry</span>
+              <span><kbd>T</kbd> Taunt</span>
+              <span><kbd>Z</kbd>/<kbd>H</kbd> Artifacts</span>
               <span><kbd>Q</kbd> Bloodlust</span>
-              <span><kbd>E</kbd> Doors/Secrets</span>
-              <span><kbd>1–8</kbd> Arsenal</span>
+              <span><kbd>E</kbd> Use</span>
+              <span><kbd>1–8</kbd> Guns</span>
               <span><kbd>Tab</kbd> Map</span>
+              <span><kbd>F5</kbd>/<kbd>F9</kbd> Save/Load</span>
             </div>
           </div>
         </div>
@@ -92,6 +98,10 @@
           <p class="modal-sub" id="pause-level-label">E1M1: The Whispering Woods</p>
           <div class="modal-actions">
             <button id="btn-resume" class="primary-btn">RESUME HUNT</button>
+            <div class="save-row">
+              <button id="btn-quicksave" class="secondary-btn">SAVE GAME (F5)</button>
+              <button id="btn-quickload" class="secondary-btn">LOAD SAVE (F9)</button>
+            </div>
             <div class="sens-row">
               <label for="sens-slider">MOUSE SENSITIVITY</label>
               <input id="sens-slider" type="range" min="0.4" max="2.2" step="0.1" value="1.0" />
@@ -103,18 +113,18 @@
               <div class="guide-grid">
                 <div><b>[1] Hatchet</b> — 48 cleave, +Fury, +4 HP kill, 3x Backstab, 4x Berserk</div>
                 <div><b>[2] Flintlock</b> — Precision 1.75x headshot &amp; Silver Armor-Pierce</div>
-                <div><b>[3] Shotgun</b> — 160-dmg twin buckshot obliterator</div>
+                <div><b>[3] Shotgun</b> — 112-dmg close-range buckshot burst</div>
                 <div><b>[4] Crossbow</b> — 100% Silent, pierces entire corridors</div>
                 <div><b>[5] Lantern</b> — Zero self-dmg, ignites foes (1.5x vs Wraiths)</div>
                 <div><b>[6] Crank-Gun</b> — Spin-up hitscan suppression</div>
-                <div><b>[7] Mortar</b> — 3-bounce siege blast (1.35x vs Golems)</div>
+                <div><b>[7] Mortar</b> — 3-bounce siege blast (1.4x vs Golems)</div>
                 <div><b>[8] Grimoire</b> — BFG chain-lightning room clearer</div>
               </div>
               <div class="guide-tips">
                 <span><kbd>Shift</kbd> Dash (cleanses Frost Chill)</span>
                 <span><kbd>T</kbd> Taunt (lures foes, breaks Knight shields, +25% dmg)</span>
                 <span><kbd>Q</kbd> Bloodlust Overdrive (Life Siphon + free ammo)</span>
-                <span><kbd>Z</kbd> Use Artifact • <kbd>[</kbd><kbd>]</kbd> Cycle • <kbd>H</kbd> Flask</span>
+                <span><kbd>Z</kbd> Use Artifact • <kbd>[</kbd><kbd>]</kbd> Cycle • <kbd>H</kbd> Flask • <kbd>F5</kbd>/<kbd>F9</kbd> Save/Load</span>
               </div>
             </div>
             <button id="btn-toggle-music" class="secondary-btn">MUSIC: ON</button>
@@ -156,6 +166,7 @@
           <p class="modal-sub" id="gameover-reason">The wolves claimed the trail tonight.</p>
           <div class="modal-actions">
             <button id="btn-retry" class="primary-btn">TRY LEVEL AGAIN</button>
+            <button id="btn-gameover-load" class="secondary-btn hidden">LOAD QUICKSAVE (F9)</button>
             <button id="btn-gameover-title" class="secondary-btn">TITLE SCREEN</button>
           </div>
         </div>
@@ -164,10 +175,10 @@
       <!-- Victory Overlay -->
       <div id="victory-screen" class="overlay">
         <div class="modal-card victory-card">
-          <div class="title-badge gold-badge">EPISODE 2 CLEARED</div>
-          <h2 class="modal-title gold">THE WITCH IS ASHES!</h2>
+          <div class="title-badge gold-badge">ALL 5 EPISODES CLEARED • SAGA COMPLETE</div>
+          <h2 class="modal-title gold">THE ASHEN KING IS VANQUISHED!</h2>
           <p class="modal-sub">
-            Grandma is sipping tea safely back at the manor, the Big Bad Wolf is a hallway rug, and Baba Yaga just got shoved into her own 450-degree oven. Beyond the swamp mist, the glacial spires of Episode 3 await...
+            The Big Bad Wolf is a hallway rug, Baba Yaga is oven ash, the Snow Queen shattered into ice cubes, the Sky Giant tumbled off the beanstalk, and the Ashen King's iron crown lies melting in the brimstone. Grandma's muffins are finally safe.
           </p>
           <div class="stats-table">
             <div class="stat-row"><span>TOTAL KILLS</span><span id="vic-kills" class="stat-val">0</span></div>
@@ -178,7 +189,8 @@
             <div class="stat-row"><span>FINAL GRADE</span><span id="vic-rank" class="stat-val rank-val">RANK S</span></div>
           </div>
           <div class="modal-actions">
-            <button id="btn-play-again" class="primary-btn">PLAY AGAIN</button>
+            <button id="btn-play-again" class="primary-btn">NEW SAGA FROM E1M1</button>
+            <button id="btn-victory-title" class="secondary-btn">TITLE SCREEN</button>
           </div>
         </div>
       </div>
@@ -188,6 +200,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js?v=tactical"></script>
+  <script type="module" src="src/main.js?v=saga5"></script>
 </body>
 </html>

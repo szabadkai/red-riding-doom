@@ -687,6 +687,12 @@ export async function loadSprites() {
     knight: 'assets/sprites/enemy_knight.png',
     boss_witch1: 'assets/sprites/enemy_boss_witch1.png',
     boss_witch2: 'assets/sprites/enemy_boss_witch2.png',
+    boss_queen1: 'assets/sprites/enemy_boss_queen1.png',
+    boss_queen2: 'assets/sprites/enemy_boss_queen2.png',
+    boss_giant1: 'assets/sprites/enemy_boss_giant1.png',
+    boss_giant2: 'assets/sprites/enemy_boss_giant2.png',
+    boss_king1: 'assets/sprites/enemy_boss_king1.png',
+    boss_king2: 'assets/sprites/enemy_boss_king2.png',
     grandma_npc: 'assets/sprites/npc_grandma.png',
     pine_tree: 'assets/sprites/prop_pine_tree.png',
     pumpkin: 'assets/sprites/prop_pumpkin.png',
@@ -758,6 +764,12 @@ export async function loadSprites() {
     knight: buildEnemyAnimSet(imgs.knight, 120, { slashArc: true, flashX: 0.22, flashY: 0.34, attackColor: '#ff8c28' }),
     boss_witch1: buildEnemyAnimSet(imgs.boss_witch1, 136, { flashX: 0.24, flashY: 0.22, attackColor: '#54f078' }),
     boss_witch2: buildEnemyAnimSet(imgs.boss_witch2 || imgs.boss_witch1, 136, { bossAura: true, flashX: 0.5, flashY: 0.46, attackColor: '#54f078' }),
+    boss_queen1: buildEnemyAnimSet(imgs.boss_queen1, 136, { flashX: 0.22, flashY: 0.22, attackColor: '#88eeff' }),
+    boss_queen2: buildEnemyAnimSet(imgs.boss_queen2 || imgs.boss_queen1, 136, { bossAura: true, flashX: 0.5, flashY: 0.42, attackColor: '#88eeff' }),
+    boss_giant1: buildEnemyAnimSet(imgs.boss_giant1, 136, { flipStride: true, slashArc: true, attackColor: '#ffe278' }),
+    boss_giant2: buildEnemyAnimSet(imgs.boss_giant2 || imgs.boss_giant1, 136, { flipStride: true, bossAura: true, slashArc: true, attackColor: '#ffe278' }),
+    boss_king1: buildEnemyAnimSet(imgs.boss_king1, 136, { flipStride: true, slashArc: true, attackColor: '#ff6430' }),
+    boss_king2: buildEnemyAnimSet(imgs.boss_king2 || imgs.boss_king1, 136, { flipStride: true, bossAura: true, slashArc: true, attackColor: '#ff4820' }),
   };
 
   const pickups = {

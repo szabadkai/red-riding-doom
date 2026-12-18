@@ -1,11 +1,11 @@
-import { loadTextures } from './assets/textures.js?v=tactical';
-import { loadSprites } from './assets/sprites.js?v=tactical';
+import { loadTextures } from './assets/textures.js?v=saga5';
+import { loadSprites } from './assets/sprites.js?v=saga5';
 import { packABGR } from './assets/pixelArt.js';
-import { Raycaster, isDoorTile, isSeeThroughWall, SWITCH_OFF_TILE, SWITCH_ON_TILE, SWITCH_DOOR_TILE, PUSHWALL_TILE } from './engine/raycaster.js?v=tactical';
-import { SoundEngine } from './engine/audio.js?v=tactical';
-import { VoiceEngine } from './engine/voices.js?v=tactical';
-import { parseLevel, EPISODES, LEVEL_COUNT, CAMPAIGN_COUNT, ARENA_INDEX, getFloorHeight, getCeilHeight } from './game/levels.js?v=tactical';
-import { WEAPON_LIST, fireCurrentWeapon, triggerQuickMelee, renderWeaponViewmodel, getCrosshairTargetKind } from './game/weapons.js?v=tactical';
+import { Raycaster, isDoorTile, isSeeThroughWall, SWITCH_OFF_TILE, SWITCH_ON_TILE, SWITCH_DOOR_TILE, PUSHWALL_TILE } from './engine/raycaster.js?v=saga5';
+import { SoundEngine } from './engine/audio.js?v=saga5';
+import { VoiceEngine } from './engine/voices.js?v=saga5';
+import { parseLevel, getLevelMeta, EPISODES, LEVEL_COUNT, CAMPAIGN_COUNT, ARENA_INDEX, getFloorHeight, getCeilHeight } from './game/levels.js?v=saga5';
+import { WEAPON_LIST, fireCurrentWeapon, triggerQuickMelee, renderWeaponViewmodel, getCrosshairTargetKind } from './game/weapons.js?v=saga5';
 import {
   createEnemyInstance,
   updateEnemies,
@@ -14,7 +14,7 @@ import {
   hasLineOfSight,
   isPointWalkable,
   tryEnemyEvasiveReact,
-} from './game/enemies.js?v=tactical';
+} from './game/enemies.js?v=saga5';
 import {
   ARTIFACT_DEFS,
   createEmptyInventory,
@@ -22,13 +22,41 @@ import {
   cycleArtifact,
   useActiveArtifact,
   updateArtifactSystems,
-} from './game/artifacts.js?v=tactical';
-import { renderHudAndOverlays } from './game/hud.js?v=tactical';
+} from './game/artifacts.js?v=saga5';
+import { renderHudAndOverlays } from './game/hud.js?v=saga5';
+import {
+  loadSettings,
+  saveSettings,
+  loadProfile,
+  recordStageClear,
+  recordArenaProgress,
+  saveCampaignCheckpoint,
+  loadCampaignCheckpoint,
+  saveQuickState,
+  loadQuickState,
+} from './game/persistence.js?v=saga5';
 
 const DIFFICULTIES = {
-  easy: { name: 'Storybook', enemyHp: 0.72, enemyDamage: 0.65, enemySpeed: 0.88, ammoMult: 1.4 },
-  normal: { name: 'Grimm Woods', enemyHp: 1.0, enemyDamage: 1.0, enemySpeed: 1.0, ammoMult: 1.0 },
-  hard: { name: 'Blood Moon', enemyHp: 1.35, enemyDamage: 1.4, enemySpeed: 1.18, ammoMult: 0.9 },
+  easy: {
+    name: 'Storybook', enemyHp: 0.72, enemyDamage: 0.65, enemySpeed: 0.88,
+    projSpeed: 0.88, fireRate: 0.86, leadMult: 0.45, painMult: 1.35,
+    alertRadius: 4.8, ammoMult: 1.4, healMult: 1.25, extraAmbush: 0, respawnTime: 0,
+  },
+  normal: {
+    name: 'Grimm Woods', enemyHp: 1.0, enemyDamage: 1.0, enemySpeed: 1.0,
+    projSpeed: 1.0, fireRate: 1.0, leadMult: 1.0, painMult: 1.0,
+    alertRadius: 5.8, ammoMult: 1.0, healMult: 1.0, extraAmbush: 0, respawnTime: 0,
+  },
+  hard: {
+    name: 'Blood Moon', enemyHp: 1.32, enemyDamage: 1.38, enemySpeed: 1.16,
+    projSpeed: 1.18, fireRate: 1.22, leadMult: 1.28, painMult: 0.72,
+    alertRadius: 7.4, ammoMult: 0.9, healMult: 0.85, extraAmbush: 1, respawnTime: 0,
+  },
+  nightmare: {
+    name: 'Nightmare!', enemyHp: 1.55, enemyDamage: 1.68, enemySpeed: 1.28,
+    projSpeed: 1.32, fireRate: 1.42, leadMult: 1.45, painMult: 0.35,
+    alertRadius: 9.0, ammoMult: 0.82, healMult: 0.75, extraAmbush: 2, respawnTime: 42,
+  },
 };
 
 const MAX_AMMO = { shells: 80, bolts: 150, embers: 40 };
@@ -47,13 +75,16 @@ class RedRidingDoom {
     this.tauntFuryCooldown = 0;
 
     this.mode = 'title';
-    this.difficulty = 'normal';
-    this.selectedEpisode = 1;
-    this.startStage = 0;
+    const savedCfg = loadSettings();
+    this.difficulty = savedCfg.difficulty;
+    this.selectedEpisode = savedCfg.selectedEpisode;
+    const initEp = EPISODES.find((e) => e.id === this.selectedEpisode) || EPISODES[0];
+    this.startStage = initEp.startIndex;
     this.hazardTimer = 0;
     this.teleCooldown = 0;
     this.teleFlash = 0;
-    this.mouseSens = 1.0;
+    this.mouseSens = savedCfg.mouseSens;
+    this.onSlickIce = false;
     this.levelIndex = 0;
     this.time = 0;
     this.levelTime = 0;
@@ -81,10 +112,14 @@ class RedRidingDoom {
     this.keysDown = new Set();
     this.mouseDown = false;
     this.pointerLocked = false;
-    this.crtEnabled = true;
-    this.vgaDither = true;
+    this.crtEnabled = savedCfg.crtEnabled;
+    this.vgaDither = savedCfg.vgaDither;
     this.showAutomap = false;
-    this.showRadar = false;
+    this.showRadar = savedCfg.showRadar;
+    this.audio.setMusicEnabled(savedCfg.musicEnabled);
+    if (savedCfg.voiceMode && this.voices && typeof this.voices.setMode === 'function') {
+      this.voices.setMode(savedCfg.voiceMode);
+    }
 
     // Combat juice & atmosphere state
     this.muzzleLight = 0;
@@ -150,13 +185,257 @@ class RedRidingDoom {
 
     this._bindUI();
     this._bindInput();
+    this._applySettingsToUI();
     this._renderStageBadges();
+    this._refreshSaveButtons();
 
     this.player = this._createFreshPlayer();
-    this._loadLevel(0, false);
+    this._loadLevel(this.startStage, false);
 
     this._lastTs = performance.now();
     requestAnimationFrame((ts) => this._loop(ts));
+  }
+
+  _applySettingsToUI() {
+    document.querySelectorAll('.diff-btn').forEach((b) => b.classList.toggle('selected', b.dataset.diff === this.difficulty));
+    document.querySelectorAll('.ep-btn').forEach((b) => b.classList.toggle('selected', Number(b.dataset.ep) === this.selectedEpisode));
+    const sensSlider = document.getElementById('sens-slider');
+    const sensVal = document.getElementById('sens-val');
+    if (sensSlider) sensSlider.value = String(this.mouseSens);
+    if (sensVal) sensVal.textContent = `${this.mouseSens.toFixed(1)}x`;
+    const crtEl = document.getElementById('crt-overlay');
+    if (crtEl) crtEl.classList.toggle('crt-on', this.crtEnabled);
+    const crtBtn = document.getElementById('btn-toggle-crt');
+    if (crtBtn) crtBtn.textContent = `CRT SCANLINES: ${this.crtEnabled ? 'ON' : 'OFF'}`;
+    const vgaBtn = document.getElementById('btn-toggle-vga');
+    if (vgaBtn) vgaBtn.textContent = `VGA DITHERING: ${this.vgaDither ? 'ON' : 'OFF'}`;
+    const musBtn = document.getElementById('btn-toggle-music');
+    if (musBtn) musBtn.textContent = `MUSIC: ${this.audio.musicEnabled ? 'ON' : 'OFF'}`;
+    const voiceBtn = document.getElementById('btn-toggle-voice');
+    if (voiceBtn && this.voices) voiceBtn.textContent = `RED QUIPS: ${this.voices.getModeLabel()}`;
+  }
+
+  _bossNameForEpisode(ep) {
+    if (ep === 2) return 'THE CANDY WITCH';
+    if (ep === 3) return 'THE SNOW QUEEN';
+    if (ep === 4) return 'THE SKY GIANT';
+    if (ep === 5) return 'THE ASHEN KING';
+    return 'THE BIG BAD WOLF';
+  }
+
+  _refreshSaveButtons() {
+    const camp = loadCampaignCheckpoint();
+    const qs = loadQuickState();
+    const contBtn = document.getElementById('btn-continue');
+    if (contBtn) {
+      if (camp && camp.levelIndex >= 0 && camp.levelIndex < CAMPAIGN_COUNT) {
+        const diffLbl = (DIFFICULTIES[camp.difficulty]?.name || 'Grimm Woods').toUpperCase();
+        contBtn.textContent = `CONTINUE ${camp.levelId || 'GAME'} • ${diffLbl}`;
+        contBtn.classList.remove('hidden');
+      } else {
+        contBtn.classList.add('hidden');
+      }
+    }
+    const qLoadBtn = document.getElementById('btn-quickload');
+    if (qLoadBtn) {
+      qLoadBtn.disabled = !qs;
+      qLoadBtn.textContent = qs ? `LOAD ${qs.levelId} (F9)` : 'NO QUICKSAVE';
+      qLoadBtn.style.opacity = qs ? '1' : '0.45';
+    }
+    const goLoadBtn = document.getElementById('btn-gameover-load');
+    if (goLoadBtn) {
+      if (qs) {
+        goLoadBtn.textContent = `LOAD QUICKSAVE: ${qs.levelId} (F9)`;
+        goLoadBtn.classList.remove('hidden');
+      } else {
+        goLoadBtn.classList.add('hidden');
+      }
+    }
+  }
+
+  _applySavedLoadout(savedPlayer) {
+    const p = this._createFreshPlayer();
+    p.hp = savedPlayer.hp ?? 100;
+    p.maxHp = savedPlayer.maxHp ?? 100;
+    p.armor = savedPlayer.armor ?? 0;
+    p.maxArmor = savedPlayer.maxArmor ?? 100;
+    p.weapon = savedPlayer.weapon || 'flintlock';
+    p.weapons = new Set(savedPlayer.weapons || ['hatchet', 'flintlock']);
+    p.ammo = {
+      shells: savedPlayer.ammo?.shells ?? 24,
+      bolts: savedPlayer.ammo?.bolts ?? 0,
+      embers: savedPlayer.ammo?.embers ?? 0,
+    };
+    p.upgrades = {
+      bandolier: !!savedPlayer.upgrades?.bandolier,
+      vitality: !!savedPlayer.upgrades?.vitality,
+      fury: !!savedPlayer.upgrades?.fury,
+    };
+    p.inventory = createEmptyInventory();
+    if (savedPlayer.inventory?.counts) {
+      for (const [k, v] of Object.entries(savedPlayer.inventory.counts)) {
+        if (k in p.inventory.counts) p.inventory.counts[k] = Math.max(0, Number(v) || 0);
+      }
+      p.inventory.selected = savedPlayer.inventory.selected || p.inventory.selected;
+    }
+    return p;
+  }
+
+  _continueCampaign() {
+    const camp = loadCampaignCheckpoint();
+    if (!camp) return;
+    this.audio.unlock();
+    this.audio.startMusic();
+    this._startMeltWipe(true);
+    this.difficulty = DIFFICULTIES[camp.difficulty] ? camp.difficulty : 'normal';
+    this.selectedEpisode = camp.episode || 1;
+    this._applySettingsToUI();
+    this.player = this._applySavedLoadout(camp.player);
+    this.score = camp.stats?.score || 0;
+    this.totalKills = camp.stats?.totalKills || 0;
+    this.totalSecrets = camp.stats?.totalSecrets || 0;
+    this.totalHeadshots = camp.stats?.totalHeadshots || 0;
+    this.totalParries = camp.stats?.totalParries || 0;
+    this.totalTime = camp.stats?.totalTime || 0;
+    this.bestStreak = camp.stats?.bestStreak || 0;
+    const idx = Math.max(0, Math.min(CAMPAIGN_COUNT - 1, camp.levelIndex));
+    this._loadLevel(idx, false);
+    this._setMode('playing');
+    this._requestPointerLock();
+    this.addMessage(`RESUMED CAMPAIGN AT ${this.level.id} (${DIFFICULTIES[this.difficulty].name.toUpperCase()})`, 3.4, '#ffe275');
+  }
+
+  _quickSave() {
+    if (!this.level || this.level.isArena) {
+      this.addMessage('QUICKSAVE UNAVAILABLE IN HORDE ARENA', 2.2, '#ff8a96');
+      return false;
+    }
+    if (this.player.hp <= 0) return false;
+    const ok = saveQuickState(this);
+    if (ok) {
+      this.audio.playPickup('item');
+      this.showCallout('GAME SAVED!', '#8ef5ea', 1.2);
+      this.addMessage(`QUICKSAVED ${this.level.id} — PRESS [F9] ANYTIME TO LOAD`, 2.8, '#8ef5ea');
+      this._refreshSaveButtons();
+    }
+    return ok;
+  }
+
+  _quickLoad() {
+    const qs = loadQuickState();
+    if (!qs) {
+      this.addMessage('NO QUICKSAVE FOUND — PRESS [F5] TO SAVE FIRST', 2.4, '#ff8a96');
+      return false;
+    }
+    this.audio.unlock();
+    this.audio.startMusic();
+    this._startMeltWipe(false);
+    this.difficulty = DIFFICULTIES[qs.difficulty] ? qs.difficulty : 'normal';
+    this.selectedEpisode = qs.episode || 1;
+    this._applySettingsToUI();
+    this.player = this._applySavedLoadout(qs.player);
+    const idx = Math.max(0, Math.min(CAMPAIGN_COUNT - 1, qs.levelIndex));
+    this._loadLevel(idx, false, true);
+
+    // Restore exact player position, orientation, keys & timers
+    this.player.x = qs.player.x;
+    this.player.y = qs.player.y;
+    this.player.z = qs.player.z ?? getFloorHeight(this.level, qs.player.x, qs.player.y);
+    this.player.eyeZ = this.player.z + 0.56;
+    this.player.angle = qs.player.angle ?? this.level.startAngle;
+    this.player.pitch = qs.player.pitch ?? 0;
+    this.player.keys = new Set(qs.player.keys || []);
+
+    // Restore live run stats & buffs
+    const r = qs.run || {};
+    this.score = r.score || 0;
+    this.kills = r.kills || 0;
+    this.secretsFound = r.secretsFound || 0;
+    this.itemsCollected = r.itemsCollected || 0;
+    this.treasuresFound = r.treasuresFound || 0;
+    this.headshotCount = r.headshotCount || 0;
+    this.parryCount = r.parryCount || 0;
+    this.levelTime = r.levelTime || 0;
+    this.fury = r.fury || 0;
+    this.overdriveTimer = r.overdriveTimer || 0;
+    this.tomeTimer = r.tomeTimer || 0;
+    this.wardTimer = r.wardTimer || 0;
+    this.berserkTimer = r.berserkTimer || 0;
+    this.bossDefeated = !!r.bossDefeated;
+    this.totalKills = r.totalKills || 0;
+    this.totalSecrets = r.totalSecrets || 0;
+    this.totalHeadshots = r.totalHeadshots || 0;
+    this.totalParries = r.totalParries || 0;
+    this.totalTime = r.totalTime || 0;
+    this.bestStreak = r.bestStreak || 0;
+
+    // Restore exact world grid, doors, switches, pushwalls, explored fog, pickups, barrels & enemies!
+    const w = qs.world;
+    if (w.grid && w.grid.length === this.level.h) {
+      for (let y = 0; y < this.level.h; y++) {
+        for (let x = 0; x < this.level.w; x++) this.level.grid[y][x] = w.grid[y][x];
+      }
+    }
+    this.level.secrets = new Set(w.remainingSecrets || []);
+    if (w.ambushesTriggered && this.level.ambushes) {
+      this.level.ambushes.forEach((a, i) => { a.triggered = !!w.ambushesTriggered[i]; });
+    }
+    for (const d of (w.doors || [])) {
+      const target = this.level.doors.get(d.k);
+      if (target) {
+        target.open = d.open;
+        target.state = d.state;
+        target.timer = d.timer;
+        target.lock = d.lock ?? null;
+        target.everOpened = !!d.everOpened;
+      }
+    }
+    this.level.pushwalls = new Map();
+    for (const pw of (w.pushwalls || [])) {
+      const { k, ...rest } = pw;
+      this.level.pushwalls.set(k, rest);
+    }
+    for (const sw of (w.switches || [])) {
+      const match = this.level.switches.find((s) => s.x === sw.x && s.y === sw.y);
+      if (match) match.activated = !!sw.activated;
+    }
+    if (w.explored && w.explored.length === this.level.h) {
+      for (let y = 0; y < this.level.h; y++) {
+        const rowStr = w.explored[y];
+        for (let x = 0; x < Math.min(this.level.w, rowStr.length); x++) {
+          this.level.explored[y][x] = rowStr[x] === '1' ? 1 : 0;
+        }
+      }
+    }
+    const diff = DIFFICULTIES[this.difficulty];
+    this.enemies = (w.enemies || []).map((se) => {
+      const inst = createEnemyInstance({ id: se.id, type: se.type, x: se.x, y: se.y, angle: se.angle }, diff, this.level);
+      inst.z = se.z ?? inst.z;
+      inst.hp = se.hp;
+      inst.maxHp = se.maxHp || inst.maxHp;
+      inst.alive = !!se.alive;
+      inst.alerted = !!se.alerted;
+      inst.state = se.state || (se.alive ? 'idle' : 'corpse');
+      inst.bossPhase = se.bossPhase || 1;
+      inst.frenzied = !!se.frenzied;
+      inst.summonedWolf = !!se.summonedWolf;
+      inst.spriteKey = se.spriteKey || inst.spriteKey;
+      inst.respawnTimer = se.respawnTimer || 0;
+      return inst;
+    });
+    this.pickups = (w.pickups || []).map((p) => ({ ...p }));
+    this.barrels = (w.barrels || []).map((b) => ({ ...b }));
+    const brokenSet = new Set(w.brokenProps || []);
+    for (const pr of this.level.props) {
+      if (brokenSet.has(pr.id)) { pr.broken = true; pr.solid = false; }
+    }
+
+    this._setMode('playing');
+    this._requestPointerLock();
+    this.audio.playPickup('secret');
+    this.showCallout('QUICKSAVE LOADED!', '#8ef5ea', 1.2);
+    this.addMessage(`LOADED QUICKSAVE: ${this.level.id}`, 2.6, '#8ef5ea');
+    return true;
   }
 
   _createFreshPlayer() {
@@ -254,9 +533,9 @@ class RedRidingDoom {
     this.player = fresh;
   }
 
-  _loadLevel(index, resetCarry = false) {
+  _loadLevel(index, resetCarry = false, skipAutoSave = false) {
     this.levelIndex = index;
-    const diff = DIFFICULTIES[this.difficulty];
+    const diff = DIFFICULTIES[this.difficulty] || DIFFICULTIES.normal;
     this.level = parseLevel(index);
 
     if (resetCarry) {
@@ -266,28 +545,29 @@ class RedRidingDoom {
       this.player.inventory.counts.flask = 1;
       this.player.inventory.counts.repulsion = 1;
       this.player.inventory.selected = 'repulsion';
-      // Fair chapter-start loadouts when launching directly into later chapters, Episode 2, or Horde Arena!
+      // Fair chapter-start loadouts when launching directly into later chapters, Episodes 2–5, or Horde Arena!
       if (this.level.isArena) {
         this.player.weapons.add('shotgun');
         this.player.weapon = 'shotgun';
         this.player.ammo.shells = 30;
         this.player.armor = 25;
         this.player.inventory.counts.flechette = 1;
-      } else if (this.level.episode === 2) {
-        const m = index - 9; // 0..8 within EP2
+      } else if (this.level.episode >= 2) {
+        const ep = this.level.episode;
+        const m = index - (ep - 1) * 9; // 0..8 within episode
         this.player.weapons.add('shotgun');
         this.player.weapons.add('crossbow');
         this.player.weapon = 'shotgun';
-        this.player.ammo.shells = 28 + m * 2;
-        this.player.ammo.bolts = 40 + m * 6;
-        this.player.ammo.embers = m >= 2 ? 6 + m * 2 : 0;
-        this.player.armor = Math.min(60, 25 + m * 5);
+        this.player.ammo.shells = 30 + m * 2;
+        this.player.ammo.bolts = 44 + m * 6;
+        this.player.ammo.embers = (ep >= 3 || m >= 2) ? 8 + m * 2 : 0;
+        this.player.armor = Math.min(75, 25 + (ep - 1) * 8 + m * 4);
         this.player.inventory.counts.ward = 1;
         this.player.inventory.counts.flechette = 1;
-        if (m >= 1) { this.player.weapons.add('crankgun'); this.player.weapon = 'crankgun'; }
-        if (m >= 2) { this.player.weapons.add('lantern'); }
-        if (m >= 3) { this.player.weapons.add('mortar'); }
-        if (m >= 7) { this.player.weapons.add('grimoire'); this.player.inventory.counts.tome = 1; }
+        if (ep >= 3 || m >= 1) { this.player.weapons.add('crankgun'); this.player.weapon = 'crankgun'; }
+        if (ep >= 3 || m >= 2) { this.player.weapons.add('lantern'); }
+        if (ep >= 4 || m >= 3) { this.player.weapons.add('mortar'); }
+        if (ep >= 5 || m >= 7) { this.player.weapons.add('grimoire'); this.player.inventory.counts.tome = 1; }
       } else if (index === 1 || index === 2 || index === 3) {
         this.player.weapons.add('shotgun');
         this.player.weapon = 'shotgun';
@@ -402,9 +682,41 @@ class RedRidingDoom {
     this.lightning = 0;
     this.lastDamageAngle = null;
 
-    // Seed outdoor 3D rain streaks + drifting autumn crimson leaves (only outdoors under open sky!)
+    // Seed biome weather particles (Rain + Leaves / Arctic Blizzard Snow / Rising Volcanic Embers!)
     this.weatherDrops = [];
-    if (this.level.outdoor) {
+    const wKind = this.level.weather || (this.level.outdoor ? 'rain' : null);
+    if (wKind === 'snow') {
+      const snow1 = packABGR(220, 244, 255);
+      const snow2 = packABGR(158, 222, 255);
+      for (let i = 0; i < 68; i++) {
+        this.weatherDrops.push({
+          x: this.player.x + (Math.random() - 0.5) * 12,
+          y: this.player.y + (Math.random() - 0.5) * 12,
+          z: 0.4 + Math.random() * 2.6,
+          vz: -(0.72 + Math.random() * 0.65),
+          phase: Math.random() * Math.PI * 2,
+          streak: false,
+          size: 1.8 + (i % 3) * 0.55,
+          abgr: i % 3 === 0 ? snow2 : snow1,
+        });
+      }
+    } else if (wKind === 'embers') {
+      const emb1 = packABGR(255, 138, 38);
+      const emb2 = packABGR(255, 224, 96);
+      for (let i = 0; i < 58; i++) {
+        this.weatherDrops.push({
+          x: this.player.x + (Math.random() - 0.5) * 12,
+          y: this.player.y + (Math.random() - 0.5) * 12,
+          z: 0.15 + Math.random() * 2.2,
+          vz: 0.48 + Math.random() * 0.65,
+          rising: true,
+          phase: Math.random() * Math.PI * 2,
+          streak: false,
+          size: 1.8 + (i % 2) * 0.7,
+          abgr: i % 3 === 0 ? emb2 : emb1,
+        });
+      }
+    } else if (this.level.outdoor) {
       const rainCol = packABGR(148, 174, 224);
       const leafCol = packABGR(196, 38, 54);
       for (let i = 0; i < 64; i++) {
@@ -422,11 +734,17 @@ class RedRidingDoom {
       }
     }
 
-    // Seed atmospheric 3D glowing forest fireflies / floating embers!
+    // Seed atmospheric 3D biome fireflies / frost crystals / cloud sparks / magma embers!
     this.ambientMotes = [];
-    const moteColor = this.level.episode === 2
-      ? (index >= 15 ? packABGR(255, 130, 48) : packABGR(115, 245, 132))
-      : (index === 4 || index === 5 || index === 8) ? packABGR(255, 165, 65) : packABGR(255, 224, 128);
+    const moteColor = this.level.episode === 5
+      ? packABGR(255, 118, 42)
+      : this.level.episode === 4
+        ? packABGR(255, 232, 138)
+        : this.level.episode === 3
+          ? packABGR(135, 238, 255)
+          : this.level.episode === 2
+            ? (index >= 15 ? packABGR(255, 130, 48) : packABGR(115, 245, 132))
+            : (index === 4 || index === 5 || index === 8) ? packABGR(255, 165, 65) : packABGR(255, 224, 128);
     for (let i = 0; i < 42; i++) {
       const rx = 1 + Math.random() * (this.level.w - 2);
       const ry = 1 + Math.random() * (this.level.h - 2);
@@ -485,6 +803,16 @@ class RedRidingDoom {
       this.addMessage('The Oven Gauntlet burns hot. Flip the furnace switch and fight through the magma.', 4.6, '#ff8a66');
     } else if (index === 17) {
       this.addMessage('Baba Yaga\'s Oven roars ahead. Use the corner teleport pads to outmaneuver the Witch!', 4.8, '#72f298');
+    } else if (this.level.episode === 3) {
+      this.addMessage(this.level.bossRequired ? 'The Snow Queen awaits upon her Ice Throne—watch your footing on slick ice!' : 'EP3: Beware slick glacier ice! Ironbark Ward Boots grant full ice traction.', 4.8, '#9ceeff');
+    } else if (this.level.episode === 4) {
+      this.addMessage(this.level.bossRequired ? 'The Sky Giant commands the storm-lit Cloud Throne!' : 'EP4: Soaring marble sky-citadels ahead—use lifts & teleporters for high ground!', 4.8, '#ffe278');
+    } else if (this.level.episode === 5) {
+      this.addMessage(this.level.bossRequired ? 'The Ashen King awaits under the Blood Eclipse! End the curse forever!' : 'EP5: Ashen Hell burns—watch the magma channels and relentless Obsidian Guard!', 4.8, '#ff7854');
+    }
+    if (!skipAutoSave && this.mode === 'playing' && !this.level.isArena) {
+      saveCampaignCheckpoint(this);
+      this._refreshSaveButtons();
     }
   }
 
@@ -495,6 +823,7 @@ class RedRidingDoom {
         diffBtns.forEach((b) => b.classList.remove('selected'));
         btn.classList.add('selected');
         this.difficulty = btn.dataset.diff;
+        saveSettings({ difficulty: this.difficulty });
       });
     });
 
@@ -508,8 +837,9 @@ class RedRidingDoom {
         btn.classList.add('selected');
         this.selectedEpisode = epId;
         this.startStage = ep.startIndex;
+        saveSettings({ selectedEpisode: epId });
         this._renderStageBadges();
-        this._loadLevel(this.startStage, true);
+        this._loadLevel(this.startStage, true, true);
       });
     });
 
@@ -519,7 +849,7 @@ class RedRidingDoom {
         stageBtns.forEach((b) => b.classList.remove('selected'));
         btn.classList.add('selected');
         this.startStage = Number(btn.dataset.stage) || 0;
-        this._loadLevel(this.startStage, true);
+        this._loadLevel(this.startStage, true, true);
       });
     });
 
@@ -529,8 +859,12 @@ class RedRidingDoom {
       sensSlider.addEventListener('input', () => {
         this.mouseSens = Number(sensSlider.value) || 1.0;
         if (sensVal) sensVal.textContent = `${this.mouseSens.toFixed(1)}x`;
+        saveSettings({ mouseSens: this.mouseSens });
       });
     }
+
+    const contBtn = document.getElementById('btn-continue');
+    if (contBtn) contBtn.addEventListener('click', () => this._continueCampaign());
 
     document.getElementById('btn-start').addEventListener('click', () => {
       this.audio.unlock();
@@ -542,8 +876,8 @@ class RedRidingDoom {
       this.totalParries = 0;
       this.totalTime = 0;
       this.bestStreak = 0;
-      this._loadLevel(this.startStage, true);
       this._setMode('playing');
+      this._loadLevel(this.startStage, true);
       this._requestPointerLock();
       this.voices.say(this.level.isArena ? 'arena_wave' : 'level_start', { force: true });
     });
@@ -552,6 +886,20 @@ class RedRidingDoom {
       this._setMode('playing');
       this._requestPointerLock();
     });
+
+    const qSaveBtn = document.getElementById('btn-quicksave');
+    if (qSaveBtn) {
+      qSaveBtn.addEventListener('click', () => {
+        if (this._quickSave()) {
+          this._setMode('playing');
+          this._requestPointerLock();
+        }
+      });
+    }
+    const qLoadBtn = document.getElementById('btn-quickload');
+    if (qLoadBtn) qLoadBtn.addEventListener('click', () => this._quickLoad());
+    const goLoadBtn = document.getElementById('btn-gameover-load');
+    if (goLoadBtn) goLoadBtn.addEventListener('click', () => this._quickLoad());
 
     document.getElementById('btn-restart-level').addEventListener('click', () => {
       this._startMeltWipe(false);
@@ -580,16 +928,24 @@ class RedRidingDoom {
       voiceBtn.addEventListener('click', () => {
         this.voices.cycleMode();
         voiceBtn.textContent = `RED QUIPS: ${this.voices.getModeLabel()}`;
+        saveSettings({ voiceMode: this.voices.mode || 'on' });
       });
     }
 
     const toTitle = () => {
+      if (this.level && !this.level.isArena && this.player && this.player.hp > 0) {
+        saveCampaignCheckpoint(this);
+      }
       this._exitPointerLock();
-      this._loadLevel(0, true);
+      this._refreshSaveButtons();
+      this._renderStageBadges();
+      this._loadLevel(this.startStage, true, true);
       this._setMode('title');
     };
     document.getElementById('btn-quit-title').addEventListener('click', toTitle);
     document.getElementById('btn-gameover-title').addEventListener('click', toTitle);
+    const vicTitleBtn = document.getElementById('btn-victory-title');
+    if (vicTitleBtn) vicTitleBtn.addEventListener('click', toTitle);
 
     document.getElementById('btn-retry').addEventListener('click', () => {
       this._startMeltWipe(true);
@@ -672,7 +1028,9 @@ class RedRidingDoom {
           }
         }
         if (code === 'Tab') { this.showAutomap = !this.showAutomap; return; }
-        if (code === 'KeyR') { this.showRadar = !this.showRadar; this.addMessage(`RADAR ${this.showRadar ? 'ON' : 'OFF'}`, 1.5, '#f2be52'); return; }
+        if (code === 'F5') { e.preventDefault(); this._quickSave(); return; }
+        if (code === 'F9') { e.preventDefault(); this._quickLoad(); return; }
+        if (code === 'KeyR') { this.showRadar = !this.showRadar; saveSettings({ showRadar: this.showRadar }); this.addMessage(`RADAR ${this.showRadar ? 'ON' : 'OFF'}`, 1.5, '#f2be52'); return; }
         if (code === 'KeyV') { this.audio.unlock(); triggerQuickMelee(this); return; }
         if (code === 'KeyT') { this.audio.unlock(); this._triggerTaunt(); return; }
         if (code === 'KeyQ') { this.audio.unlock(); this._triggerOverdrive(); return; }
@@ -708,10 +1066,14 @@ class RedRidingDoom {
           fireCurrentWeapon(this);
         }
       } else if (this.mode === 'paused') {
+        if (code === 'F5') { e.preventDefault(); this._quickSave(); return; }
+        if (code === 'F9') { e.preventDefault(); this._quickLoad(); return; }
         if (code === 'Escape' || code === 'KeyP') {
           this._setMode('playing');
           this._requestPointerLock();
         }
+      } else if (this.mode === 'gameover') {
+        if (code === 'F9') { e.preventDefault(); this._quickLoad(); return; }
       } else if (this.mode === 'intermission') {
         if ((code === 'Space' || code === 'Enter') && this._finishTallyNow) {
           this._finishTallyNow();
@@ -797,7 +1159,11 @@ class RedRidingDoom {
     }
 
     if (mode === 'paused') {
-      document.getElementById('pause-level-label').textContent = `${this.level.name} — ${this.getCurrentObjective()}`;
+      const diffName = (DIFFICULTIES[this.difficulty]?.name || 'Grimm Woods').toUpperCase();
+      document.getElementById('pause-level-label').textContent = `${this.level.name} • ${diffName} — ${this.getCurrentObjective()}`;
+    }
+    if (mode === 'paused' || mode === 'gameover' || mode === 'title') {
+      this._refreshSaveButtons();
     }
     this._updatePointerHint();
   }
@@ -814,18 +1180,21 @@ class RedRidingDoom {
   _toggleMusic() {
     const next = !this.audio.musicEnabled;
     this.audio.setMusicEnabled(next);
+    saveSettings({ musicEnabled: next });
     document.getElementById('btn-toggle-music').textContent = `MUSIC: ${next ? 'ON' : 'OFF'}`;
     if (this.mode === 'playing') this.addMessage(`MUSIC ${next ? 'ON' : 'MUTED'}`, 1.8, '#d9c2a3');
   }
 
   _toggleCRT() {
     this.crtEnabled = !this.crtEnabled;
+    saveSettings({ crtEnabled: this.crtEnabled });
     document.getElementById('crt-overlay').classList.toggle('crt-on', this.crtEnabled);
     document.getElementById('btn-toggle-crt').textContent = `CRT SCANLINES: ${this.crtEnabled ? 'ON' : 'OFF'}`;
   }
 
   _toggleVGA() {
     this.vgaDither = !this.vgaDither;
+    saveSettings({ vgaDither: this.vgaDither });
     const btn = document.getElementById('btn-toggle-vga');
     if (btn) btn.textContent = `VGA DITHERING: ${this.vgaDither ? 'ON' : 'OFF'}`;
   }
@@ -840,25 +1209,19 @@ class RedRidingDoom {
   }
 
   _loadBestRanks() {
-    try {
-      return JSON.parse(localStorage.getItem('rrd_best_ranks') || '{}');
-    } catch (_) {
-      return {};
-    }
+    return loadProfile().stages || {};
   }
 
-  _saveBestRank(stageId, rank, timeSec) {
-    try {
-      const order = { S: 4, A: 3, B: 2, C: 1 };
-      const all = this._loadBestRanks();
-      const prev = all[stageId];
-      if (!prev || (order[rank] || 0) > (order[prev.rank] || 0) ||
-          (rank === prev.rank && timeSec < prev.time)) {
-        all[stageId] = { rank, time: Math.round(timeSec) };
-        localStorage.setItem('rrd_best_ranks', JSON.stringify(all));
-      }
-      this._renderStageBadges();
-    } catch (_) {}
+  _saveBestRank(stageId, rank, timeSec, extra = {}) {
+    recordStageClear(stageId, {
+      rank,
+      timeSec,
+      parTime: extra.parTime || 0,
+      killPct: extra.killPct || 0,
+      secPct: extra.secPct || 0,
+      difficulty: this.difficulty || 'normal',
+    });
+    this._renderStageBadges();
   }
 
   _startMeltWipe(crimsonCurtain = false) {
@@ -903,61 +1266,68 @@ class RedRidingDoom {
   }
 
   _renderStageBadges() {
-    const ranks = this._loadBestRanks();
-    const epStages = this.selectedEpisode === 2
-      ? [
-        { idx: 9, id: 'E2M1', label: 'E2M1 BOG' },
-        { idx: 10, id: 'E2M2', label: 'E2M2 VILLAGE' },
-        { idx: 11, id: 'E2M3', label: 'E2M3 MIRRORS' },
-        { idx: 12, id: 'E2M4', label: 'E2M4 CRUSHER' },
-        { idx: 13, id: 'E2M5', label: 'E2M5 FEN' },
-        { idx: 14, id: 'E2M6', label: 'E2M6 PANTRY' },
-        { idx: 15, id: 'E2M7', label: 'E2M7 BASILICA' },
-        { idx: 16, id: 'E2M8', label: 'E2M8 GAUNTLET' },
-        { idx: 17, id: 'E2M9', label: 'E2M9 OVEN' },
-        { idx: ARENA_INDEX, id: 'ARENA', label: 'HORDE ARENA' },
-      ]
-      : [
-        { idx: 0, id: 'E1M1', label: 'E1M1 WOODS' },
-        { idx: 1, id: 'E1M2', label: 'E1M2 MILL' },
-        { idx: 2, id: 'E1M3', label: 'E1M3 CHAPEL' },
-        { idx: 3, id: 'E1M4', label: 'E1M4 RUINS' },
-        { idx: 4, id: 'E1M5', label: 'E1M5 CRYPTS' },
-        { idx: 5, id: 'E1M6', label: 'E1M6 ASYLUM' },
-        { idx: 6, id: 'E1M7', label: 'E1M7 CITADEL' },
-        { idx: 7, id: 'E1M8', label: 'E1M8 ESTATE' },
-        { idx: 8, id: 'E1M9', label: 'E1M9 MANOR' },
-        { idx: ARENA_INDEX, id: 'ARENA', label: 'HORDE ARENA' },
-      ];
+    const profile = loadProfile();
+    const stages = profile.stages || {};
+    const ep = EPISODES.find((e) => e.id === this.selectedEpisode) || EPISODES[0];
+    const epStages = [];
+    for (let k = 0; k < 9; k++) {
+      const idx = ep.startIndex + k;
+      const meta = getLevelMeta(idx);
+      if (meta) epStages.push({ idx, id: meta.id, label: `${meta.id} ${meta.shortName}` });
+    }
+    epStages.push({ idx: ARENA_INDEX, id: 'ARENA', label: 'HORDE ARENA' });
+
+    const startLabels = {
+      1: 'ENTER THE WOODS',
+      2: 'ENTER THE WITCH\'S MIRE',
+      3: 'ASCEND THE FROZEN SPIRE',
+      4: 'STORM THE CLOUD KEEP',
+      5: 'DESCEND INTO ASHEN HELL',
+    };
     const startBtn = document.getElementById('btn-start');
     if (startBtn) {
-      startBtn.textContent = this.selectedEpisode === 2 ? 'ENTER THE WITCH\'S MIRE' : 'ENTER THE WOODS';
+      startBtn.textContent = startLabels[this.selectedEpisode] || 'ENTER THE WOODS';
     }
+
+    const badgeEl = document.getElementById('saga-progress-badge');
+    if (badgeEl) {
+      const cleared = Object.keys(stages).length;
+      const parCount = Object.values(stages).filter((s) => s.parBeaten).length;
+      const bestWave = profile.arenaBestWave || 0;
+      if (cleared > 0 || bestWave > 0) {
+        const parts = [`CLEARED ${cleared}/${CAMPAIGN_COUNT}`];
+        if (parCount > 0) parts.push(`PAR ★${parCount}`);
+        if (bestWave > 0) parts.push(`ARENA W${bestWave}`);
+        badgeEl.textContent = `5-EPISODE SAGA • ${parts.join(' • ')}`;
+      } else {
+        badgeEl.textContent = '5-EPISODE SAGA • ALL 45 MAPS + HORDE ARENA';
+      }
+    }
+
     const btns = document.querySelectorAll('.stage-btn');
     btns.forEach((btn, slotIdx) => {
       const info = epStages[slotIdx];
       if (!info) return;
       btn.dataset.stage = String(info.idx);
       btn.classList.toggle('selected', this.startStage === info.idx);
-      const rec = ranks[info.id];
       if (info.id === 'ARENA') {
-        btn.textContent = rec && rec.wave ? `${info.label} [W${rec.wave}]` : info.label;
+        const w = profile.arenaBestWave || 0;
+        btn.textContent = w > 0 ? `${info.label} [W${w}]` : info.label;
       } else {
-        btn.textContent = rec && rec.rank ? `${info.label} [${rec.rank}]` : info.label;
+        const rec = stages[info.id];
+        if (rec && rec.rank) {
+          const star = rec.parBeaten ? '★' : '';
+          btn.textContent = `${info.label} [${rec.rank}${star}]`;
+        } else {
+          btn.textContent = info.label;
+        }
       }
     });
   }
 
   _saveArenaWave(wave) {
-    try {
-      const all = this._loadBestRanks();
-      const prev = all.ARENA;
-      if (!prev || wave > (prev.wave || 0)) {
-        all.ARENA = { wave };
-        localStorage.setItem('rrd_best_ranks', JSON.stringify(all));
-        this._renderStageBadges();
-      }
-    } catch (_) {}
+    recordArenaProgress(wave, this.score || 0);
+    this._renderStageBadges();
   }
 
   _computeStageRank(killPct, secPct) {
@@ -1154,6 +1524,30 @@ class RedRidingDoom {
           const ez = getFloorHeight(this.level, sp.x, sp.y);
           this.spawnParticles(sp.x, sp.y, ez + 0.5, 18, packABGR(190, 58, 245));
           this.spawnParticles(sp.x, sp.y, ez + 0.4, 12, packABGR(72, 245, 140));
+        }
+        // Blood Moon (+1) & Nightmare! (+2) Elite Ambush Reinforcements!
+        const extraCnt = diff?.extraAmbush || 0;
+        if (extraCnt > 0 && amb.spawns.length > 0) {
+          const ep = this.level.episode || 1;
+          const elitePool = ep >= 5 ? ['knight', 'wraith'] : ep >= 3 ? ['wraith', 'stalker'] : ['stalker', 'reaper'];
+          for (let ex = 0; ex < extraCnt; ex++) {
+            const base = amb.spawns[ex % amb.spawns.length];
+            const etype = elitePool[ex % elitePool.length];
+            let sx = base.x, sy = base.y;
+            for (const [ox, oy] of [[0.45, 0], [-0.45, 0], [0, 0.45], [0, -0.45]]) {
+              if (isPointWalkable(this, base.x + ox, base.y + oy, 0.34, -1)) {
+                sx = base.x + ox; sy = base.y + oy;
+                break;
+              }
+            }
+            const inst = createEnemyInstance({ id: Date.now() + 900 + ex * 43 + Math.random(), type: etype, x: sx, y: sy }, diff, this.level);
+            inst.alerted = true;
+            inst.state = 'chase';
+            this.enemies.push(inst);
+            const ez = getFloorHeight(this.level, sx, sy);
+            this.spawnParticles(sx, sy, ez + 0.5, 18, packABGR(255, 42, 72));
+          }
+          this.addMessage(`${diff.name.toUpperCase()} REINFORCEMENTS WARPED IN!`, 3.2, '#ff4d62');
         }
       }
       this.addMessage(amb.message || 'AMBUSH! THE WALLS ECHO WITH HOWLS!', 3.8, '#ff596c');
@@ -1360,11 +1754,13 @@ class RedRidingDoom {
       }
     }
     if (this.level.bossRequired) {
-      if (this.level.episode === 2) {
-        return this.bossDefeated ? 'Enter the Episode 3 Portal!' : 'Incinerate the Candy Witch in Baba Yaga\'s Oven!';
+      const bossName = this._bossNameForEpisode(this.level.episode);
+      if (!this.bossDefeated) {
+        return `Confront & slay ${bossName} in ${this.level.shortName}!`;
       }
-      if (!this.bossDefeated) return 'Confront & slay the Big Bad Wolf in the Parlor!';
-      return 'Open the Sanctuary & rescue Grandma!';
+      if (this.level.episode === 1) return 'Open the Sanctuary & rescue Grandma!';
+      if (this.level.episode >= 5) return 'Enter the Eclipse Portal & end the curse!';
+      return `Enter the Episode ${this.level.episode + 1} Portal!`;
     }
     if (this.level.switches && this.level.switches.length > 0 && !this.level.switches.some((s) => s.activated)) {
       return 'Flip or shoot a Lever Switch to unlock the Iron Gate';
@@ -1583,7 +1979,13 @@ class RedRidingDoom {
         this.bossDefeated = true;
         this.voices.say('boss_kill', { force: true });
         if (e.mode === 'boss_witch') {
-          this.addMessage('THE CANDY WITCH IS INCINERATED! OPEN THE SANCTUM DOOR TO FINISH EPISODE 2!', 6.0, '#72f298');
+          this.addMessage('THE CANDY WITCH IS INCINERATED! OPEN THE SANCTUM DOOR TO ENTER EPISODE 3!', 6.0, '#72f298');
+        } else if (e.mode === 'boss_queen') {
+          this.addMessage('THE SNOW QUEEN SHATTERS INTO ICE! ASCEND TO EPISODE 4: CLOUD KEEP!', 6.0, '#9ceeff');
+        } else if (e.mode === 'boss_giant') {
+          this.addMessage('THE SKY GIANT FALLS FROM THE CLOUDS! DESCEND TO EPISODE 5: ASHEN HELL!', 6.0, '#ffe278');
+        } else if (e.mode === 'boss_king') {
+          this.addMessage('THE ASHEN KING IS VANQUISHED! STEP THROUGH THE PORTAL TO COMPLETE THE SAGA!', 6.5, '#ff8a66');
         } else {
           this.addMessage('THE BIG BAD WOLF IS SLAIN! OPEN THE SANCTUARY DOOR TO RESCUE GRANDMA!', 6.0, '#ffe078');
         }
@@ -1723,6 +2125,9 @@ class RedRidingDoom {
       'Shadow Stalker': 'A Shadow Stalker skittered over Red with six legs and zero table manners.',
       'Cinder Knight': 'A Cinder Knight char-grilled Red to an iron-plated crisp.',
       'THE CANDY WITCH': 'Baba Yaga preheated the oven to 450 degrees and forgot to check Red\'s shotgun first.',
+      'THE SNOW QUEEN': 'The Snow Queen turned Red into a decorative crimson ice sculpture for her foyer.',
+      'THE SKY GIANT': 'Fee-Fi-Fo-Fum: Red became a flat red pancake at 30,000 feet.',
+      'THE ASHEN KING': 'The Ashen King forged Red\'s cloak into a commemorative doormat for the Hellgate.',
       'Cauldron Acid': 'Red discovered the Witch\'s Mire swamp water fails every single EPA safety check.',
       'Molten Lava': 'Red learned that crimson velvet is emphatically not fire-retardant.',
       'Iron Crusher': 'Red lost an argument with a three-ton spiked iron ceiling.',
@@ -1805,7 +2210,7 @@ class RedRidingDoom {
         if (!door) continue;
         if (this.level.bossRequired && this.level.bossDoor && `${tx},${ty}` === this.level.bossDoor && !this.bossDefeated) {
           this.audio.playLocked();
-          this.addMessage(this.level.episode === 2 ? 'DEFEAT THE CANDY WITCH FIRST!' : 'DEFEAT THE BIG BAD WOLF FIRST!', 2.4, '#ff5b6a');
+          this.addMessage(`DEFEAT ${this._bossNameForEpisode(this.level.episode)} FIRST!`, 2.4, '#ff5b6a');
           return;
         }
         if (door.lock === 'switch') {
@@ -1877,7 +2282,7 @@ class RedRidingDoom {
       if (cell === 14) {
         if (this.level.bossRequired && !this.bossDefeated) {
           this.audio.playLocked();
-          this.addMessage(this.level.episode === 2 ? 'THE CANDY WITCH STILL LIVES!' : 'THE BIG BAD WOLF STILL LIVES!', 2.4, '#ff5b6a');
+          this.addMessage(`${this._bossNameForEpisode(this.level.episode)} STILL LIVES!`, 2.4, '#ff5b6a');
           return;
         }
         this._completeLevel();
@@ -1903,7 +2308,7 @@ class RedRidingDoom {
     if (beatPar) this.score += 2000;
     if (killPct >= 100) this.score += 1000;
     if (secPct >= 100 && this.level.totalSecrets > 0) this.score += 1000;
-    this._saveBestRank(this.level.id, rank, this.levelTime);
+    this._saveBestRank(this.level.id, rank, this.levelTime, { parTime, killPct, secPct });
 
     if (this.levelIndex + 1 >= CAMPAIGN_COUNT) {
       document.getElementById('vic-kills').textContent = String(this.totalKills);
@@ -1919,11 +2324,23 @@ class RedRidingDoom {
       return;
     }
 
+    const nextMeta = getLevelMeta(this.levelIndex + 1);
+    if (nextMeta && !nextMeta.isArena) {
+      saveCampaignCheckpoint(this, nextMeta);
+      this._refreshSaveButtons();
+    }
+
     document.getElementById('inter-title').textContent = `${this.level.id} COMPLETE`;
     document.getElementById('inter-story').textContent = this.level.story;
     const nextBtn = document.getElementById('btn-next-level');
     if (nextBtn) {
-      nextBtn.textContent = this.level.id === 'E1M9' ? 'ONWARD TO EPISODE 2: THE WITCH\'S MIRE' : 'ONWARD TO NEXT STAGE';
+      const epTransitions = {
+        E1M9: 'ONWARD TO EPISODE 2: THE WITCH\'S MIRE',
+        E2M9: 'ONWARD TO EPISODE 3: THE FROZEN SPIRE',
+        E3M9: 'ONWARD TO EPISODE 4: THE CLOUD KEEP',
+        E4M9: 'ONWARD TO EPISODE 5: ASHEN HELL',
+      };
+      nextBtn.textContent = epTransitions[this.level.id] || 'ONWARD TO NEXT STAGE';
     }
     const treasPct = this.totalTreasures > 0 ? Math.round((this.treasuresFound / this.totalTreasures) * 100) : 100;
     this._setMode('intermission');
@@ -2388,6 +2805,12 @@ class RedRidingDoom {
       enemyHp: diff.enemyHp * (1 + (wave - 1) * 0.08),
       enemyDamage: diff.enemyDamage * (1 + (wave - 1) * 0.05),
       enemySpeed: diff.enemySpeed * Math.min(1.32, 1 + (wave - 1) * 0.04),
+      projSpeed: diff.projSpeed || 1.0,
+      fireRate: diff.fireRate || 1.0,
+      leadMult: diff.leadMult || 1.0,
+      painMult: diff.painMult || 1.0,
+      alertRadius: diff.alertRadius || 6.5,
+      respawnTime: 0,
     };
 
     for (let i = 0; i < roster.length; i++) {
@@ -2404,7 +2827,9 @@ class RedRidingDoom {
 
   _updatePickups() {
     const { player } = this;
-    const ammoMult = DIFFICULTIES[this.difficulty].ammoMult;
+    const diffCfg = DIFFICULTIES[this.difficulty] || DIFFICULTIES.normal;
+    const ammoMult = diffCfg.ammoMult;
+    const healMult = diffCfg.healMult || 1.0;
     const maxAmmo = this._getMaxAmmo();
 
     for (const pk of this.pickups) {
@@ -2421,8 +2846,9 @@ class RedRidingDoom {
         case 'medkit_basket':
           if (player.hp < player.maxHp) {
             const wasLow = player.hp <= 70;
-            player.hp = Math.min(player.maxHp, player.hp + 25);
-            msg = 'PICKED UP PICNIC BASKET (+25 HEALTH)';
+            const healAmt = Math.max(12, Math.round(25 * healMult));
+            player.hp = Math.min(player.maxHp, player.hp + healAmt);
+            msg = `PICKED UP PICNIC BASKET (+${healAmt} HEALTH)`;
             if (wasLow) this.voices.say('medkit_heal', { chance: 0.22 });
             used = true;
           }
@@ -2430,8 +2856,9 @@ class RedRidingDoom {
         case 'apple_potion':
           if (player.hp < player.maxHp) {
             const wasLow = player.hp <= 65;
-            player.hp = Math.min(player.maxHp, player.hp + 12);
-            msg = 'ATE HEART APPLE (+12 HEALTH)';
+            const healAmt = Math.max(6, Math.round(12 * healMult));
+            player.hp = Math.min(player.maxHp, player.hp + healAmt);
+            msg = `ATE HEART APPLE (+${healAmt} HEALTH)`;
             if (wasLow) this.voices.say('medkit_heal', { chance: 0.16 });
             used = true;
           }
@@ -2671,6 +3098,9 @@ class RedRidingDoom {
         if (snd === 'treasure') this.audio.playTreasure();
         else this.audio.playPickup(snd);
         this.addMessage(msg, 2.8, snd === 'weapon' || snd === 'key' || snd === 'treasure' || snd === 'secret' ? '#ffe078' : '#e8dec8');
+        if (pk.type.startsWith('upgrade_') && !this.level.isArena) {
+          saveCampaignCheckpoint(this);
+        }
       }
     }
   }
@@ -2691,7 +3121,7 @@ class RedRidingDoom {
         const door = level.doors.get(`${tx},${ty}`);
         if (door && door.open < 0.35) {
           if (this.level.bossRequired && this.level.bossDoor && `${tx},${ty}` === this.level.bossDoor && !this.bossDefeated) {
-            this.interactPrompt = this.level.episode === 2 ? 'INCINERATE THE CANDY WITCH TO OPEN' : 'SLAY THE BIG BAD WOLF TO OPEN';
+            this.interactPrompt = `SLAY ${this._bossNameForEpisode(this.level.episode)} TO OPEN`;
           } else if (door.lock === 'switch') {
             this.interactPrompt = 'SEALED — FLIP OR SHOOT THE LEVER SWITCH';
           } else if (door.lock && !player.keys.has(door.lock)) {
@@ -2705,13 +3135,21 @@ class RedRidingDoom {
         this.interactPrompt = '[E] OR SHOOT TO FLIP LEVER SWITCH';
         return;
       } else if (cell === 14) {
-        this.interactPrompt = this.level.bossRequired && !this.bossDefeated
-          ? (this.level.episode === 2 ? 'THE CANDY WITCH BLOCKS THE PORTAL' : 'THE BIG BAD WOLF BLOCKS YOUR ESCAPE')
-          : this.level.id === 'E1M9'
-            ? '[E] RESCUE GRANDMA & ENTER EPISODE 2'
-            : this.levelIndex >= CAMPAIGN_COUNT - 1
-              ? '[E] COMPLETE EPISODE 2'
-              : '[E] ENTER NEXT STAGE';
+        if (this.level.bossRequired && !this.bossDefeated) {
+          this.interactPrompt = `${this._bossNameForEpisode(this.level.episode)} BLOCKS THE PORTAL`;
+        } else if (this.level.id === 'E1M9') {
+          this.interactPrompt = '[E] RESCUE GRANDMA & ENTER EPISODE 2';
+        } else if (this.level.id === 'E2M9') {
+          this.interactPrompt = '[E] ASCEND TO EPISODE 3: FROZEN SPIRE';
+        } else if (this.level.id === 'E3M9') {
+          this.interactPrompt = '[E] ASCEND TO EPISODE 4: CLOUD KEEP';
+        } else if (this.level.id === 'E4M9') {
+          this.interactPrompt = '[E] DESCEND TO EPISODE 5: ASHEN HELL';
+        } else if (this.levelIndex >= CAMPAIGN_COUNT - 1) {
+          this.interactPrompt = '[E] COMPLETE THE 5-EPISODE SAGA';
+        } else {
+          this.interactPrompt = '[E] ENTER NEXT STAGE';
+        }
         return;
       } else if (cell === 15) {
         this.interactPrompt = '[E] PUSH CRACKED RUNE WALL';
@@ -2803,8 +3241,11 @@ class RedRidingDoom {
     const srBonus = (forward !== 0 && strafe !== 0) ? 1.12 : 1.0;
     const maxSpeed = (wantCrouch ? 2.35 : (slowWalk ? 2.65 : 4.55)) * odSpeed * chillMult * srBonus;
 
-    const accel = p.onGround ? 30.0 : 11.0;
-    const fric = p.onGround ? 11.5 : 2.2;
+    const curFloorCode = this.level.floorGrid?.[Math.floor(p.y)]?.[Math.floor(p.x)] || 0;
+    const onIce = p.onGround && curFloorCode === 6 && (this.wardTimer || 0) <= 0;
+    this.onSlickIce = onIce;
+    const accel = onIce ? 9.5 : (p.onGround ? 30.0 : 11.0);
+    const fric = onIce ? 2.4 : (p.onGround ? 11.5 : 2.2);
     if (wishMag > 0.01) {
       const wx = (wishX / wishMag) * maxSpeed;
       const wy = (wishY / wishMag) * maxSpeed;
@@ -2872,7 +3313,7 @@ class RedRidingDoom {
             this.stepAccum = 0;
             const tx = Math.floor(p.x), ty = Math.floor(p.y);
             const fCode = this.level.floorGrid?.[ty]?.[tx] || 0;
-            const surf = fCode === 10 ? 'sewer' : fCode === 2 ? 'wood' : fCode === 1 || fCode === 3 ? 'stone' : this.level.floorTex;
+            const surf = fCode === 6 ? 'ice' : fCode === 10 ? 'sewer' : fCode === 2 ? 'wood' : fCode === 1 || fCode === 3 || fCode === 7 ? 'stone' : this.level.floorTex;
             this.audio.playFootstep(surf);
           }
         } else {
@@ -2970,11 +3411,17 @@ class RedRidingDoom {
         this.nextAmbientTimer = inDeepTunnel ? (6 + Math.random() * 6) : (11 + Math.random() * 11);
         const accent = inDeepTunnel
           ? (Math.random() < 0.65 ? 'cavern_drip' : 'tunnel_whisper')
-          : this.level.episode === 2
-            ? (Math.random() < 0.6 ? 'swamp' : 'wind')
-            : this.level.outdoor
-              ? (Math.random() < 0.45 ? 'howl' : 'wind')
-              : (Math.random() < 0.55 ? 'bell' : 'wind');
+          : this.level.episode === 5
+            ? (Math.random() < 0.65 ? 'hell_rumble' : 'bell')
+            : this.level.episode === 4
+              ? (Math.random() < 0.6 ? 'wind' : 'bell')
+              : this.level.episode === 3
+                ? (Math.random() < 0.65 ? 'blizzard' : 'wind')
+                : this.level.episode === 2
+                  ? (Math.random() < 0.6 ? 'swamp' : 'wind')
+                  : this.level.outdoor
+                    ? (Math.random() < 0.45 ? 'howl' : 'wind')
+                    : (Math.random() < 0.55 ? 'bell' : 'wind');
         this.audio.playAmbientAccent(accent);
       }
     }
@@ -3005,7 +3452,15 @@ class RedRidingDoom {
       }
       const gnd = getFloorHeight(this.level, wd.x, wd.y);
       const distSq = (wd.x - this.player.x) ** 2 + (wd.y - this.player.y) ** 2;
-      if (wd.z <= gnd + 0.02 || distSq > 64) {
+      if (wd.rising) {
+        if (wd.z >= gnd + 2.9 || distSq > 64) {
+          const a = Math.random() * Math.PI * 2;
+          const r = 1.0 + Math.random() * 6.5;
+          wd.x = this.player.x + Math.cos(a) * r;
+          wd.y = this.player.y + Math.sin(a) * r;
+          wd.z = getFloorHeight(this.level, wd.x, wd.y) + 0.08 + Math.random() * 0.45;
+        }
+      } else if (wd.z <= gnd + 0.02 || distSq > 64) {
         const a = Math.random() * Math.PI * 2;
         const r = 1.0 + Math.random() * 6.5;
         wd.x = this.player.x + Math.cos(a) * r;
@@ -3398,7 +3853,7 @@ class RedRidingDoom {
   }
 
   _loop(ts) {
-    const dt = Math.min(0.05, (ts - this._lastTs) / 1000);
+    const dt = Math.max(0, Math.min(0.05, (ts - this._lastTs) / 1000));
     this._lastTs = ts;
     this.time += dt;
 
